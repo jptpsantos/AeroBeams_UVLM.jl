@@ -85,6 +85,7 @@ function build_uvlm_system(
         spacing_s_wing=Uniform(),
         spacing_c_wing=Uniform(),
         R_prop=[propeller.radius for propeller in propellers],
+        root_radius_prop=[get(propeller,:root_radius,0.0) for propeller in propellers],
         c_prop=[propeller.blade_chord for propeller in propellers],
         ns_prop=[propeller.radial_panels for propeller in propellers],
         nc_prop=[propeller.chordwise_panels for propeller in propellers],

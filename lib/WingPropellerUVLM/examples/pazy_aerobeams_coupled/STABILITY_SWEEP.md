@@ -1,5 +1,65 @@
 # Pazy flutter and LCO boundaries
 
+## Swept Pazy comparison
+
+`run_pazy_swept_flutter.jl` compares fixed-speed UVLM pulse tests and native
+AeroBeams eigenanalysis for the S10 and S20 wings with LE and TE tip masses.
+Both methods use the same root incidences and the
+benchmark structural meshes (nominal for S10, refined for S20), and a
+16-element flexible tip rod. The native model uses Indicial aerodynamics
+with the benchmark tip-loss correction, gravity and Kelvin–Voigt damping.
+The UVLM model uses the existing zero-gravity, undamped coupling.
+
+From the repository root, inspect the default 28-slice schedule, then run it.
+Native AeroBeams uses the default 35–85 m/s grid to locate onset. Each UVLM
+slice starts with five speeds at offsets of −4, −2, 0, 2 and 4 m/s from
+its native onset. Refinement adds points inside candidate crossings.
+Slices without a native onset are marked `no_native_target` and skip UVLM.
+Each UVLM point uses two pulse integrations and an unforced reference.
+Edit the settings at the top of the runner to set the mesh, wake, timestep,
+solver tolerances and pulse protocol. The default duration is 2 s, rounded
+to the nearest timestep, with the original `dt = 0.25 * chord / U`.
+
+```powershell
+$sweep = 'lib/WingPropellerUVLM/examples/pazy_aerobeams_coupled/run_pazy_swept_flutter.jl'
+julia --startup-file=no --compiled-modules=existing --threads=10 --project=. $sweep --check-config
+julia --startup-file=no --compiled-modules=existing --threads=10 --project=. $sweep
+```
+
+Use `--native-only` or `--uvlm-only CENTER_MPS` to run one method. For a smaller grid
+or custom output directory, include the script in a Julia session started
+with the repository project and call the runner directly.
+
+```julia
+include("lib/WingPropellerUVLM/examples/pazy_aerobeams_coupled/run_pazy_swept_flutter.jl")
+run_pazy_swept_flutter(; sweep_degrees=(10,),tip_configs=(:TE,),angles_deg=(5.0,),
+    speeds_mps=70.0:1.0:85.0,output_directory="output/S10_TE_aoa5_flutter")
+```
+
+`flutter_onset_comparison.csv` contains the first onset for each slice, its
+frequency in Hz, the static wing-tip deflection in metres, and the UVLM
+minus native speed difference when both estimates resolve.
+`S10_flutter_onset_vs_aoa.png` and `S20_flutter_onset_vs_aoa.png` show
+flutter onset speed and frequency against root pitch angle with LE and
+TE curves for UVLM, native AeroBeams, and the experimental reference data.
+Use `--plot-only PATH` with a run directory to regenerate the figures from
+its comparison CSV.
+
+UVLM interpolates resolved sign changes at the configured timestep and wake.
+Set `verify_resolution=true` at the top of the runner to check the
+endpoints with a smaller timestep and longer wake. An unresolved
+UVLM estimate remains NaN, with the bracket and status retained when
+available. Use the per-slice `uvlm/equilibrium_cases.csv` and
+`uvlm/boundaries.csv` to inspect fit failures and other transitions.
+`native_cases.csv` records convergence and `native_modes.csv` records
+tracked modal frequencies and growth rates. A native solve failure stops
+continuation for that slice and saves the error.
+The initial UVLM bands are 12–24 Hz for TE and 24–40 Hz for LE. Set
+`frequency_bands` or `uvlm_options` to adjust the search, and use
+`uvlm_options=(; save_histories=true)` to export the pulse histories.
+
+## Unswept Pazy flutter and LCO sweep
+
 `run_pazy_flutter_sweep.jl` runs the fixed-speed equilibrium flutter sweep
 from 0° through 10° in 1° steps by default. Run from the repository root.
 
@@ -22,7 +82,7 @@ count is set at startup. The runner uses one BLAS thread during the sweep.
 Edit `pazy_flutter_configuration()` in the runner. Each entry in `slices` specifies
 the incidence, numerical pilot speed, independent pulse test speeds, LCO seed
 and LCO speed limits. The starting configuration explicitly uses the refined
-structural mesh with `rootTorsionCorr=false` for both trim and dynamics.
+structural mesh with the current native Pazy stiffness data for both trim and dynamics.
 `--equilibrium` explicitly selects the default sweep. `--lco` runs the stepped
 LCO paths, and `--all` runs both sweeps. `--pilot` runs the standalone timestep
 and wake check at 5°. Add `--angle DEG` to select one configured incidence for

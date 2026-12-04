@@ -194,9 +194,9 @@ function run_pazy_wing_uvlm_static(; airspeed,density,angle_of_attack,
     newton_maximum_iterations,newton_absolute_tolerance,
     newton_relative_tolerance,newton_display_iterations,progress_frequency,
     mesh=:nominal,sweepAngle=0.0,useAePW3Matrices=false,
-    withWingtipRod=true,rootTorsionCorr=true,beamWingtipRod=false,
-    nElementsWingtipRod=12,sweptTipMassConfig=:baseline,
-    sweptTipMassInertiaCorrection=false,
+    withWingtipRod=true,rootTorsionCorr=nothing,beamWingtipRod=false,
+    nElementsWingtipRod=12,tipMassConfig=:baseline,tipRodInertiaCorrection=false,
+    sweptTipMassConfig=nothing,sweptTipMassInertiaCorrection=nothing,
     time_step_chords=1 / chordwise_panels,load_residual_force_floor=1.0,
     relaxation_mode=:anderson,anderson_depth=4,geometry_cap_chords=2,
     wake_reuse=true,warm_start=nothing,warm_start_target_loads=nothing,pazy_structure=nothing)
@@ -222,8 +222,8 @@ function run_pazy_wing_uvlm_static(; airspeed,density,angle_of_attack,
         pazy_structure
     else
         create_pazy_uvlm_structure(; mesh,sweepAngle,useAePW3Matrices,withWingtipRod,
-            rootTorsionCorr,beamWingtipRod,nElementsWingtipRod,sweptTipMassConfig,
-            sweptTipMassInertiaCorrection)
+            beamWingtipRod,nElementsWingtipRod,tipMassConfig,tipRodInertiaCorrection,
+            rootTorsionCorr,sweptTipMassConfig,sweptTipMassInertiaCorrection)
     end
     (; model,span,chord,beamNodes) = pazy
     ne,spar = pazy.n_elements,pazy.sparFraction

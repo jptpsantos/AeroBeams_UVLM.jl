@@ -23,17 +23,28 @@ Incidence is imposed through UVLM's freestream; the root pitch stays zero.
 Rod/link beams retain their inertia, springs and connections, without UVLM panels.
 """
 function create_pazy_uvlm_structure(; mesh=:nominal,sweepAngle=0.0,
-    useAePW3Matrices=false,withWingtipRod=true,rootTorsionCorr=true,
+    useAePW3Matrices=false,withWingtipRod=true,
     beamWingtipRod=false,nElementsWingtipRod=12,
-    sweptTipMassConfig=:baseline,sweptTipMassInertiaCorrection=false)
+    tipMassConfig=:baseline,tipRodInertiaCorrection=false,
+    rootTorsionCorr=nothing,sweptTipMassConfig=nothing,sweptTipMassInertiaCorrection=nothing)
+
+    # Keep legacy keywords only where the current native model has an equivalent.
+    rootTorsionCorr === true && throw(ArgumentError(
+        "AeroBeams removed rootTorsionCorr; use the current Pazy stiffness data"))
+    tipMassConfig = isnothing(sweptTipMassConfig) ? tipMassConfig : sweptTipMassConfig
+    tipRodInertiaCorrection = isnothing(sweptTipMassInertiaCorrection) ?
+        tipRodInertiaCorrection : sweptTipMassInertiaCorrection
 
     parameters = (; mesh,sweepAngle,useAePW3Matrices,withWingtipRod,
-        rootTorsionCorr,beamWingtipRod,nElementsWingtipRod,
-        sweptTipMassConfig,sweptTipMassInertiaCorrection)
+        beamWingtipRod,nElementsWingtipRod,
+        tipMassConfig,tipRodInertiaCorrection)
+
     model,n_elements,span,chord,sparFraction = AeroBeams.create_Pazy(;
         parameters...,upright=true,pitchAngle=0.0,airspeed=0.0,
         gravityVector=zeros(3),hasTipCorrection=false)
-    return create_pazy_uvlm_structure(model,n_elements,span,chord,sparFraction; parameters)
+
+    return create_pazy_uvlm_structure(
+        model,n_elements,span,chord,sparFraction; parameters)
 end
 
 # Use an upright, unpitched Pazy model with the standard root clamp when a
@@ -76,6 +87,9 @@ changes. It replaces the startup ramp (use fraction 1 and ramp duration 0).
 keep U*dt/chord at or below `time_step_chords`. No state is reset at speed changes.
 
 `initial_equilibrium` may be a converged `run_pazy_wing_uvlm_static` result.
+Supply `structural_solver` to override the default AeroBeams Newton–Raphson solver.
+`structural_integration` accepts an AeroBeams integration method or its symbol.
+Generalized‑α interpolates the accepted and trial endpoint loads to its structural stage.
 Its operating point, mesh, wake capacity and timestep must match the starting
 condition. The beam state and developed UVLM state are copied into a fresh run;
 the supplied equilibrium is preserved. No unloaded startup solve is performed.
@@ -84,10 +98,15 @@ the supplied equilibrium is preserved. No unloaded startup solve is performed.
 dynamic step, after wake commit and response extraction. The callback must not
 modify either problem; it can save scalar histories and phase checkpoints.
 
+Near zero response, a full-load structural residual and Newton correction below
+machine epsilon also establish convergence; the absolute tolerance still applies.
+This avoids a relative correction test dominated by roundoff in swept geometry.
+
 Pazy structural keywords match `AeroBeams.create_Pazy`: `mesh`, `sweepAngle`
 (radians, 0/10/20 degrees), `useAePW3Matrices`, `withWingtipRod`,
-`rootTorsionCorr`, `beamWingtipRod`, `nElementsWingtipRod`,
-`sweptTipMassConfig` and `sweptTipMassInertiaCorrection`.
+`beamWingtipRod`, `nElementsWingtipRod`, `tipMassConfig` and
+`tipRodInertiaCorrection`. Legacy swept-tip keywords remain aliases;
+`rootTorsionCorr=false` is accepted, while `true` has no current equivalent.
 Both static and dynamic runs return these as `pazy_parameters`; equilibrium
 initialization requires the same parameters.
 """
@@ -101,12 +120,16 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
     newton_always_update_jacobian,perturbation_amplitude,
     perturbation_duration,animation_frames,progress_frequency,
     mesh=:nominal,sweepAngle=0.0,useAePW3Matrices=false,
-    withWingtipRod=true,rootTorsionCorr=true,beamWingtipRod=false,
-    nElementsWingtipRod=12,sweptTipMassConfig=:baseline,
-    sweptTipMassInertiaCorrection=false,
+    withWingtipRod=true,beamWingtipRod=false,
+    nElementsWingtipRod=12,tipMassConfig=:baseline,
+    tipRodInertiaCorrection=false,
+    rootTorsionCorr=nothing,sweptTipMassConfig=nothing,sweptTipMassInertiaCorrection=nothing,
     time_step_chords=1 / chordwise_panels,
     airspeed_profile=nothing,
     initial_equilibrium=nothing,
+    structural_solver=nothing,
+    structural_integration=:newmark,
+    generalized_alpha_rho_inf=0.8,
     accepted_step_callback=nothing,
     animation_time_step=nothing,
     save_animation_history=true,
@@ -140,7 +163,8 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
 
     # 1. Use the native Pazy properties and keep any structural rod/link beams.
     pazy = create_pazy_uvlm_structure(; mesh,sweepAngle,useAePW3Matrices,
-        withWingtipRod,rootTorsionCorr,beamWingtipRod,nElementsWingtipRod,
+        withWingtipRod,beamWingtipRod,nElementsWingtipRod,
+        tipMassConfig,tipRodInertiaCorrection,rootTorsionCorr,
         sweptTipMassConfig,sweptTipMassInertiaCorrection)
     (; model,n_elements,span,chord,sparFraction,beamNodes) = pazy
     projectedSpan = span * cos(sweepAngle)
@@ -183,21 +207,31 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
         @assert point.density == density && point.angleOfAttack == angle_of_attack && point.sideslip == sideslip "Equilibrium operating point must match the initial condition"
         @assert initial_equilibrium.aerodynamic_problem.model.symmetric == [symmetric_wing]
     end
-    newton = AeroBeams.create_NewtonRaphson(maxIter=newton_maximum_iterations,
-        absTol=newton_absolute_tolerance,
-        relTol=newton_relative_tolerance,
-        displayStatus=newton_display_iterations,
-        method=(newton_always_update_jacobian ? :Newton : :NewtonChord),
-        minConvRateJacUpdate=1.2)
+    if isnothing(structural_solver)
+        structural_solver = AeroBeams.create_NewtonRaphson(maxIter=newton_maximum_iterations,
+            absTol=newton_absolute_tolerance,
+            relTol=newton_relative_tolerance,
+            displayStatus=newton_display_iterations,
+            method=(newton_always_update_jacobian ? :Newton : :NewtonChord),
+            minConvRateJacUpdate=1.2)
+    end
+    integrationMethod = structural_integration === :gen_alpha ?
+        AeroBeams.GeneralizedAlpha(ρ∞=generalized_alpha_rho_inf) : structural_integration
     structure = AeroBeams.create_DynamicProblem(model=model,
         timeVector=time,
-        systemSolver=newton,
+        systemSolver=structural_solver,
+        integrationMethod,
         x0=isnothing(initial_equilibrium) ? Float64[] : copy(initial_equilibrium.structural_problem.systemArrays.x),
         trackingTimeSteps=save_structural_history,
         trackingFrequency=1,
         displayProgress=true)
     AeroBeamsCoupling.prepare_structural_problem!(structure)
     isnothing(initial_equilibrium) && AeroBeams.solve_initial_dynamic!(structure)
+    AeroBeams.reset_integration_method!(structure.integrationMethod,length(structure.systemArrays.x))
+    integration = structure.integrationMethod
+    hasStructuralStage = integration isa AeroBeams.GeneralizedAlpha
+    stageFraction = AeroBeams.evaluation_step_fraction(integration)
+    stageState = hasStructuralStage ? similar(structure.systemArrays.x) : Float64[]
     save_structural_history && AeroBeams.save_time_step_data!(structure)
 
     # 3. Place uniform UVLM span stations between the original beam nodes.
@@ -223,6 +257,10 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
     aerodynamic_loads = similar(nodal_loads)
     finalAerodynamicLoads = similar(nodal_loads)
     previousAerodynamicLoads = similar(nodal_loads)
+    acceptedWrench = zeros(size(nodal_loads))
+    if !isnothing(initial_equilibrium)
+        acceptedWrench .= initial_equilibrium.applied_nodal_loads
+    end
     initialAirspeed = first(airspeed_history)
     reference = UVLM.Reference(projectedSpan * chord,chord,projectedSpan,zeros(3),airspeed,density)
     aerodynamicModel = UVLM.create_UVLMModel(
@@ -353,6 +391,8 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
         # The equivalent rates contain the accepted structural state at time n
         # and must be formed only once. Every inner solve is for the same n+1.
         AeroBeams.update_equivalent_states_rates!(structure)
+        AeroBeams.begin_time_step!(structure,integration)
+        hasStructuralStage && copyto!(stageState,structure.systemArrays.x)
         UVLM.begin_time_step!(aerodynamic)
 
         havePreviousLoads = false
@@ -361,6 +401,31 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
         load_residual = Inf
         coupling_iterations = 0
         coupling_converged = false
+
+        function solve_trial_structure!(iteration)
+            nodal_loads .= aerodynamic_loads
+            nodal_loads[1,end] += tipForce
+            if hasStructuralStage
+                # Interpolate the two endpoint wrenches to the structural stage.
+                AeroBeams.update_time_state!(structure,i)
+                AeroBeams.update_motion_basis_A!(structure,i)
+                structure.systemArrays.x .= stageState
+                restore_pazy_stage_rates!(structure,integration)
+                @. nodal_loads = (1 - stageFraction) * acceptedWrench + stageFraction * nodal_loads
+            end
+            apply_pazy_nodal_loads!(structure,nodal_loads,structure.time.state.timeNow)
+            solve_pazy_time_step!(structure)
+            structure.systemSolver.loadStepState.convergedFinalSolution ||
+                error("AeroBeams failed at t=$(time[i]), coupling iteration $iteration")
+            if hasStructuralStage
+                stageState .= structure.systemArrays.x
+                AeroBeams.complete_time_step!(structure,integration)
+                nodal_loads .= aerodynamic_loads
+                nodal_loads[1,end] += tipForce
+                apply_pazy_nodal_loads!(structure,nodal_loads,time[i])
+                AeroBeams.update_states!(structure)
+            end
+        end
 
         try
             if coupling_scheme == :loose
@@ -372,12 +437,7 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
                 loads = UVLM.evaluate_trial!(aerodynamic; surfaces=[gridGuess])
                 accepted_aerodynamic_loads = beam_loads!(
                     aerodynamic_loads,loads,offsetsGuess,spanMap)
-                nodal_loads .= accepted_aerodynamic_loads
-                nodal_loads[1,end] += tipForce
-                apply_pazy_nodal_loads!(structure,nodal_loads,time[i])
-                AeroBeams.solve_time_step!(structure)
-                structure.systemSolver.loadStepState.convergedFinalSolution ||
-                    error("AeroBeams failed at t=$(time[i]), loose coupling pass")
+                solve_trial_structure!(1)
 
                 wing_geometry!(candidate_grid,candidateOffsets,structure.model,chord,
                     sparFraction,chordwise_panels,spanMap,geometryWorkspace; sweepAngle)
@@ -404,12 +464,7 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
 
                     # Apply aerodynamic loads and the prescribed pulse, then solve
                     # the full nonlinear AeroBeams step with its Newton iterations.
-                    nodal_loads .= aerodynamic_loads
-                    nodal_loads[1,end] += tipForce
-                    apply_pazy_nodal_loads!(structure,nodal_loads,time[i])
-                    AeroBeams.solve_time_step!(structure)
-                    structure.systemSolver.loadStepState.convergedFinalSolution ||
-                        error("AeroBeams failed at t=$(time[i]), coupling iteration $couplingIteration")
+                    solve_trial_structure!(couplingIteration)
 
                     # Newton may replace structure.model during a retry. Always
                     # read the active model, not the original construction reference.
@@ -465,6 +520,10 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
             end
             nodal_loads[1,end] += tipForce
             apply_pazy_nodal_loads!(structure,nodal_loads,time[i])
+            if hasStructuralStage
+                acceptedWrench .= nodal_loads
+                AeroBeams.update_states!(structure)
+            end
 
             # Accept the structural geometry and advance the wake exactly once.
             previous_grid,grid,candidate_grid = grid,candidate_grid,previous_grid
@@ -528,6 +587,62 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
         animation_time=animation_time,animation_frames=animation_frames,
         animation_stride=animation_stride,
         animation_time_step=actualAnimationTimeStep)
+end
+
+# Restore stage rate coefficients after recovering an endpoint trial geometry.
+function restore_pazy_stage_rates!(problem,method)
+    c = method.αm / (method.γ * method.αf * problem.time.state.Δt)
+    b = method.αm / method.γ - 1
+    assembly = problem.model.assemblyData
+    AeroBeams.foreach_element(assembly.elementGroups) do element
+        AeroBeams.set_element_equivalent_states_rates!(element,c,c,b,
+            method.state.xBegin,method.state.xdotBegin,assembly.forceScaling)
+    end
+end
+
+# Check full-load roundoff convergence before invoking native load stepping.
+function solve_pazy_time_step!(problem)
+    solver = problem.systemSolver
+    roundoffTolerance = eps(Float64)
+    if solver isa AeroBeams.NewtonRaphson &&
+       solver.props.relTol * max(norm(problem.systemArrays.x),eps(Float64)) < roundoffTolerance
+        x = problem.systemArrays.x
+        xKnown = copy(x)
+        lss,s = solver.loadStepState,solver.state
+        lss.σ = 1.0
+        s.skipJacobianUpdate = false
+        s.skipAeroJacobianUpdate = false
+        AeroBeams.fj!(problem)
+        residualTolerance = min(solver.props.absTol,roundoffTolerance)
+        if norm(problem.systemArrays.residual,Inf) < residualTolerance
+            AeroBeams.solve_linear_system!(problem)
+            if s.converged && norm(problem.systemArrays.Δx) < roundoffTolerance
+                # Recheck the actual corrected state, never a partial-load
+                # residual or the residual from before the Newton correction.
+                AeroBeams.f!(problem)
+                if norm(problem.systemArrays.residual,Inf) < residualTolerance
+                    AeroBeams.update_states!(problem)
+                    lss.loadstep = 1
+                    lss.σStep = solver.loadStepProps.maxLoadFacStep
+                    lss.xKnown = xKnown
+                    lss.convergedLoadStep = true
+                    lss.convergedFinalSolution = true
+                    s.iter = 1
+                    s.ϵ_abs = norm(problem.systemArrays.residual,Inf)
+                    s.ϵ_rel = norm(problem.systemArrays.Δx) / max(norm(x),eps(Float64))
+                    solver.props.displayStatus && println(
+                        "Time step $(problem.time.state.timeIndex), load step 1, σ: 1.0, " *
+                        "i: 1, ϵ_abs: $(s.ϵ_abs), ϵ_rel: $(s.ϵ_rel) (roundoff convergence)")
+                    return nothing
+                end
+            end
+        end
+        # The probe did not establish convergence. Restore its input and let
+        # AeroBeams apply the configured Newton iterations and load retries.
+        copyto!(x,xKnown)
+    end
+    AeroBeams.solve_time_step!(problem)
+    return nothing
 end
 
 # This example's BC order is: root clamp, then one six-component load per node.

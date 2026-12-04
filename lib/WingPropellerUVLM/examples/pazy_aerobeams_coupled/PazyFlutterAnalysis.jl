@@ -102,15 +102,19 @@ mode_close(a,b,rtol) = isfinite(a) && isfinite(b) && abs(a-b) <= rtol*max(abs(a)
 rate_close(a,b,o) = abs(a-b) <= max(o.rate_atol,o.rate_rtol*max(abs(a),abs(b)))
 
 function classify_equilibrium(t,unforced,pulseLow,pulseHigh,forces,o)
+    return classify_pulse_responses(t,unforced,(pulseLow,pulseHigh),forces,o)
+end
+
+function classify_pulse_responses(t,unforced,pulses,forces,o)
     fits = [modal_window(t,pulse,unforced,window,o)
-            for pulse in (pulseLow,pulseHigh),window in o.windows]
+            for pulse in pulses,window in o.windows]
     any(isnothing,fits) && return (; status=:unresolved,reason="insufficient fitting data",
         rate=NaN,frequency=NaN,signature=complex(NaN),fits)
     rates = [g for f in fits for g in f.growth]
     rate = median(rates)
     frequency = median([f.frequency for f in fits])
     signature = mean(f.signature for f in fits)
-    repeatable = all(j -> all(c -> mode_close(fits[1,j].amplitudes[c]/forces[1],
+    repeatable = length(pulses) == 1 || all(j -> all(c -> mode_close(fits[1,j].amplitudes[c]/forces[1],
         fits[2,j].amplitudes[c]/forces[2],o.scale_rtol),1:2),axes(fits,2))
     reason = if !all(f -> f.above_noise,fits)
         "modal response below signal-to-noise threshold"

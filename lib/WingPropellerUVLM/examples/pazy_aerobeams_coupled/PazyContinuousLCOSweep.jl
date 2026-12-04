@@ -17,7 +17,7 @@ function pazy_continuous_response_row(t,speed,structure,angle_of_attack,gauge_y,
     twist = wingtip_twist_degrees(structure.model)
     strain = 1e6 * (root.γ[1] + gauge_z * root.κ[2] - gauge_y * root.κ[3])
     return [t,speed,strain,root.γ[1],root.κ[2],root.κ[3],
-        -structure.model.assemblyData.elements[end].state.nodal.u2[1],twist,rad2deg(angle_of_attack) + twist]
+        -structure.model.beams[1].elements[end].state.nodal.u2[1],twist,rad2deg(angle_of_attack) + twist]
 end
 
 function pazy_continuous_branch(history,indices,name)
@@ -34,12 +34,19 @@ reinitialization, a hold, or an additional pulse. Both CSV branches share the
 same turning-point sample. `time_s` is global; `branch_time_s` is local.
 Set `fixed_time_step` to match an independent run exactly. Completed upsweep
 data and a turnaround checkpoint are saved before starting the downsweep.
+Native Pazy structural options are shared by static initialization and dynamics.
+An optional initial tip pulse seeds motion; it is not repeated at reversal.
 """
 function run_pazy_continuous_LCO(; initial_speed=35.0,peak_speed=52.0,
     upsweep_duration=40.0,downsweep_duration=20.0,
     density=1.225,angle_of_attack=deg2rad(5.0),
+    mesh=:nominal,sweepAngle=0.0,useAePW3Matrices=false,
+    withWingtipRod=true,beamWingtipRod=false,nElementsWingtipRod=12,
+    tipMassConfig=:baseline,tipRodInertiaCorrection=false,
     chordwise_panels=10,spanwise_panels=20,time_step_chords=0.25,
     fixed_time_step=nothing,wake_length_chords=5.0,gauge_y=0.0,gauge_z=2.25e-3 / 2,
+    core_radius=1e-3,perturbation_amplitude=0.0,perturbation_duration=0.1,
+    newton_maximum_iterations=20,
     coupling_scheme=:strong,coupling_maximum_iterations=20,coupling_relaxation=0.5,
     coupling_geometry_tolerance=1e-4,coupling_load_tolerance=1e-4,
     progress_frequency=100,equilibrium_options=(;),
@@ -53,7 +60,9 @@ function run_pazy_continuous_LCO(; initial_speed=35.0,peak_speed=52.0,
     @assert 0 < initial_speed < peak_speed
     @assert upsweep_duration > 0 && downsweep_duration > 0
     @assert time_step_chords > 0 && wake_length_chords > 0
-    _,_,chord,_ = AeroBeams.geometrical_properties_Pazy()
+    pazyOptions = (; mesh,sweepAngle,useAePW3Matrices,withWingtipRod,
+        beamWingtipRod,nElementsWingtipRod,tipMassConfig,tipRodInertiaCorrection)
+    _,_,chord,_ = AeroBeams.geometrical_properties_Pazy(; mesh)
     dt = pazy_lco_aligned_timestep(upsweep_duration,downsweep_duration,
         time_step_chords * chord / peak_speed; fixed_time_step)
     turnaroundIndex = round(Int,upsweep_duration / dt) + 1
@@ -78,18 +87,20 @@ function run_pazy_continuous_LCO(; initial_speed=35.0,peak_speed=52.0,
         println(io,"Upsweep: $initial_speed -> $peak_speed m/s in $upsweep_duration s")
         println(io,"Downsweep: $peak_speed -> $initial_speed m/s in $downsweep_duration s")
         println(io,"Root incidence [deg]: ",rad2deg(angle_of_attack))
+        println(io,"Pazy structure: ",pazyOptions)
+        println(io,"Vortex core radius [m]: ",core_radius)
         println(io,"dt [s]: $dt; wake rows: $maximum_wake_rows; mesh: $chordwise_panels x $spanwise_panels")
-        println(io,"Gauge y/z [m]: $gauge_y / $gauge_z; no pulse; gravity zero; first-element midpoint strain.")
+        println(io,"Gauge y/z [m]: $gauge_y / $gauge_z; initial tip pulse [N]: $perturbation_amplitude for $perturbation_duration s; gravity zero; first-element midpoint strain.")
         println(
             io,
             "time_s is global in all CSVs; branch_time_s is local. The turning sample belongs to both exported branches."
         )
         println(io,"Static controls: ",static_settings)
     end
-    equilibrium = run_pazy_wing_uvlm_static(; static_settings...,airspeed=initial_speed,
+    equilibrium = run_pazy_wing_uvlm_static(; static_settings...,pazyOptions...,airspeed=initial_speed,
         density,angle_of_attack,chordwise_panels,spanwise_panels,symmetric_wing=true,
         maximum_wake_rows,time_step_chords=dt * initial_speed / chord,
-        core_radius=1e-3,wake_shedding_fraction=0.1,aerodynamic_interaction=true)
+        core_radius,wake_shedding_fraction=0.1,aerodynamic_interaction=true)
     writedlm(joinpath(output_directory,"pazy_linear_LCO_initialization.csv"),
         vcat(permutedims(equilibrium.history_columns),equilibrium.history),',')
     open(settings_path,"a") do io
@@ -154,15 +165,15 @@ function run_pazy_continuous_LCO(; initial_speed=35.0,peak_speed=52.0,
                 step_index=aerodynamic.state.stepIndex,nwake=copy(aerodynamic.state.system.nwake))
         end
     end
-    result = run_pazy_wing_uvlm(; airspeed=peak_speed,airspeed_profile=profile,
+    result = run_pazy_wing_uvlm(; pazyOptions...,airspeed=peak_speed,airspeed_profile=profile,
         initial_equilibrium=equilibrium,accepted_step_callback=observe,
         density,angle_of_attack,sideslip=0.0,initial_airspeed_fraction=1.0,
         airspeed_ramp_duration=0.0,duration=upsweep_duration + downsweep_duration,
-        settling_time=0.0,perturbation_amplitude=0.0,perturbation_duration=0.1,
+        settling_time=0.0,perturbation_amplitude,perturbation_duration,
         chordwise_panels,spanwise_panels,symmetric_wing=true,
         time_step_chords=dt * peak_speed / chord,maximum_wake_rows,
-        core_radius=1e-3,wake_shedding_fraction=0.1,aerodynamic_interaction=true,
-        save_uvlm_history=false,uvlm_save_frequency=1,newton_maximum_iterations=20,
+        core_radius,wake_shedding_fraction=0.1,aerodynamic_interaction=true,
+        save_uvlm_history=false,uvlm_save_frequency=1,newton_maximum_iterations,
         newton_absolute_tolerance=1e-5,newton_relative_tolerance=1e-5,
         newton_display_iterations=false,newton_always_update_jacobian=true,
         coupling_scheme,coupling_maximum_iterations,coupling_relaxation,

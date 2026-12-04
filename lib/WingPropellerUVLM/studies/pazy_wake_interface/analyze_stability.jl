@@ -4,7 +4,7 @@ using AeroBeams, DelimitedFiles, LinearAlgebra, Printf
 const example = normpath(joinpath(@__DIR__,"..","..","examples","pazy_aerobeams_coupled"))
 const output = mkpath(joinpath(@__DIR__,"output"))
 const pitch = deg2rad(1.0)
-const profile_type = "FixedExponential-99999"
+const profile_type = Symbol("FixedExponential-99999")
 const profile = Ref{Tuple{Vector{Float64},Vector{Float64}}}()
 BLAS.set_num_threads(1)
 
@@ -16,9 +16,9 @@ end
 
 # Specialize only the standalone study's tip-loss selection. create_Pazy
 # constructs the aerodynamic elements with this function from the start.
-function AeroBeams.tip_loss_function_Pazy(type::String,θ::Real,U::Float64,Λ::Real)
+function AeroBeams.tip_loss_function_Pazy(type::Symbol,θ::Real,U::Float64,Λ::Real)
     type == profile_type || return invoke(AeroBeams.tip_loss_function_Pazy,
-        Tuple{String,Real,Real,Real},type,θ,U,Λ)
+        Tuple{Symbol,Real,Real,Real},type,θ,U,Λ)
     eta,values = profile[]
     return s -> interpolate_weight(eta,values,s)
 end

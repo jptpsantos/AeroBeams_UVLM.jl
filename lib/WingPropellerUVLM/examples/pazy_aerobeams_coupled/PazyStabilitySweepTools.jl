@@ -28,7 +28,8 @@ function sweep_aerobeams_boundary()
     root = normpath(joinpath(@__DIR__,"..","..","..",".."))
     speeds = vcat(1e-3,collect(1:120))
     # v1 stores one flattened, column-major damping matrix per pitch angle.
-    file = joinpath(root,"test","newTestDataGenerators","PazyWingFlutterPitchRange","damps.txt")
+    file = joinpath(root,"test","newTestDataGenerators","eigenAeroelastic",
+        "PazyWingFlutterPitchRange","damps.txt")
     data = readdlm(file,Float64)
     # The updated eigenexample uses 0:0.5:1 and 1:1:7 degrees (9 rows).
     # Keep support for the previous 0:0.25:1 and 1:0.5:7 cache (17 rows).

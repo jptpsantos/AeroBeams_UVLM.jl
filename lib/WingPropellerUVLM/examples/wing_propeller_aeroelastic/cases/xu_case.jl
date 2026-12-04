@@ -11,7 +11,8 @@ function xu_case(;
     propeller_chordwise_panels::Integer=5,
     propeller_attachment_eta::Real=1.6 / (11.4 / 2),
     propeller_advance_ratio::Real=1.96,
-    propeller_beta75_deg::Real=35.0
+    propeller_beta75_deg::Real=35.0,
+    propeller_flat_pitch::Bool=false
 )
     inactive_stiffness_multiplier >= 1 || throw(ArgumentError(
         "inactive_stiffness_multiplier must be at least one"
@@ -47,9 +48,7 @@ function xu_case(;
     # Calculate the attachment index from eta and Ne, then anchor that node at
     # the requested physical station. The remaining elements are uniform on
     # each side, retaining exact aerodynamic/structural hub colocation.
-    span_nodes = if elementsInboard == 0
-        collect(range(0.0,semispan; length=element_count + 1))
-    elseif elementsOutboard == 0
+    span_nodes = if elementsInboard == 0 || elementsOutboard == 0
         collect(range(0.0,semispan; length=element_count + 1))
     else
         vcat(
@@ -106,17 +105,19 @@ function xu_case(;
     firstMoment = -39.38
     radial_panels = propeller_radial_panels
     pitch_at_75_percent_radius = deg2rad(propeller_beta75_deg)
-    radialFraction = collect(range(0.0,1.0; length=radial_panels + 1))
+    radius = 1.524 / 2
+    root_radius = 0.125
+    radialFraction = range(root_radius / radius,1.0; length=radial_panels + 1)
     # Xu specifies a fixed-pitch propeller and its blade angle at 0.75R. A
     # constant geometric pitch therefore gives tan(beta) * r = constant.
-    blade_twists = [
-        radiusFraction == 0 ? pi / 2 : atan(
-            0.75 * tan(pitch_at_75_percent_radius) / radiusFraction
-        ) for radiusFraction in radialFraction
-    ]
+    # Subtract pi/2 to express the blade angles in the UVLM grid convention.
+    blade_twists = propeller_flat_pitch ?
+                   fill(pitch_at_75_percent_radius - pi / 2,radial_panels + 1) :
+                   atan.(0.75 * tan(pitch_at_75_percent_radius) ./ radialFraction) .- pi / 2
     propellers = [(;
         attachment_node,
-        radius=1.524 / 2,
+        radius,
+        root_radius,
         blades=3,
         blade_chord=0.094,
         radial_panels,
@@ -138,7 +139,10 @@ function xu_case(;
         wing_yaw_first_moment=firstMoment,
         wing_pitch_inertia=pitchYawInertia,
         wing_yaw_inertia=pitchYawInertia,
+        # Use the chapter 9 windmilling law. The table's cruise RPM is a
+        # separate operating point and does not set the speed at fixed J.
         speed_model=:constant_advance_ratio,
+        trim_assumption=:constant_advance_ratio,
         advance_ratio=Float64(propeller_advance_ratio)
     )]
 

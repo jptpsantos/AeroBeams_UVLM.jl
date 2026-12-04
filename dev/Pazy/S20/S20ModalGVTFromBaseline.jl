@@ -6,11 +6,11 @@ using AeroBeams
 # Flag for ad hoc correction of torsional inertia of wingtip rod
 tipRodInertiaCorrection = true
 
-# Tip mass configurations: baseline model + point masses taken from the LE/TE beam mass models
-tipMasses, ηtipMasses, tipMassesInertias, tipMassesElementIDs = get_sweptPazy_tip_inertias_from_baseline(; Λ=Λ, mesh=mesh, configs=(:baseline, :LE, :TE), withFPSMass=true, withAdapterMass=true, withCalibrationMass=true, tipRodInertiaCorrection=tipRodInertiaCorrection)
-
 # Mesh
 mesh = :refined
+
+# Tip mass configurations: baseline model + point masses taken from the LE/TE beam mass models
+tipMasses, ηtipMasses, tipMassesInertias, tipMassesElementIDs = get_sweptPazy_tip_inertias_from_baseline(; Λ=Λ, mesh=mesh, configs=(:baseline, :LE, :TE), withFPSMass=true, withAdapterMass=true, withCalibrationMass=true, tipRodInertiaCorrection=tipRodInertiaCorrection)
 
 # Number of modes to track
 nModes = 4

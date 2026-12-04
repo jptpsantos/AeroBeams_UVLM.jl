@@ -7,10 +7,10 @@ include(joinpath(@__DIR__,"..","PazyWingUVLMStatic.jl"))
         (; withWingtipRod=false),(; withWingtipRod=false,mesh=:refined),
         (; rootTorsionCorr=false),(; beamWingtipRod=true),
         (; sweepAngle=deg2rad(10)),(; sweepAngle=deg2rad(20),mesh=:refined),
-        (; sweepAngle=deg2rad(10),sweptTipMassConfig=:LE,sweptTipMassInertiaCorrection=true),
-        (; sweepAngle=deg2rad(20),sweptTipMassConfig=:TE),
-        (; sweepAngle=deg2rad(10),beamWingtipRod=true,sweptTipMassConfig=:LE),
-        (; sweepAngle=deg2rad(10),beamWingtipRod=true,sweptTipMassConfig=:TE))
+        (; sweepAngle=deg2rad(10),tipMassConfig=:LE,tipRodInertiaCorrection=true),
+        (; sweepAngle=deg2rad(20),tipMassConfig=:TE),
+        (; sweepAngle=deg2rad(10),beamWingtipRod=true,tipMassConfig=:LE),
+        (; sweepAngle=deg2rad(10),beamWingtipRod=true,tipMassConfig=:TE))
     for options in cases
         @testset "$options" begin
             pazy = create_pazy_uvlm_structure(; options...)
@@ -60,13 +60,21 @@ include(joinpath(@__DIR__,"..","PazyWingUVLMStatic.jl"))
             @test all(pazy.model.BCs[n+1].state.currentValue ≈ loads[:,n] for n in axes(loads,2))
         end
     end
+    @test_throws ArgumentError create_pazy_uvlm_structure(rootTorsionCorr=true)
+    legacy = create_pazy_uvlm_structure(sweepAngle=deg2rad(10),
+        sweptTipMassConfig=:LE,sweptTipMassInertiaCorrection=true)
+    current = create_pazy_uvlm_structure(sweepAngle=deg2rad(10),
+        tipMassConfig=:LE,tipRodInertiaCorrection=true)
+    @test legacy.parameters == current.parameters
+    @test legacy.model.assemblyData.initialInertiaProperties.inertiaMatrix ==
+          current.model.assemblyData.initialInertiaProperties.inertiaMatrix
     @test_throws AssertionError create_pazy_uvlm_structure(sweepAngle=deg2rad(5))
     @test_throws AssertionError create_pazy_uvlm_structure(sweepAngle=deg2rad(10),useAePW3Matrices=true)
     @test_throws AssertionError create_pazy_uvlm_structure(mesh=:refined,useAePW3Matrices=true)
     @test_throws AssertionError create_pazy_uvlm_structure(sweepAngle=deg2rad(10),withWingtipRod=false)
     @test_throws AssertionError create_pazy_uvlm_structure(withWingtipRod=false,beamWingtipRod=true)
-    @test_throws AssertionError create_pazy_uvlm_structure(beamWingtipRod=true,sweptTipMassInertiaCorrection=true)
-    @test_throws AssertionError create_pazy_uvlm_structure(sweepAngle=deg2rad(20),beamWingtipRod=true)
+    @test_throws AssertionError create_pazy_uvlm_structure(beamWingtipRod=true,tipRodInertiaCorrection=true)
+    @test create_pazy_uvlm_structure(sweepAngle=deg2rad(20),beamWingtipRod=true).parameters.beamWingtipRod
 end
 
 if "--dynamic" in ARGS
@@ -84,7 +92,7 @@ if "--dynamic" in ARGS
     @testset "Coupled Pazy configurations" begin
         lastResult = nothing
         for pazyOptions in ((;useAePW3Matrices=true),(;withWingtipRod=false,mesh=:refined),
-            (;sweepAngle=deg2rad(20)),(;sweepAngle=deg2rad(10),beamWingtipRod=true,sweptTipMassConfig=:LE))
+            (;sweepAngle=deg2rad(20)),(;sweepAngle=deg2rad(10),beamWingtipRod=true,tipMassConfig=:LE))
             result = run_pazy_wing_uvlm(; options...,pazyOptions...)
             @test result.aerodynamic_problem.results.completed
             @test all(isfinite,result.tip_out_of_plane)
@@ -112,8 +120,8 @@ if "--dynamic" in ARGS
             newton_absolute_tolerance=1e-8,newton_relative_tolerance=1e-8,
             newton_display_iterations=false,progress_frequency=1000)
         for pazyOptions in ((;withWingtipRod=false,mesh=:refined),
-            (;sweepAngle=deg2rad(20),sweptTipMassConfig=:TE),
-            (;sweepAngle=deg2rad(10),beamWingtipRod=true,sweptTipMassConfig=:LE))
+            (;sweepAngle=deg2rad(20),tipMassConfig=:TE),
+            (;sweepAngle=deg2rad(10),beamWingtipRod=true,tipMassConfig=:LE))
             equilibrium = run_pazy_wing_uvlm_static(; staticOptions...,pazyOptions...)
             @test equilibrium.converged
             @test norm(equilibrium.tip_displacement_A) < 1e-10
@@ -125,7 +133,8 @@ if "--dynamic" in ARGS
             @test maximum(abs,seeded.tip_out_of_plane) < 1e-10
             @test seeded.pazy_parameters == equilibrium.pazy_parameters
             @test_throws AssertionError run_pazy_wing_uvlm(; options...,pazyOptions...,
-                initial_equilibrium=equilibrium,rootTorsionCorr=false)
+                initial_equilibrium=equilibrium,
+                mesh=(get(pazyOptions,:mesh,:nominal) == :refined ? :nominal : :refined))
         end
         if "--animations" in ARGS
             include(joinpath(@__DIR__,"..","PazyWingUVLMVisualization.jl"))

@@ -40,7 +40,7 @@ function pazy_flutter_configuration(; pilot_only=false,angle_deg=nothing)
     end
     return (;
         slices,
-        model_options=(; mesh=:refined,rootTorsionCorr=false),
+        model_options=(; mesh=:refined),
         # Use the 0.2 ms setting that trimmed at 5 deg and 45 m/s for the
         # initial scan. The edge check halves this step. Keep 0.1 ms in the pilot.
         chordwise_panels=10,spanwise_panels=20,coarse_dt=0.0004,

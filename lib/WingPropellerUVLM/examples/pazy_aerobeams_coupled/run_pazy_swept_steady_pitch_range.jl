@@ -3,12 +3,14 @@ ENV["GKSwstype"] = get(ENV,"GKSwstype","100")
 include(joinpath(@__DIR__,"PazyWingUVLMStatic.jl"))
 include(joinpath(@__DIR__,"PazySteadyNativeReference.jl"))
 using DelimitedFiles
+REPOSITORY_ROOT in LOAD_PATH || push!(LOAD_PATH,REPOSITORY_ROOT)
+import JLD2
 import Plots
 
 const SWEPT_PITCH_RANGE = (0,1,3,5,7,10)
 const SWEPT_ANGLES_DEG = (10,20)
-const SWEPT_AIRSPEEDS = [1e-3; collect(10.0:10.0:70.0)]
-const SWEPT_STUDY_DIRECTORY = joinpath(@__DIR__,"output","swept_steady_benchmark_vlm_def")
+const SWEPT_AIRSPEEDS = [1e-3; collect(1.0:70.0)]
+const SWEPT_STUDY_DIRECTORY = joinpath(@__DIR__,"output","swept_steady_benchmark")
 const SWEPT_UVLM_OPTIONS = (;
     chordwise_panels=4,spanwise_panels=15,symmetric_wing=true,maximum_wake_rows=40,
     core_radius=1e-6,wake_shedding_fraction=0.1,aerodynamic_interaction=true,
@@ -21,28 +23,27 @@ const SWEPT_UVLM_OPTIONS = (;
     relaxation_mode=:anderson,anderson_depth=4,geometry_cap_chords=2.0,wake_reuse=true)
 
 function create_swept_pazy_model(airspeed,pitch_angle,sweep_angle; hasTipCorrection=true)
-    return AeroBeams.create_Pazy(; mesh=:nominal,sweepAngle=sweep_angle,
+    return AeroBeams.create_Pazy(; mesh=:refined,sweepAngle=sweep_angle,
         upright=true,pitchAngle=pitch_angle,airspeed,withWingtipRod=true,
-        beamWingtipRod=false,sweptTipMassConfig=:TE,
-        hasTipCorrection,tipLossType="VLM-def",tipLossFunctionIsAirspeedDependent=hasTipCorrection,
-        aeroSolver=AeroBeams.Indicial(),
-        airfoil=deepcopy(AeroBeams.FlatPlate))
+        beamWingtipRod=true,nElementsWingtipRod=16,tipMassConfig=:TE,
+        tipRodInertiaCorrection=false,hasTipCorrection,
+        aeroSolver=AeroBeams.Indicial())
 end
 
 function create_swept_pazy_uvlm_structure(sweep_angle)
     return create_pazy_uvlm_structure(
         create_swept_pazy_model(0.0,0.0,sweep_angle; hasTipCorrection=false)...;
-        parameters=(; mesh=:nominal,sweepAngle=sweep_angle,sweptTipMassConfig=:TE))
+        parameters=(; mesh=:refined,sweepAngle=sweep_angle,tipMassConfig=:TE,
+            beamWingtipRod=true,nElementsWingtipRod=16,tipRodInertiaCorrection=false))
 end
 
 function swept_te_strain(model)
     wing = model.beams[1]
-    nodes = wing.discretization.normalizedNodalPositions
-    midpoints = (nodes[1:end-1] .+ nodes[2:end]) ./ 2
-    gauge = argmin(abs.(midpoints .- 0.40))
+    # dev/Pazy: refined mesh element 12, experimental TE gauge 7 (40% span).
+    gauge = 12
     strain = wing.elements[gauge].state.midpoint
     # Gauge coordinates on the upper surface at the aft edge of the spar.
-    return 1e6 * (strain.γ[1] - strain.κ[2] * (2.23e-3 / 2) + strain.κ[3] * (50e-3 / 2))
+    return 1e6 * (strain.γ[1] - strain.κ[2] * (2.25e-3 / 2) + strain.κ[3] * (50e-3 / 2))
 end
 
 function swept_uvlm_tip_aoa(problem)
@@ -93,10 +94,10 @@ function run_pazy_swept_steady_pitch_range(; outputDirectory=SWEPT_STUDY_DIRECTO
         flush(io)
         for sweep_angle in sweepAngles
             sweep_deg = rad2deg(sweep_angle)
-            _,span,chord,_,_ = AeroBeams.geometrical_properties_Pazy(; mesh=:nominal,
+            _,span,chord,_,_ = AeroBeams.geometrical_properties_Pazy(; mesh=:refined,
                 Λ=sweep_angle)
             for pitch in pitches
-                angle = deg2rad(pitch + (sweep_deg ≈ 20 ? 0.4 : 0.0))
+                angle = deg2rad(pitch + (sweep_deg ≈ 20 ? 0.5 : 0.0))
                 native_guess = Float64[]
                 previous = nothing
                 previous_speed = 0.0
@@ -147,7 +148,7 @@ function run_pazy_swept_steady_pitch_range(; outputDirectory=SWEPT_STUDY_DIRECTO
     return failures
 end
 
-function plot_pazy_swept_steady_pitch_range(outputDirectory=SWEPT_STUDY_DIRECTORY)
+function plot_pazy_swept_steady_pitch_range(outputDirectory=SWEPT_STUDY_DIRECTORY; saveSeparate=true)
     values,_ = readdlm(joinpath(outputDirectory,"steady_pitch_range.csv"),',',Float64;
         header=true)
     Plots.gr()
@@ -156,6 +157,7 @@ function plot_pazy_swept_steady_pitch_range(outputDirectory=SWEPT_STUDY_DIRECTOR
         bottom_margin=2Plots.mm,xlabel="Airspeed [m/s]",xlims=(0,70),xticks=0:10:70)
     colors = ("#800080","#0000ff","#00566d","#6c8c00","#ff8500","#ff0000")
     labels = ("Tip OOP disp. [% semispan]","Strains @ 40% span (με)","Tip angle of attack [deg]")
+    quantities = ("tipOOP","eps","tipAoA")
     captionLabels = ("tip OOP displacement.","strains at spar TE (approximately 40% span).",
         "tip angle of attack.")
     nativeColumns = (6,19,21)
@@ -167,7 +169,7 @@ function plot_pazy_swept_steady_pitch_range(outputDirectory=SWEPT_STUDY_DIRECTOR
             rows = values[isapprox.(values[:,1],sweep; atol=1e-8),:]
             panel = Plots.plot(; common...,ylabel=labels[response],
                 legend=response == 1 ? :topleft : false,legendfontsize=8)
-            Plots.plot!(panel,[NaN],[NaN]; color=:black,lw=1.3,label="AeroBeams (VLM-def)")
+            Plots.plot!(panel,[NaN],[NaN]; color=:black,lw=1.3,label="AeroBeams")
             Plots.plot!(panel,[NaN],[NaN]; color=:black,lw=1.7,ls=:dash,label="AeroBeams + UVLM")
             Plots.scatter!(panel,[NaN],[NaN]; color=:black,ms=3,msw=0,label="Exp.")
             for (pitch,color) in zip(SWEPT_PITCH_RANGE,colors)
@@ -176,17 +178,17 @@ function plot_pazy_swept_steady_pitch_range(outputDirectory=SWEPT_STUDY_DIRECTOR
                     color,lw=1.3,label="θ = $(pitch)°")
                 Plots.plot!(panel,branch[:,3],branch[:,uvlmColumns[response]];
                     color,lw=1.7,ls=:dash,label=false)
-                # Repository strain series refer to the root gauge. Use the
-                # corresponding measurements only for displacement and tip AoA.
-                if response != 2
-                    quantity = response == 1 ? "tipdisp" : "tipaoa"
-                    file = joinpath(pkgdir(AeroBeams),"test","referenceData","sweptPazyS$sweep",
-                        "steady_$(quantity)_aoa$pitch.txt")
-                    experimental = readdlm(file)
-                    scale = response == 1 ? 100.0 : 1.0
-                    Plots.scatter!(panel,experimental[1,:],scale .* experimental[2,:];
-                        color,ms=2.6,msw=0,label=false)
-                end
+                experimental = swept_experimental_data(sweep,pitch,response)
+                errors = response == 3 ? (;) :
+                    (; xerror=experimental[4,:],yerror=experimental[3,:])
+                Plots.scatter!(panel,experimental[1,:],experimental[2,:]; errors...,
+                    color,ms=2.6,msw=0,label=false)
+            end
+            if saveSeparate
+                separate = Plots.plot(deepcopy(panel); size=(720,480),dpi=200)
+                stem = joinpath(outputDirectory,"pazy_s$(sweep)_steady_pitch_range_$(quantities[response])")
+                Plots.savefig(separate,stem * ".png")
+                Plots.savefig(separate,stem * ".pdf")
             end
             push!(panels,panel)
             letter = 'a' + (2 * (response - 1) + column - 1)
@@ -204,6 +206,27 @@ function plot_pazy_swept_steady_pitch_range(outputDirectory=SWEPT_STUDY_DIRECTOR
     Plots.savefig(figure,stem * ".png")
     Plots.savefig(figure,stem * ".pdf")
     return figure
+end
+
+# The same sources, grouping, gauge, units and uncertainties as dev/Pazy.
+function swept_experimental_data(sweep,pitch,response)
+    directory = joinpath(pkgdir(AeroBeams),"test","referenceData","sweptPazyS$sweep")
+    if response == 3
+        return readdlm(joinpath(directory,"steady_tipaoa_aoa$pitch.txt"))
+    end
+    data = JLD2.load(joinpath(directory,"static_results.jld2"))
+    group = findfirst(==(pitch),SWEPT_PITCH_RANGE)
+    indices = (6group - 5):(group == 6 ? length(data["V"]) : 6group)
+    _,span = AeroBeams.geometrical_properties_Pazy(; Λ=deg2rad(sweep),mesh=:refined)
+    if response == 1
+        scale = 1e-3 * 100 / span
+        mean = scale .* data["tip"][indices,3]
+        std = scale .* data["tip_std"][indices,3]
+    else
+        mean = data["strain_mean_TE"][indices,7]
+        std = data["strain_std_TE"][indices,7]
+    end
+    return permutedims(hcat(data["V"][indices],mean,std,data["V_std"][indices]))
 end
 if abspath(PROGRAM_FILE) == abspath(@__FILE__)
     if ARGS == ["--plot-only"]

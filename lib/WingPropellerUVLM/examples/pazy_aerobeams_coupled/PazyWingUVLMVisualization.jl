@@ -74,7 +74,7 @@ function save_structural_animation(result;
         mesh=get(parameters,:mesh,:nominal),Λ=sweepAngle,
         useAePW3Matrices=get(parameters,:useAePW3Matrices,false))
     surface = AeroBeams.create_AeroSurface(airfoil=deepcopy(AeroBeams.NACA0018),
-        c=chord,normSparPos=sparFraction,Λ=sweepAngle,ppSolver=AeroBeams.QuasiSteady())
+        c=chord,referenceAxis=sparFraction,Λ=sweepAngle,ppSolver=AeroBeams.QuasiSteady())
     model = deepcopy(problem.model)
     beam = model.beams[1]
     beam.attachments.surface = AeroBeams.update_aero_surface!(span,surface)
@@ -107,7 +107,7 @@ function save_structural_animation(result;
         R0 = element.geometry.R0
         RwA = R0 * geometry.Rw⁺ * R0'
         element.aero.geometry = AeroBeams.AeroGeometry(
-            geometry.b,geometry.c,geometry.normSparPos,geometry.aₕ,
+            geometry.b,geometry.c,geometry.referenceAxis,geometry.aₕ,
             geometry.Λ,geometry.φ,geometry.cosΛ,geometry.cosΛ²,geometry.csecΛ,
             RwA,RwA',geometry.RwR0,geometry.isFlapped,geometry.Th)
     end

@@ -128,13 +128,15 @@ function generate_aero_panel_grid_and_interpolate(span_length::Float64,chordDist
 end
 
 function generate_propeller_blades_grid(totalRadius::Float64,chordLength::Float64,
-    ns::Int,nc::Int,blade_twists::Vector{Float64},numBlades::Int)
+    ns::Int,nc::Int,blade_twists::Vector{Float64},numBlades::Int; root_radius::Real=0.0)
 
     length(blade_twists) == ns + 1 || error("blade_twists must have length ns+1")
     totalRadius > 0 || error("Total radius must be positive")
+    0 <= root_radius < totalRadius ||
+        throw(ArgumentError("Blade root radius must be nonnegative and below the tip radius"))
 
     baseGrid = zeros(3,nc + 1,ns + 1)
-    radialPositions = range(0.0,totalRadius,length=ns + 1)
+    radialPositions = range(Float64(root_radius),totalRadius,length=ns + 1)
     chordPositions = range(0.0,chordLength,length=nc + 1)
 
     for (i,r) in enumerate(radialPositions)

@@ -36,6 +36,9 @@ end
 
 function validate_settings(slices,o,stage)
     stage in (:pilot,:equilibrium,:lco,:all) || throw(ArgumentError("Invalid flutter sweep stage"))
+    isnothing(o.time_step_chords) ||
+        (stage == :equilibrium && isfinite(o.time_step_chords) && o.time_step_chords > 0) ||
+        throw(ArgumentError("A chord-based timestep requires stage=:equilibrium and a positive value"))
     !isempty(slices) && allunique(s.angle_deg for s in slices) ||
         throw(ArgumentError("Supply distinct root incidences"))
     for s in slices
@@ -53,9 +56,10 @@ function validate_settings(slices,o,stage)
         all(n -> n isa Integer && n > 0,(o.chordwise_panels,o.spanwise_panels)) &&
         0 < o.fine_dt <= o.coarse_dt/2 && o.wake_length_chords > 0 && o.wake_factor > 1 &&
         o.maximum_refinements isa Integer && o.maximum_refinements >= 0 &&
-        0 < o.speed_tolerance <= o.lco_step && length(o.pulse_forces) == 2 &&
-        all(isfinite,o.pulse_forces) &&
-        0 < o.pulse_forces[1] < o.pulse_forces[2] && o.pulse_start >= 0 &&
+        0 < o.speed_tolerance <= o.lco_step && length(o.pulse_forces) in (1,2) &&
+        all(f -> isfinite(f) && f > 0,o.pulse_forces) &&
+        (length(o.pulse_forces) == 1 || o.pulse_forces[1] < o.pulse_forces[2]) &&
+        o.pulse_start >= 0 &&
         o.pulse_duration >= 8o.coarse_dt && o.lco_pulse > 0 ||
         throw(ArgumentError("Invalid discretization, refinement or pulse controls"))
     g = o.growth_options
@@ -90,8 +94,9 @@ function run_pazy_flutter_sweep(;
     slices=((angle_deg=5.0,pilot_speed=45.0,speeds=(40.,43.,44.,45.,49.,50.,50.5,52.),
         lco_seed=45.0,lco_limits=(35.0,53.0)),),
     stage=:pilot,dry_run=false,output_directory=nothing,
-    model_options=(; mesh=:refined,rootTorsionCorr=false),
+    model_options=(; mesh=:refined),
     density=1.225,chordwise_panels=10,spanwise_panels=20,symmetric_wing=true,
+    aerodynamic_interaction=true,time_step_chords=nothing,verify_resolution=true,
     core_radius=1e-3,wake_shedding_fraction=0.1,
     coarse_dt=0.0004,fine_dt=0.0001,wake_length_chords=6.5,wake_factor=2.0,
     trim_atol=(2e-4,0.02,2.0),trim_rtol=0.02,
@@ -101,6 +106,7 @@ function run_pazy_flutter_sweep(;
     growth_options=(;),lco_options=(;),dynamic_options=(;),equilibrium_options=(;),
     save_histories=true,plot_results=true)
     o = (; model_options,density,chordwise_panels,spanwise_panels,symmetric_wing,
+        aerodynamic_interaction,time_step_chords,verify_resolution,
         core_radius,wake_shedding_fraction,coarse_dt,fine_dt,wake_length_chords,wake_factor,
         trim_atol,trim_rtol,duration,pulse_start,pulse_duration,pulse_forces,speed_tolerance,
         maximum_refinements,lco_step,lco_pulse,plateau_time,refine_lco,include_entry_paths,
@@ -119,11 +125,14 @@ end
 function evaluate_speed(B,angle,speed,variant,dt,wakeChords,chord,o,root)
     tag = "aoa$(number_tag(angle))_V$(number_tag(speed))_$variant"
     directory = mkpath(joinpath(root,tag))
-    wakeRows = ceil(Int,wakeChords*chord/(speed*dt))
+    stepChords = isnothing(o.time_step_chords) ? dt*speed/chord :
+        o.time_step_chords/(variant == :edge_dt_half ? 2 : 1)
+    wakeRows = isnothing(o.time_step_chords) ? ceil(Int,wakeChords*chord/(speed*dt)) :
+        ceil(Int,wakeChords/stepChords)
     common = (; o.model_options...,airspeed=speed,angle_of_attack=deg2rad(angle),
         o.density,o.chordwise_panels,o.spanwise_panels,o.symmetric_wing,o.core_radius,
-        o.wake_shedding_fraction,aerodynamic_interaction=true,
-        maximum_wake_rows=wakeRows,time_step_chords=dt*speed/chord)
+        o.wake_shedding_fraction,o.aerodynamic_interaction,
+        maximum_wake_rows=wakeRows,time_step_chords=stepChords)
     println("Fixed speed $tag: dt=$dt s, wake=$wakeRows rows")
     flush(stdout)
     row = (; angle_deg=angle,speed_mps=speed,variant,dt_s=dt,wake_rows=wakeRows,
@@ -143,8 +152,8 @@ function evaluate_speed(B,angle,speed,variant,dt,wakeChords,chord,o,root)
         responses = Matrix{Float64}[]
         time = Float64[]
         trim = (NaN,NaN,NaN)
-        # Diagnose a failed perturbation before spending a full run on its control.
-        for force in (o.pulse_forces...,0.0)
+        forces = length(o.pulse_forces) == 1 ? o.pulse_forces : (o.pulse_forces...,0.0)
+        for force in forces
             println("$tag: integrating pulse coefficient $force N for $(o.duration) s")
             flush(stdout)
             solution = B.run_pazy_wing_uvlm(; dynamicControls...,common...,
@@ -167,8 +176,14 @@ function evaluate_speed(B,angle,speed,variant,dt,wakeChords,chord,o,root)
                     vcat(["time_s" "tip_bending_m" "tip_twist_deg"],hcat(time,response)),',')
             end
         end
-        fit = classify_equilibrium(time,responses[3],responses[1],responses[2],
-            o.pulse_forces,o.growth_options)
+        fit = if length(responses) == 1
+            trimResponse = repeat([trim[1] trim[2]],length(time),1)
+            classify_pulse_responses(time,trimResponse,(only(responses),),
+                o.pulse_forces,o.growth_options)
+        else
+            classify_equilibrium(time,responses[3],responses[1],responses[2],
+                o.pulse_forces,o.growth_options)
+        end
         fitRows = NamedTuple[]
         for j in axes(fit.fits,2), i in axes(fit.fits,1)
             f = fit.fits[i,j]
@@ -246,18 +261,22 @@ function save_equilibrium_boundaries!(boundaries,cases,evaluate,o,root)
         width = b.speed_mps-a.speed_mps
         status = :mode_unresolved
         if bracket.same_mode
-            checkA = evaluate(a.speed_mps,:edge_dt_half,o.fine_dt/2,o.wake_length_chords)
-            checkB = evaluate(b.speed_mps,:edge_dt_half,o.fine_dt/2,o.wake_length_chords)
-            numerical = numerical_agreement(a,checkA,o) && numerical_agreement(b,checkB,o)
-            if numerical
-                wakeA = evaluate(a.speed_mps,:long_wake,o.fine_dt,o.wake_factor*o.wake_length_chords)
-                wakeB = evaluate(b.speed_mps,:long_wake,o.fine_dt,o.wake_factor*o.wake_length_chords)
-                numerical = numerical_agreement(a,wakeA,o) && numerical_agreement(b,wakeB,o)
+            numerical = true
+            if o.verify_resolution
+                checkA = evaluate(a.speed_mps,:edge_dt_half,o.fine_dt/2,o.wake_length_chords)
+                checkB = evaluate(b.speed_mps,:edge_dt_half,o.fine_dt/2,o.wake_length_chords)
+                numerical = numerical_agreement(a,checkA,o) && numerical_agreement(b,checkB,o)
+                if numerical
+                    wakeA = evaluate(a.speed_mps,:long_wake,o.fine_dt,o.wake_factor*o.wake_length_chords)
+                    wakeB = evaluate(b.speed_mps,:long_wake,o.fine_dt,o.wake_factor*o.wake_length_chords)
+                    numerical = numerical_agreement(a,wakeA,o) && numerical_agreement(b,wakeB,o)
+                end
             end
             status = !numerical ? :resolution_unverified : bracket.has_gap ? :unresolved_between :
-                width > o.speed_tolerance ? :coarse_bracket : :resolved
+                width > o.speed_tolerance ? :coarse_bracket :
+                o.verify_resolution ? :resolved : :resolved_at_test_resolution
         end
-        estimate = status == :resolved ? a.speed_mps -
+        estimate = status in (:resolved,:resolved_at_test_resolution) ? a.speed_mps -
             a.growth_per_s*width/(b.growth_per_s-a.growth_per_s) : NaN
         push!(boundaries,(; a.angle_deg,quantity=:equilibrium,path=:increasing_speed,
             transition=a.status == :decay ? :onset : :restabilization,
@@ -393,6 +412,10 @@ function run_loaded(slices,o,stage,outputDirectory)
         cache = Dict{Tuple{Float64,Symbol},NamedTuple}()
         function evaluate(speed,variant,dt,wake)
             return get!(cache,(speed,variant)) do
+                if !isnothing(o.time_step_chords)
+                    dt = o.time_step_chords*chord/speed
+                    variant == :edge_dt_half && (dt /= 2)
+                end
                 row = evaluate_speed(B,slice.angle_deg,speed,variant,dt,wake,chord,o,root)
                 push!(equilibriumRows,row)
                 Stepped.write_rows(joinpath(root,"equilibrium_cases.csv"),equilibriumRows,EQUILIBRIUM_COLUMNS)
@@ -430,7 +453,7 @@ function run_loaded(slices,o,stage,outputDirectory)
             run_lco_paths!(boundaries,slice,o,floor,chord,root)
         end
     end
-    plotted = filter(r -> r.status in (:resolved,:coarse_bracket,:unresolved_between),boundaries)
+    plotted = filter(r -> r.status in (:resolved,:resolved_at_test_resolution,:coarse_bracket,:unresolved_between),boundaries)
     if o.plot_results && !isempty(plotted)
         @eval import Plots
         Base.invokelatest(write_boundary_plot,plotted,root)

@@ -3,11 +3,14 @@
 # changed for ordinary discretization or run-control studies.
 
 import Pkg
-Pkg.activate(normpath(joinpath(@__DIR__,"..","..")))
+projectDirectory = normpath(joinpath(@__DIR__,"..",".."))
+if Base.active_project() != joinpath(projectDirectory,"Project.toml")
+    Pkg.activate(projectDirectory)
+end
 
 include(joinpath(@__DIR__,"src","WingPropellerAeroelastic.jl"))
 using .WingPropellerAeroelastic
-using WingPropellerUVLM
+using WingPropellerUVLM: propeller_angular_speed
 
 function wing_propeller_case_defaults()
     # 1. Reference configuration
@@ -33,13 +36,13 @@ function wing_propeller_case_defaults()
         # Chang/Xu: constant advance ratio. `nothing` retains case values.
         rpm=nothing,
         advance_ratio=nothing,
-        beta75_deg=40.0
+        beta75_deg=nothing
     )
 
     # 4. Flow condition and simulation time
     simulation = (;
         # `nothing` retains the corresponding reference-case value.
-        freestream_speed_mps=150.0,
+        freestream_speed_mps=nothing,
         air_density_kgpm3=nothing,
         angle_of_attack_deg=nothing,
         sideslip_deg=nothing,
@@ -96,6 +99,9 @@ function wing_propeller_case_defaults()
     )
 end
 
+# Omit unset keywords so physical defaults live in the case constructors.
+case_overrides(options) = (key => value for (key,value) in pairs(options) if !isnothing(value))
+
 function run_wing_propeller_case(config=wing_propeller_case_defaults())
     mesh = (;
         element_count=config.wing.structural_elements,
@@ -105,39 +111,27 @@ function run_wing_propeller_case(config=wing_propeller_case_defaults())
         propeller_chordwise_panels=config.propeller.chordwise_panels
     )
 
-    # The case defines its physical speed law. The runner supplies only its
-    # physical parameter: J for Chang/Xu, or RPM and beta75 for Bohnisch.
+    propeller = config.propeller
+    eta = propeller.attachment_eta
     case = if config.configuration == :chang
-        eta = something(config.propeller.attachment_eta,[0.42,0.83])
-        chang_case(;
-            mesh...,
-            propeller_attachment_eta=eta isa Real ? [eta] : eta,
-            propeller_advance_ratio=config.propeller.advance_ratio
-        )
+        chang_case(; mesh...,case_overrides((;
+            propeller_attachment_eta=eta,
+            propeller_advance_ratio=propeller.advance_ratio
+        ))...)
     elseif config.configuration == :xu
-        eta = something(config.propeller.attachment_eta,1.6 / 5.7)
-        xu_case(;
-            mesh...,
-            propeller_attachment_eta=eta isa Real ? eta : only(eta),
-            inactive_stiffness_multiplier=something(
-                config.wing.inactive_stiffness_multiplier,
-                1.0e4
-            ),
-            propeller_advance_ratio=something(config.propeller.advance_ratio,1.96),
-            propeller_beta75_deg=something(config.propeller.beta75_deg,35.0)
-        )
+        xu_case(; mesh...,case_overrides((;
+            propeller_attachment_eta=eta isa Real || isnothing(eta) ? eta : only(eta),
+            inactive_stiffness_multiplier=config.wing.inactive_stiffness_multiplier,
+            propeller_advance_ratio=propeller.advance_ratio,
+            propeller_beta75_deg=propeller.beta75_deg
+        ))...)
     elseif config.configuration == :bohnisch
-        eta = something(config.propeller.attachment_eta,1.0)
-        bohnisch_case(;
-            mesh...,
-            propeller_attachment_eta=eta isa Real ? eta : only(eta),
-            inactive_stiffness_multiplier=something(
-                config.wing.inactive_stiffness_multiplier,
-                1.0e3
-            ),
-            propeller_rpm=something(config.propeller.rpm,2500.0),
-            propeller_beta75_deg=something(config.propeller.beta75_deg,0.0)
-        )
+        bohnisch_case(; mesh...,case_overrides((;
+            propeller_attachment_eta=eta isa Real || isnothing(eta) ? eta : only(eta),
+            inactive_stiffness_multiplier=config.wing.inactive_stiffness_multiplier,
+            propeller_rpm=propeller.rpm,
+            propeller_beta75_deg=propeller.beta75_deg
+        ))...)
     else
         throw(ArgumentError("configuration must be :xu, :bohnisch, or :chang"))
     end
@@ -176,22 +170,22 @@ function run_wing_propeller_case(config=wing_propeller_case_defaults())
     )
     case = merge(case,(; operating_condition,solver_options))
 
-    structural = build_structural_model(case)
     azimuthStep = Float64(simulation.azimuth_step_deg)
     endTime = Float64(simulation.end_time_s)
     isfinite(azimuthStep) && azimuthStep > 0 || throw(ArgumentError(
         "simulation.azimuth_step_deg must be finite and positive"
     ))
-    time_step =
-        isnothing(simulation.time_step_s) ?
-        deg2rad(azimuthStep) / maximum(abs,structural.angular_speeds) :
-        Float64(simulation.time_step_s)
+    maximumAngularSpeed = maximum(
+        rotor -> abs(propeller_angular_speed(rotor,operating_condition)),case.propellers; init=0.0
+    )
+    time_step = isnothing(simulation.time_step_s) ?
+                deg2rad(azimuthStep) / maximumAngularSpeed : Float64(simulation.time_step_s)
     all(isfinite,(endTime,time_step)) && endTime > 0 && time_step > 0 ||
         throw(ArgumentError(
             "simulation end time and time step must be positive"
         ))
     time = collect(0:floor(Int,endTime / time_step)) .* time_step
-    if last(time) < endTime - 10eps(endTime)
+    if length(time) == 1 || last(time) < endTime - 10eps(endTime)
         push!(time,endTime)
     else
         time[end] = endTime
@@ -207,10 +201,9 @@ function run_wing_propeller_case(config=wing_propeller_case_defaults())
         ) :
         (chord,segment) -> Float64(core_radius)
 
-    defaultWakeRows = max(
-        1,
-        ceil(Int,config.wake.retained_revolutions * 360 / azimuthStep)
-    )
+    wakeAzimuthStep = isnothing(simulation.time_step_s) || iszero(maximumAngularSpeed) ?
+                      azimuthStep : rad2deg(maximumAngularSpeed * time_step)
+    defaultWakeRows = max(1,ceil(Int,config.wake.retained_revolutions * 360 / wakeAzimuthStep))
     maximum_wake_rows_wing = something(
         config.wake.maximum_rows_wing,
         defaultWakeRows
@@ -234,10 +227,12 @@ function run_wing_propeller_case(config=wing_propeller_case_defaults())
     return (; config,case,time,time_steps,results)
 end
 
-# =============================================================================
-# RUN THE SELECTED CASE
-# =============================================================================
-# julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/examples/wing_propeller_aeroelastic/run_case.jl
-config = wing_propeller_case_defaults()
-case_run = run_wing_propeller_case(config)
-results = case_run.results
+# Run directly with an optional case name (bohnisch, xu, or chang).
+if abspath(PROGRAM_FILE) == abspath(@__FILE__)
+    config = wing_propeller_case_defaults()
+    if !isempty(ARGS)
+        config = merge(config,(; configuration=Symbol(only(ARGS))))
+    end
+    case_run = run_wing_propeller_case(config)
+    results = case_run.results
+end

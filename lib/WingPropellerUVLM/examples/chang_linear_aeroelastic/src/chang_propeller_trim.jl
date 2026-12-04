@@ -164,15 +164,18 @@ function chang_propeller_shaft_loads(system; hub_position=SVector(0.0,0.0,0.0))
 end
 
 """
-    simulate_chang_propeller_rpm(rpm, options; verbose=true)
+    simulate_chang_propeller_rpm(rpm, options; verbose=true, blade_twists=nothing, root_radius=0.0)
 
-March the isolated rigid Chang propeller with a free wake and average the
-selected near-field shaft loads over complete final revolutions.
+March an isolated rigid propeller with a free wake and average shaft loads over
+complete final revolutions. The default blade geometry is Chang. Other cases
+can pass their UVLM grid angles in radians and blade-root radius in metres.
 """
 function simulate_chang_propeller_rpm(
     rpm::Real,
     options::ChangWindmillingTrimOptions;
-    verbose::Bool=true
+    verbose::Bool=true,
+    blade_twists=nothing,
+    root_radius::Real=0.0
 )
     steps_per_revolution = validate_chang_windmilling_options(options)
     rpm > 0 || error("rpm must be positive")
@@ -185,17 +188,20 @@ function simulate_chang_propeller_rpm(
         options.near_field_force_model
     )
 
-    _,_,twists_at_nodes = get_nodal_properties_chang(options.radial_panels)
-    blade_twists = deg2rad.(
-        twists_at_nodes .- 90.0 .+ options.collective_pitch_offset_deg,
-    )
+    if isnothing(blade_twists)
+        _,_,twists_at_nodes = get_nodal_properties_chang(options.radial_panels)
+        blade_twists = deg2rad.(
+            twists_at_nodes .- 90.0 .+ options.collective_pitch_offset_deg,
+        )
+    end
     referenceGrids = generate_propeller_blades_grid(
         options.propeller_radius_m,
         options.propeller_chord_m,
         options.radial_panels,
         options.chordwise_panels,
         blade_twists,
-        options.blade_count
+        options.blade_count;
+        root_radius
     )
     currentGrids = deepcopy(referenceGrids)
     fcore = chang_trim_finite_core(options)

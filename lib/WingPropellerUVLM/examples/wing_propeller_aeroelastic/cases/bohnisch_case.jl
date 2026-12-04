@@ -6,9 +6,9 @@ function bohnisch_case(;
     wing_chordwise_panels::Integer=5,
     propeller_radial_panels::Integer=5,
     propeller_chordwise_panels::Integer=5,
-    propeller_attachment_eta::Real=1.0,
+    propeller_attachment_eta::Real=0.5,
     propeller_rpm::Real=2500.0,
-    propeller_beta75_deg::Real=0.0
+    propeller_beta75_deg::Real=40.0
 )
     inactive_stiffness_multiplier >= 1 || throw(ArgumentError(
         "inactive_stiffness_multiplier must be at least one"
@@ -89,21 +89,19 @@ function bohnisch_case(;
     totalMass = rotor_mass + motorMass
     pitch_first_moment = rotor_mass * rotorCg + motorMass * motorCg
     propellerToEaOffset = -0.2
-    ltheta = propellerToEaOffset + elasticAxis * semichord
-    pitch_cross_inertia = transverse_inertia +
-                          (ltheta - elasticAxis * semichord) * pitch_first_moment
-    wing_pitch_first_moment = pitch_first_moment +
-                              (ltheta - elasticAxis * semichord) * totalMass
+    pitch_cross_inertia = transverse_inertia + propellerToEaOffset * pitch_first_moment
+    wing_pitch_first_moment = pitch_first_moment + propellerToEaOffset * totalMass
     wing_pitch_inertia =
         transverse_inertia +
-        (ltheta - elasticAxis * semichord)^2 * totalMass +
-        2 * (ltheta - elasticAxis * semichord) * pitch_first_moment
+        propellerToEaOffset^2 * totalMass +
+        2 * propellerToEaOffset * pitch_first_moment
 
     radial_panels = propeller_radial_panels
-    _,_,blade_twists_degrees = get_nodal_properties(radial_panels)
+    _,_,blade_twists_degrees = get_nodal_properties(Int(radial_panels))
     # The reference twist distribution is zero at 0.75R. Adding beta75 as a
     # collective offset therefore sets the requested blade angle at 0.75R.
-    blade_twists_degrees .+= propeller_beta75_deg
+    # UVLM measures the chord angle from the axial direction of the blade grid.
+    blade_twists = deg2rad.(blade_twists_degrees .+ (propeller_beta75_deg - 90))
     propellers = [(;
         attachment_node=attachment_node_from_span_fraction(
             element_count,
@@ -114,7 +112,7 @@ function bohnisch_case(;
         blade_chord=get_chord_over_R(0.75) * radius,
         radial_panels,
         chordwise_panels=propeller_chordwise_panels,
-        blade_twists=deg2rad.(blade_twists_degrees),
+        blade_twists,
         beta75_deg=Float64(propeller_beta75_deg),
         mass=totalMass,
         spin_inertia,

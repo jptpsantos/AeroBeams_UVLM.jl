@@ -69,38 +69,30 @@ and `PazyLinearAeroelastic.sweep_pazy_linear_flutter(airspeeds,reference_at_spee
 julia +1.13 -t 8 --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/examples/pazy_aerobeams_coupled/run_pazy_s0_steady_pitch_range.jl
 ```
 
-The runner solves the updated upright S0 model at 3°, 5°, and 7°, at
-0.001 m/s and from 5 to 60 m/s in 5 m/s increments. Both methods use
-the refined structure with condensed tip-rod inertia, gravity, and the Test 1
-balance mass of 10 g at 40 mm aft of the trailing edge. AeroBeams uses its
-NACA0018 indicial strip model with the `VLM-def` spanwise load correction. UVLM uses a symmetric
-4 × 15 panel grid and a 40-row free wake, with incidence imposed through
-the freestream. Each airspeed starts with a fresh wake and can continue the
-structural equilibrium from the preceding airspeed.
+The runner follows `dev/Pazy/S0/S0PitchRange.jl`: upright S0 at 3, 5, and 7 degrees,
+with the refined structure, an explicit 16-element tip rod, gravity, and the
+Test 1 balance mass of 10 g at 40 mm aft of the trailing edge. Speeds are
+0.001 m/s and every integer speed from 1 to 60 m/s; the small positive speed
+approximates the native script's zero-speed point because UVLM requires U > 0.
+AeroBeams uses the current `create_Pazy` defaults: the `NACA0018Pazy` airfoil,
+indicial aerodynamics, and `:VLM_tan_fixed` tip correction. UVLM uses a symmetric
+4 x 15 panel grid and a 40-row free wake, with incidence imposed through the
+freestream. OOP displacement is rotated into the native wind-tunnel frame.
 
-`output/s0_inertia_rod_steady_pitch_range_vlm_def/steady_pitch_range.csv` records both solvers'
+`output/s0_steady_pitch_range/steady_pitch_range.csv` records both solvers'
 wingtip response, UVLM convergence residuals, and elapsed time for each case.
 The two-panel PNG and PDF use solid lines for native AeroBeams, dashed lines
-for AeroBeams + UVLM, and diamonds for the [wind-tunnel reference data][s0-data].
-[Avin et al. (2022)][s0-avin] provide displacement data at all three pitches.
-[Riso and Cesnik (2023)][s0-riso] estimated twist from the measured leading-
-and trailing-edge displacement. The library includes those estimates at 5°
-and 7°. Add `--plot-only` to regenerate the figure from the CSV.
+for AeroBeams + UVLM, and diamonds for the repository wind-tunnel measurements.
+Displacement data are from [Avin et al. (2022)][s0-avin]; twist data at 5 and
+7 degrees are the estimates of [Riso and Cesnik (2023)][s0-riso] used by the
+native script. `--plot-only` regenerates the figure. The existing `--beam-rod`
+switch remains accepted and selects the same updated model.
 
-Add `--beam-rod` to use the nominal S0 structure with an explicit 12-element
-rod and native flat-plate indicial aerodynamics. The beam-rod run includes
-every integer speed from 1 to 60 m/s and saves to `output/s0_steady_pitch_range_vlm_def/`.
-
-The native `VLM-def` correction interpolates the deformed-wing VLM
-normal-force profiles in `test/referenceData/sweptPazy/polyCoeffsDef_*.txt`
-by sweep, pitch and speed. Each benchmark verifies the applied factor at
-every wing-element midpoint. The lookup uses the 7° table at higher pitch.
-
-`output/s0_fig2_comparison/` overlays the current beam-rod UVLM run with
-the AeroBeams curves from the supplied S0 figure. The solid lines connect
-approximate points read from the image and saved in
-`figure2_aerobeams_samples.csv`. The numerical `VLM-def` reference from
-this checkout has a lower tip twist than the supplied figure.
+The native correction interpolates
+`test/referenceData/sweptPazy/tipLossFunction_VLM_tan_fixed.csv`.
+Each benchmark verifies the applied factor at every wing-element midpoint.
+Older `output/*_vlm_def/` and `output/s0_fig2_comparison/` folders retain historical
+results. Use the numerical source verification below for current results.
 
 ## S10 and S20 steady pitch-range comparison
 
@@ -108,23 +100,36 @@ this checkout has a lower tip twist than the supplied figure.
 julia +1.13 -t 8 --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/examples/pazy_aerobeams_coupled/run_pazy_swept_steady_pitch_range.jl
 ```
 
-The six-panel figure in `output/swept_steady_benchmark_vlm_def/` follows the swept-wing
-reference layout. It compares tip out-of-plane displacement, axial strain at
-the upper spar trailing edge near 40% span, and tip angle of attack. The run
-uses the current native TE tip-mass matrices for S10 and S20, VLM-def tip loss
-for the native reference, and the 0.4° S20 pitch offset from the S20 native
-script. Both solvers run at 0.001 m/s and from 10 to 70 m/s at 10 m/s intervals.
-The UVLM angle is the freestream incidence in the deformed tip chord-normal
-plane. Experimental markers come from the repository tip-displacement and
-tip-angle series. [S10 wind-tunnel data][s10-data] and [S20 wind-tunnel data][s20-data]
-document the test campaigns. The native scripts reference root strain data, so the
-40%-span strain panels show the two solver curves. `--plot-only` regenerates
-the figure from the paired results CSV.
+The six-panel figure in `output/swept_steady_benchmark/` follows
+`dev/Pazy/S10/S10SteadyPitchRange.jl` and `dev/Pazy/S20/S20SteadyPitchRange.jl`:
+refined structures, explicit 16-element rods, TE tip masses, `NACA0018Pazy`,
+`:VLM_tan_fixed`, and the 0.5-degree S20 pitch offset. Both solvers run at
+0.001 m/s and every integer speed from 1 to 70 m/s, at root pitches of
+0, 1, 3, 5, 7, and 10 degrees, matching the native development scripts.
+The UVLM tip angle is the freestream incidence in the deformed tip chord-normal plane.
 
-[s0-data]: ../../../../test/referenceData/Pazy
+Displacement and strain markers, including uncertainties, come from each wing's
+`static_results.jld2`, using tip column 3 and TE strain gauge 7. The model strain
+uses refined element 12 and the 2.25 mm spar thickness, exactly as in `dev/Pazy`.
+Tip AoA uses the `steady_tipaoa_aoa*.txt` digitized series selected by those scripts.
+[S10 wind-tunnel data][s10-data] and [S20 wind-tunnel data][s20-data] document the
+campaigns. `--plot-only` regenerates the figure from the paired results CSV.
+
+Run the independent source verification after both benchmarks:
+
+```powershell
+julia +1.13 --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/examples/pazy_aerobeams_coupled/validation/verify_pazy_steady_sources.jl
+```
+
+This executes the numerical sections of the actual `dev/Pazy` scripts,
+substituting only the paired speed grids. It checks all native response values
+and UVLM convergence flags, and writes source differences, source hashes, and
+UVLM/native RMSE and maximum errors to `output/steady_source_comparison/`.
+The source scripts and experimental files are left unchanged.
+
 [s0-avin]: https://doi.org/10.2514/1.J060621
 [s0-riso]: https://doi.org/10.2514/6.2023-0759
-[s10-data]: https://zenodo.org/records/16912763
+[s10-data]: https://zenodo.org/records/19114860
 [s20-data]: https://zenodo.org/records/16354530
 
 The static iteration (`run_pazy_wing_uvlm_static`) accepts options that change only the path to the
@@ -151,22 +156,26 @@ keywords as the updated `AeroBeams.create_Pazy`:
 | `sweepAngle` | `deg2rad(0.0)` | Available sweep angles: 0, 10 and 20 degrees, supplied in radians. |
 | `useAePW3Matrices` | `false` | `true` selects the original AePW3 matrices and reference axis; straight wing and nominal mesh only. |
 | `withWingtipRod` | `true` | `false` selects the straight wing without its rod, using the no-rod stiffness and inertia data. |
-| `rootTorsionCorr` | `true` | Correct root torsional stiffness for the straight wing with rod; ignored for other configurations and AePW3 data. |
-| `beamWingtipRod` | `false` | `true` models the flexible rod and rigid link explicitly; available for 0 and 10 degrees with the new matrices. Requires `withWingtipRod=true`. |
-| `nElementsWingtipRod` | `12` | Explicit rod mesh; at least 6 elements for the straight wing and 4 for the 10-degree wing. |
-| `sweptTipMassConfig` | `:baseline` | Swept-wing mass configuration: `:baseline`, `:LE` or `:TE`. |
-| `sweptTipMassInertiaCorrection` | `false` | Native lumped-inertia correction for swept LE/TE cases. Must be false with an explicit rod. |
+| `beamWingtipRod` | `false` | `true` models the flexible rod and rigid link explicitly; available for 0, 10 and 20 degrees with the new matrices. Requires `withWingtipRod=true`. |
+| `nElementsWingtipRod` | `12` | Explicit rod mesh; at least 4 elements. |
+| `tipMassConfig` | `:baseline` | Swept-wing mass configuration: `:baseline`, `:LE` or `:TE`. |
+| `tipRodInertiaCorrection` | `false` | Native lumped-inertia correction for swept LE/TE cases. Must be false with an explicit rod. |
 
-For example, set `sweepAngle=deg2rad(10.0)` and `sweptTipMassConfig=:TE`
+For example, set `sweepAngle=deg2rad(10.0)` and `tipMassConfig=:TE`
 in the runner for the swept TE case. Add `beamWingtipRod=true` to resolve
 the rod flexibility. For a straight wing without the rod, keep
 `sweepAngle=0.0`, `useAePW3Matrices=false`, `beamWingtipRod=false`, and set
 `withWingtipRod=false`.
 
+Legacy `sweptTipMassConfig` and `sweptTipMassInertiaCorrection` keywords remain
+aliases for the current names. The removed `rootTorsionCorr` keyword accepts
+`false` for compatibility; `true` raises an error because the updated native
+model no longer provides that correction.
+
 The shared constructor obtains the matrices, mesh, chord, reference axis and
 rod connections from native AeroBeams. Its combination checks and missing-data
 errors also apply here. The default now follows the new condensed matrices,
-including the native root correction; select `useAePW3Matrices=true` explicitly
+with the current native stiffness data; select `useAePW3Matrices=true` explicitly
 to use the original AePW3 data. These choices change the physical model and can
 change flutter results.
 

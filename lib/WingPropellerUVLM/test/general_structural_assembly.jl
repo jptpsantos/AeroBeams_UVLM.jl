@@ -53,7 +53,7 @@ using .WingPropellerAeroelastic
 end
 
 @testset "Direct-node structural attachment and speed laws" begin
-    case = bohnisch_case(inactive_stiffness_multiplier=1.0e3)
+    case = bohnisch_case(inactive_stiffness_multiplier=1.0e3,propeller_attachment_eta=1.0)
     second_propeller = merge(
         case.propellers[1],
         (;
@@ -90,7 +90,7 @@ end
     @test only(pitched.propellers).speed_model == :fixed_rpm
     @test only(pitched.propellers).rpm == 2100.0
     @test only(pitched.propellers).beta75_deg == 12.0
-    @test only(pitched.propellers).blade_twists[4] ≈ deg2rad(12.0)
+    @test only(pitched.propellers).blade_twists[4] + pi / 2 ≈ deg2rad(12.0)
     @test propeller_angular_speed(
         only(pitched.propellers),
         pitched.operating_condition

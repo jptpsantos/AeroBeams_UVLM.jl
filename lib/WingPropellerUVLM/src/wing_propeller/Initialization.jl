@@ -30,6 +30,7 @@ function initialize_wing_propeller_uvlm_system(;
     xle,yle,zle,chord_geo,theta_geo,phi_geo,
     ns_wing,nc_wing,mirror_wing,spacing_s_wing,spacing_c_wing,
     R_prop,c_prop,ns_prop,nc_prop,blade_twists_prop,Nb_prop,
+    root_radius_prop=0.0,
     Npropellers,span_nodes,prop_attach_nodes,chord,xle_distribution,
     propeller_span_positions=nothing,
     ref,symmetric_wing,fs,dt,nnodes,
@@ -61,6 +62,7 @@ function initialize_wing_propeller_uvlm_system(;
     ))
 
     radii_prop = _per_propeller_scalar(R_prop,Npropellers,"R_prop")
+    rootRadii = Float64.(_per_propeller_scalar(root_radius_prop,Npropellers,"root_radius_prop"))
     chords_prop = _per_propeller_scalar(c_prop,Npropellers,"c_prop")
     radial_panels_prop = Int.(_per_propeller_scalar(ns_prop,Npropellers,"ns_prop"))
     chordwise_panels_prop = Int.(_per_propeller_scalar(nc_prop,Npropellers,"nc_prop"))
@@ -88,7 +90,8 @@ function initialize_wing_propeller_uvlm_system(;
             radial_panels_prop[ip],
             chordwise_panels_prop[ip],
             twistsProp[ip],
-            blade_counts_prop[ip]
+            blade_counts_prop[ip];
+            root_radius=rootRadii[ip]
         ) for ip = 1:Npropellers
     ]
     grids_prop_ref_single = isempty(grids_prop_ref) ? nothing : first(grids_prop_ref)

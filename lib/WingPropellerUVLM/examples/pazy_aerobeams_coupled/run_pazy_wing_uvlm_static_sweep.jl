@@ -26,11 +26,10 @@ local_alpha_tolerance = 1e-10          # rad; supports the small-incidence case
 mesh = :nominal
 useAePW3Matrices = false
 withWingtipRod = true
-rootTorsionCorr = true
 beamWingtipRod = false
 nElementsWingtipRod = 12
-sweptTipMassConfig = :baseline
-sweptTipMassInertiaCorrection = true
+tipMassConfig = :baseline
+tipRodInertiaCorrection = true
 density = 1.225                         # kg/m^3
 
 # UVLM mesh and free wake. Refine these for quantitative convergence studies.
@@ -84,8 +83,8 @@ progress_frequency = 1000
 output_directory = joinpath(@__DIR__,"output","static_spanwise_cn_cm")
 save_plots = true
 
-static_options = (; mesh,useAePW3Matrices,withWingtipRod,rootTorsionCorr,
-    beamWingtipRod,nElementsWingtipRod,sweptTipMassConfig,sweptTipMassInertiaCorrection,
+static_options = (; mesh,useAePW3Matrices,withWingtipRod,
+    beamWingtipRod,nElementsWingtipRod,tipMassConfig,tipRodInertiaCorrection,
     density,chordwise_panels,spanwise_panels,symmetric_wing,time_step_chords,
     maximum_wake_rows,core_radius,wake_shedding_fraction,aerodynamic_interaction,
     aerodynamic_force_tolerance,aerodynamic_circulation_tolerance,

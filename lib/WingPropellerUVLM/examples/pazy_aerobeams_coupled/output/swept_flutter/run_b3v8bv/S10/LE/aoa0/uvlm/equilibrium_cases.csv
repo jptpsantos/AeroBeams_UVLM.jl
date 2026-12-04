@@ -1,0 +1,6 @@
+angle_deg,speed_mps,variant,dt_s,wake_rows,wake_chords,status,reason,growth_per_s,frequency_hz,mode_ratio_real,mode_ratio_imag,trim_bending_m,trim_twist_deg,trim_strain_ue,background_bending_m,background_twist_deg
+0.0,55.95449105039433,fine,0.0004244520780040698,20,5.0,unresolved,growth sign too weak for these windows,0.005434158223532441,33.95896442679492,-0.00013234697655792517,-7.066371095502213e-5,-0.0,0.0,0.0,0.0,0.0
+0.0,57.95449105039433,fine,0.00040980430626762275,20,5.0,growth,accepted,1.4053678757713244,33.55522217341295,-8.428077825254947e-5,-0.00013437273163131093,-0.0,0.0,0.0,0.0,0.0
+0.0,59.95449105039433,fine,0.00039613379388104723,20,5.0,growth,accepted,3.310613222645867,33.14437994781914,-5.0792571319394027e-5,-0.00022818431261462777,-0.0,0.0,0.0,0.0,0.0
+0.0,61.95449105039433,fine,0.00038334589788949344,20,5.0,failed,see case failure.txt,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN
+0.0,63.95449105039433,fine,0.0003713578141257613,20,5.0,failed,see case failure.txt,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN

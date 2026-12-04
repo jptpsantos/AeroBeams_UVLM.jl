@@ -12,28 +12,8 @@ end
 
 function main()
     BLAS.set_num_threads(1)
-    ne,span,chord,spar = AeroBeams.geometrical_properties_Pazy()
-    beam = AeroBeams.create_Beam(name="Dry Pazy audit",
-        length=span,
-        nElements=ne,
-        normalizedNodalPositions=last(AeroBeams.geometrical_properties_Pazy()),
-        S=AeroBeams.stiffness_matrices_Pazy(withSkin=true,sweepStructuralCorrections=false,GAy=1e16,GAz=1e16,Λ=0.0),
-        I=AeroBeams.inertia_matrices_Pazy(withSkin=true),
-        p0=AeroBeams.transform_to_WM([-pi / 2; 0.0; 0.0]; from=:E231),
-        surface=nothing)
-    root = AeroBeams.create_BC(beam=beam,
-        node=1,
-        conditions=Dict(Symbol.(["u1A","u2A","u3A","p1A","p2A","p3A"]) .=> zeros(6)))
-    bcs = [root]
-    for n = 1:ne+1
-        push!(
-            bcs,
-            AeroBeams.create_BC(beam=beam,
-        node=n,
-        conditions=Dict(Symbol.(["F1A","F2A","F3A","M1A","M2A","M3A"]) .=> zeros(6)))
-        )
-    end
-    model = AeroBeams.create_Model(beams=[beam],BCs=bcs,gravityVector=zeros(3),v_A=t -> zeros(3))
+    pazy = create_pazy_uvlm_structure()
+    model,ne,chord = pazy.model,pazy.n_elements,pazy.chord
     dt = 0.25 * chord / 50
     times = collect(0:round(Int,3 / dt)) .* dt
     nr = AeroBeams.create_NewtonRaphson(maxIter=20,

@@ -14,7 +14,8 @@ const DEFINITIONS = (
     tip_twist_deg=(unit="deg",label="Tip twist",atol=1e-3),
     root_strain_ue=(unit="microstrain",label="Near-root longitudinal strain",atol=0.1),
     tip_geometric_incidence_deg=(unit="deg",label="Root incidence + elastic tip twist",atol=1e-3))
-const DYNAMIC_DEFAULTS = (; newton_maximum_iterations=20,newton_absolute_tolerance=1e-5,
+const DYNAMIC_DEFAULTS = (; structural_integration=:newmark,generalized_alpha_rho_inf=0.8,
+    newton_maximum_iterations=20,newton_absolute_tolerance=1e-5,
     newton_relative_tolerance=1e-5,newton_display_iterations=false,
     newton_always_update_jacobian=true,coupling_scheme=:strong,
     coupling_maximum_iterations=20,coupling_relaxation=0.5,
@@ -28,7 +29,7 @@ const STATIC_DEFAULTS = (; maximum_aerodynamic_time=0.20,minimum_aerodynamic_tim
     newton_absolute_tolerance=1e-8,newton_relative_tolerance=1e-8,
     newton_display_iterations=false,progress_frequency=1000)
 const MODEL_KEYS = (:mesh,:sweepAngle,:useAePW3Matrices,:withWingtipRod,:rootTorsionCorr,
-    :beamWingtipRod,:nElementsWingtipRod,:sweptTipMassConfig,:sweptTipMassInertiaCorrection)
+    :beamWingtipRod,:nElementsWingtipRod,:tipMassConfig,:tipRodInertiaCorrection,:sweptTipMassConfig,:sweptTipMassInertiaCorrection)
 
 function pazy_span_and_chord(backend,modelOptions)
     _,span,chord,_ = backend.AeroBeams.geometrical_properties_Pazy(;

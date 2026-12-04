@@ -87,6 +87,11 @@ flutterOffsetVelDown = [40, 36]
 flutterOnsetDispUp = [23, 24.5, 26]
 flutterOnsetDispDown = [28.5, 31.5]
 
+# Additional S0 flutter boundary supplied for comparison (pitch [deg], speeds [m/s])
+rootPitchBoundary = collect(0:7)
+flutterOnsetBoundary = [64.86324, 59.8385, 53.87532, 49.62273, 46.12834, 43.68957, 41.39455, 39.40835]
+flutterOffsetBoundary = [NaN, 75.53082, 65.08811, 58.23257, 53.24555, 49.24637, 46.25815, 44.0223]
+
 ## Plots
 # Set paths
 relPath = "/dev/Pazy/S0/outputs/S0HumpFlutterRegion"
@@ -104,7 +109,7 @@ lw = 2
 ms = 10
 ms2 = 4
 msw = 0
-alpha = 0.3
+alpha = 0.45
 gr()
 
 # Extract flutter onset and offset data for the hump mode (NaN where the hump mode is not found)
@@ -134,9 +139,12 @@ end
 validHump = .!isnan.(UfOn) .& .!isnan.(UfOff) .& .!isnan.(ufOn) .& .!isnan.(ufOff)
 
 # Flutter onset and offset speeds vs root pitch angle
-plt1 = plot(xlabel="Airspeed [m/s]", ylabel="Root pitch angle [deg]", xlims=[30,90], ylims=[0,7.25], xticks=collect(30:10:90), yticks=collect(0:1:7), legend=:topright, tickfont=font(ts), guidefont=font(fs), legendfontsize=lfs)
+plt1 = plot(xlabel="Airspeed [m/s]", ylabel="Root pitch angle [deg]", xlims=[30,90], ylims=[1,7.25], xticks=collect(30:10:90), yticks=collect(1:1:7), legend=:topright, tickfont=font(ts), guidefont=font(fs), legendfontsize=lfs)
+# Draw the provided region first so the AeroBeams region appears in front.
+validBoundary = (rootPitchBoundary .>= 1) .& isfinite.(flutterOnsetBoundary) .& isfinite.(flutterOffsetBoundary)
+plot!(plt1, Shape(vcat(flutterOnsetBoundary[validBoundary], reverse(flutterOffsetBoundary[validBoundary])), vcat(rootPitchBoundary[validBoundary], reverse(rootPitchBoundary[validBoundary]))), fillcolor=plot_color(:steelblue, 0.35), linecolor=:black, lw=lw, label="AeroBeams (UVLM)")
 if any(validHump)
-    plot!(Shape(vcat(UfOn[validHump],reverse(UfOff[validHump])),vcat(θRange[validHump],reverse(θRange[validHump]))), fillcolor = plot_color(:red, alpha), lw=lw, label="Hump flutter region")
+    plot!(Shape(vcat(UfOn[validHump],reverse(UfOff[validHump])),vcat(θRange[validHump],reverse(θRange[validHump]))), fillcolor = plot_color(:red, alpha), lw=lw, label="AeroBeams")
 end
 scatter!(flutterOnsetVelUp, rootPitchVelUp, shape=:rtriangle, mc=:red, ms=ms, msw=msw, label="Test onset up")
 scatter!(flutterOffsetVelUp, rootPitchVelUp, shape=:rtriangle, mc=:green, ms=ms, msw=msw, label="Test offset up")

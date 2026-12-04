@@ -14,7 +14,15 @@ import .PazyFlutterSweep as Flutter
         @test result.status == (rate < 0 ? :decay : rate > 0 ? :growth : :unresolved)
         @test result.rate ≈ rate atol=0.03
         @test result.frequency ≈ 29.4 atol=0.2
+        single = Flutter.classify_pulse_responses(t,steady,(steady+forces[2]*response,),
+            (forces[2],),Flutter.GROWTH_DEFAULTS)
+        @test single.status == result.status
+        @test single.rate ≈ rate atol=0.03
+        @test size(single.fits) == (1,2)
     end
+    quiet = Flutter.classify_pulse_responses(t,steady,(steady,),(forces[2],),
+        Flutter.GROWTH_DEFAULTS)
+    @test quiet.status == :unresolved
     saturated = oscillation .* exp.(min.(0.7 .* t,0.8))
     result = Flutter.classify_equilibrium(t,steady,steady+forces[1]*saturated,
         steady+forces[2]*saturated,forces,Flutter.GROWTH_DEFAULTS)
@@ -82,6 +90,16 @@ end
         @test bounds[1].estimate_mps ≈ 43.15 atol=0.01
         @test bounds[2].estimate_mps ≈ 49.9 atol=0.01
         @test isfile(joinpath(root,"boundaries.csv"))
+
+        empty!(bounds)
+        function evaluate_fixed_step(U,variant,dt,wake)
+            @test variant == :fine
+            return evaluate(U,variant,dt,wake)
+        end
+        Flutter.save_equilibrium_boundaries!(bounds,cases,evaluate_fixed_step,
+            merge(options,(; verify_resolution=false)),root)
+        @test length(bounds) == 2
+        @test all(b -> b.status == :resolved_at_test_resolution && isfinite(b.estimate_mps),bounds)
     end
 end
 
@@ -93,7 +111,7 @@ if "--physical" in ARGS
             aerodynamic_circulation_tolerance=5e-4,maximum_static_iterations=80,
             static_relaxation=0.5,geometry_tolerance=2e-6,load_tolerance=5e-4,
             progress_frequency=10000)
-        modelOptions = (mesh=:nominal,rootTorsionCorr=false)
+        modelOptions = (;mesh=:nominal)
         mktempdir() do root
             slice = (angle_deg=0.6,pilot_speed=21.0,speeds=(20.0,20.5,22.0),
                 lco_seed=21.0,lco_limits=(20.0,22.0))

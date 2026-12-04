@@ -1,4 +1,4 @@
-# Steady S0 inertia-rod benchmark, with native strip aerodynamics and UVLM.
+# Steady S0 benchmark following dev/Pazy/S0/S0PitchRange.jl.
 ENV["GKSwstype"] = get(ENV,"GKSwstype","100")
 include(joinpath(@__DIR__,"PazyWingUVLMStatic.jl"))
 include(joinpath(@__DIR__,"PazySteadyNativeReference.jl"))
@@ -7,13 +7,12 @@ import Plots
 import Plots: grid
 
 const S0_PITCH_RANGE = (3,5,7)
-const S0_STUDY_DIRECTORY = joinpath(@__DIR__,"output","s0_inertia_rod_steady_pitch_range_vlm_def")
-const S0_BEAM_ROD_DIRECTORY = joinpath(@__DIR__,"output","s0_steady_pitch_range_vlm_def")
+const S0_STUDY_DIRECTORY = joinpath(@__DIR__,"output","s0_steady_pitch_range")
+const S0_BEAM_ROD_DIRECTORY = S0_STUDY_DIRECTORY
 const S0_MODEL_OPTIONS = (;
-    mesh=:refined,beamWingtipRod=false,nElementsWingtipRod=16,upright=true,
-    sweepAngle=0.0,withWingtipRod=true,rootTorsionCorr=true,sweptTipMassConfig=:baseline)
-const S0_BEAM_ROD_OPTIONS = merge(S0_MODEL_OPTIONS,
-    (; mesh=:nominal,beamWingtipRod=true,nElementsWingtipRod=12))
+    mesh=:refined,beamWingtipRod=true,nElementsWingtipRod=16,upright=true,
+    sweepAngle=0.0,withWingtipRod=true,tipMassConfig=:baseline)
+const S0_BEAM_ROD_OPTIONS = S0_MODEL_OPTIONS
 const S0_INERTIA_AIRSPEEDS = [1e-3; collect(5.0:5.0:60.0)]
 const S0_BEAM_ROD_AIRSPEEDS = [1e-3; collect(1.0:60.0)]
 const S0_UVLM_OPTIONS = (;
@@ -32,11 +31,9 @@ function create_s0_benchmark_model(airspeed,pitchAngle;
     hasTipCorrection=true,modelOptions=S0_MODEL_OPTIONS)
     _,_,chord,sparFraction = AeroBeams.geometrical_properties_Pazy(mesh=modelOptions.mesh)
     tipOffset = [0.0,-chord * (1 - sparFraction) - 0.04,0.0]
-    airfoil = modelOptions.beamWingtipRod ? AeroBeams.FlatPlate : AeroBeams.NACA0018
     return AeroBeams.create_Pazy(; modelOptions...,pitchAngle,airspeed,
-        hasTipCorrection,tipLossType="VLM-def",tipLossFunctionIsAirspeedDependent=hasTipCorrection,
+        hasTipCorrection,
         aeroSolver=AeroBeams.Indicial(),
-        airfoil=deepcopy(airfoil),
         tipMasses=[0.01],ηtipMasses=[tipOffset],tipMassesInertias=[zeros(3,3)])
 end
 
@@ -48,7 +45,7 @@ function solve_s0_native_point(airspeed,pitchAngle,x0,modelOptions)
         error("Native S0 solve failed at $(rad2deg(pitchAngle)) deg, $airspeed m/s")
     verify_pazy_vlm_def(model,airspeed,pitchAngle,modelOptions.sweepAngle)
     tip = model.beams[1].elements[end].state.nodal
-    oop = 100 * (modelOptions.beamWingtipRod ? tip.u2_b[3] : -tip.u2[1]) / semispan
+    oop = -100 * tip.u2[1] / semispan
     return (; oop,twist=AeroBeams.twist_angle(tip.p2_b),x=copy(problem.systemArrays.x))
 end
 
@@ -100,7 +97,9 @@ function run_s0_steady_pitch_range(; outputDirectory=S0_STUDY_DIRECTORY,
                     maximum_aerodynamic_time=1500dt,minimum_aerodynamic_time=0.0,
                     aerodynamic_window_time=8dt)
                 # NaN breaks the curve at any failed equilibrium.
-                tipOOP = modelOptions.beamWingtipRod ? uvlm.tip_out_of_plane : -uvlm.tip_displacement_A[1]
+                # Rotate displacement into the pitched native wind-tunnel frame.
+                tipOOP = -cos(angle) * uvlm.tip_displacement_A[1] +
+                    sin(angle) * uvlm.tip_displacement_A[2]
                 uvlmOOP = uvlm.converged ? 100 * tipOOP / semispan : NaN
                 uvlmTwist = uvlm.converged ? uvlm.tip_twist_degrees : NaN
                 writedlm(io,permutedims([pitch,airspeed,0.5 * density * airspeed^2,
@@ -126,8 +125,8 @@ function run_s0_steady_pitch_range(; outputDirectory=S0_STUDY_DIRECTORY,
 end
 
 function plot_s0_steady_pitch_range(outputDirectory=S0_STUDY_DIRECTORY;
-    mesh=S0_MODEL_OPTIONS.mesh,modelLabel="S0 beam with tip-rod inertia",
-    figureReference=nothing,saveDirectory=outputDirectory)
+    mesh=S0_MODEL_OPTIONS.mesh,modelLabel="S0 refined beam with 16-element tip rod",
+    figureReference=nothing,saveDirectory=outputDirectory,saveSeparate=true)
     values,_ = readdlm(joinpath(outputDirectory,"steady_pitch_range.csv"),',',Float64;
         header=true)
     reference = if isnothing(figureReference)
@@ -154,7 +153,7 @@ function plot_s0_steady_pitch_range(outputDirectory=S0_STUDY_DIRECTORY;
         xlims=(0,60),xticks=0:10:60,ylims=(minTwist,maxTwist),
         yticks=ceil(2minTwist)/2:0.5:maxTwist,legend=false)
 
-    referenceLabel = isnothing(figureReference) ? "AeroBeams (VLM-def)" : "AeroBeams (Fig. 2 trace)"
+    referenceLabel = isnothing(figureReference) ? "AeroBeams" : "AeroBeams (Fig. 2 trace)"
     Plots.plot!(tipOOP,[NaN],[NaN]; color=:black,lw=1.8,label=referenceLabel)
     Plots.plot!(tipOOP,[NaN],[NaN]; color=:black,lw=2.1,ls=:dash,
         label="AeroBeams + UVLM")
@@ -179,12 +178,19 @@ function plot_s0_steady_pitch_range(outputDirectory=S0_STUDY_DIRECTORY;
         end
     end
 
+    mkpath(saveDirectory)
+    if saveSeparate
+        for (quantity,panel) in (("tipOOP",tipOOP),("tipTwist",tipTwist))
+            stem = joinpath(saveDirectory,"pazy_s0_steady_pitch_range_$quantity")
+            Plots.savefig(panel,stem * ".png")
+            Plots.savefig(panel,stem * ".pdf")
+        end
+    end
     layout = Plots.@layout [grid(2,2,heights=[0.91,0.09]); caption{0.09h}]
     figure = Plots.plot(tipOOP,tipTwist,
         s0_caption("(a) Tip OOP displacement.",11),s0_caption("(b) Tip twist.",11),
         s0_caption("$modelLabel: steady response over the pitch range.",12);
         layout,size=(1080,465),dpi=200)
-    mkpath(saveDirectory)
     stem = joinpath(saveDirectory,"pazy_s0_steady_pitch_range")
     Plots.savefig(figure,stem * ".png")
     Plots.savefig(figure,stem * ".pdf")
@@ -204,7 +210,7 @@ if abspath(PROGRAM_FILE) == abspath(@__FILE__)
     beamRod = "--beam-rod" in ARGS
     outputDirectory = beamRod ? S0_BEAM_ROD_DIRECTORY : S0_STUDY_DIRECTORY
     modelOptions = beamRod ? S0_BEAM_ROD_OPTIONS : S0_MODEL_OPTIONS
-    modelLabel = beamRod ? "S0 beam-rod model" : "S0 beam with tip-rod inertia"
+    modelLabel = "S0 refined beam with 16-element tip rod"
     failures = 0
     if !("--plot-only" in ARGS)
         LinearAlgebra.BLAS.set_num_threads(1)

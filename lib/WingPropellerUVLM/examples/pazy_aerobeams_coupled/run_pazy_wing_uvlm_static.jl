@@ -11,17 +11,16 @@ using DelimitedFiles
 
 # Native AeroBeams Pazy options; restrictions match create_Pazy.
 mesh = :nominal                      # :nominal or :refined
-sweepAngle = deg2rad(0.0)             # 0, 10 or 20 degrees
+sweepAngle = deg2rad(10.0)             # 0, 10 or 20 degrees
 useAePW3Matrices = false              # straight wing, nominal mesh only
 withWingtipRod = true                 # false is available for the straight wing
-rootTorsionCorr = true                # straight wing with rod, condensed data only
-beamWingtipRod = false                # explicit rod: straight or 10 degrees
-nElementsWingtipRod = 12              # S0 >= 6, S10 >= 4
-sweptTipMassConfig = :baseline        # :baseline, :LE or :TE
-sweptTipMassInertiaCorrection = false # cannot combine with an explicit rod
+beamWingtipRod = false                # explicit rod: 0, 10 or 20 degrees
+nElementsWingtipRod = 12              # at least 4 rod elements
+tipMassConfig = :baseline        # :baseline, :LE or :TE
+tipRodInertiaCorrection = false # cannot combine with an explicit rod
 
 # Flight condition. Incidence is imposed through the freestream, once only.
-airspeed = 1e-2
+airspeed = 10:2:60
 density = 1.225
 angle_of_attack = deg2rad(7.0)
 
@@ -80,8 +79,8 @@ number_of_coupled_modes = 6
 coupled_airspeeds = [airspeed]   # supply an increasing vector for a retrimmed sweep
 
 static_run_options(speed) = (;mesh,sweepAngle,useAePW3Matrices,withWingtipRod,
-    rootTorsionCorr,beamWingtipRod,nElementsWingtipRod,sweptTipMassConfig,
-    sweptTipMassInertiaCorrection,airspeed=speed,density,angle_of_attack,
+    beamWingtipRod,nElementsWingtipRod,tipMassConfig,
+    tipRodInertiaCorrection,airspeed=speed,density,angle_of_attack,
     chordwise_panels,spanwise_panels,symmetric_wing,maximum_wake_rows,core_radius,
     wake_shedding_fraction,aerodynamic_interaction,
     maximum_aerodynamic_time=maximum_aerodynamic_time * airspeed / speed,
@@ -94,9 +93,9 @@ static_run_options(speed) = (;mesh,sweepAngle,useAePW3Matrices,withWingtipRod,
 
 # Standard static run
 # static_result = run_pazy_wing_uvlm_static(;
-#     mesh,sweepAngle,useAePW3Matrices,withWingtipRod,rootTorsionCorr,
-#     beamWingtipRod,nElementsWingtipRod,sweptTipMassConfig,
-#     sweptTipMassInertiaCorrection,
+#     mesh,sweepAngle,useAePW3Matrices,withWingtipRod,
+#     beamWingtipRod,nElementsWingtipRod,tipMassConfig,
+#     tipRodInertiaCorrection,
 #     airspeed,density,angle_of_attack,chordwise_panels,spanwise_panels,
 #     symmetric_wing,maximum_wake_rows,core_radius,wake_shedding_fraction,
 #     aerodynamic_interaction,maximum_aerodynamic_time,minimum_aerodynamic_time,
@@ -114,9 +113,9 @@ static_run_options(speed) = (;mesh,sweepAngle,useAePW3Matrices,withWingtipRod,
 # Profile.clear()
 # Profile.init()
 # @profview static_result = run_pazy_wing_uvlm_static(;
-    # mesh,sweepAngle,useAePW3Matrices,withWingtipRod,rootTorsionCorr,
-    # beamWingtipRod,nElementsWingtipRod,sweptTipMassConfig,
-    # sweptTipMassInertiaCorrection,
+    # mesh,sweepAngle,useAePW3Matrices,withWingtipRod,
+    # beamWingtipRod,nElementsWingtipRod,tipMassConfig,
+    # tipRodInertiaCorrection,
     # airspeed,density,angle_of_attack,chordwise_panels,spanwise_panels,
     # symmetric_wing,maximum_wake_rows,core_radius,wake_shedding_fraction,
     # aerodynamic_interaction,maximum_aerodynamic_time,minimum_aerodynamic_time,
@@ -128,9 +127,9 @@ static_run_options(speed) = (;mesh,sweepAngle,useAePW3Matrices,withWingtipRod,
 
 # Static run with allocation profiling
 # @profview_allocs static_result = run_pazy_wing_uvlm_static(;
-    # mesh,sweepAngle,useAePW3Matrices,withWingtipRod,rootTorsionCorr,
-    # beamWingtipRod,nElementsWingtipRod,sweptTipMassConfig,
-    # sweptTipMassInertiaCorrection,
+    # mesh,sweepAngle,useAePW3Matrices,withWingtipRod,
+    # beamWingtipRod,nElementsWingtipRod,tipMassConfig,
+    # tipRodInertiaCorrection,
     # airspeed,density,angle_of_attack,chordwise_panels,spanwise_panels,
     # symmetric_wing,maximum_wake_rows,core_radius,wake_shedding_fraction,
     # aerodynamic_interaction,maximum_aerodynamic_time,minimum_aerodynamic_time,

@@ -5,6 +5,7 @@ originalArgs = copy(ARGS)
 fullSuite = "--full" in ARGS
 testFiles = [
     "test_pazy_model_options.jl",
+    "test_pazy_newton_roundoff.jl",
     "test_pazy_linear_structural_modes.jl",
     "test_pazy_linear_uvlm.jl",
     "test_pazy_linear_aeroelastic.jl",

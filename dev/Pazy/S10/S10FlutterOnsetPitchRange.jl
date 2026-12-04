@@ -7,7 +7,7 @@ using AeroBeams
 tipMassConfigs = [:LE, :TE]
 
 # Mesh
-mesh = :refined
+mesh = :nominal 
 
 # Flag to model the wingtip rod as a beam (true) or with its inertia only (false)
 beamWingtipRod = true

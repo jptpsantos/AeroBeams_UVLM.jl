@@ -6,6 +6,9 @@ using AeroBeams
 # Flag for ad hoc correction of torsional inertia of wingtip rod
 tipRodInertiaCorrection = true
 
+# Mesh
+mesh = :nominal
+
 # Tip mass configurations: baseline model + point masses removed from the LE/TE beam mass models
 tipMasses, ηtipMasses, tipMassesInertias, tipMassesElementIDs = get_sweptPazy_tip_inertias_from_baseline(; Λ=Λ, mesh=mesh, configs=(:LE, :TE), withFPSMass=true, withAdapterMass=true, withCalibrationMass=true, tipRodInertiaCorrection=tipRodInertiaCorrection)
 
@@ -14,9 +17,6 @@ tipMasses, ηtipMasses, tipMassesInertias, tipMassesElementIDs = get_sweptPazy_t
 
 # Airspeed range [m/s]
 URange = collect(30:1:90)
-
-# Mesh
-mesh = :nominal
 
 # Aerodynamic solver
 aeroSolver = Indicial()

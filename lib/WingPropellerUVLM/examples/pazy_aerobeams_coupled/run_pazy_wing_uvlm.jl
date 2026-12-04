@@ -5,19 +5,18 @@ include(joinpath(@__DIR__,"..","..","studies","src","MovingBlockDamping.jl"))
 
 # Native AeroBeams Pazy options (same keyword names as create_Pazy).
 mesh = :refined                      # :nominal or :refined structural mesh
-sweepAngle = deg2rad(0.0)             # available data: 0, 10 or 20 degrees
+sweepAngle = deg2rad(10.0)             # available data: 0, 10 or 20 degrees
 useAePW3Matrices = false               # original AePW3 data: straight, nominal only
 withWingtipRod = true                 # false: straight wing without the rod
-rootTorsionCorr = false                # corrected root stiffness: straight with rod'
-beamWingtipRod = false                # explicit flexible rod: straight or 10 degrees
-nElementsWingtipRod = 12              # explicit rod mesh (S0 >= 6, S10 >= 4)
-sweptTipMassConfig = :baseline        # swept wing: :baseline, :LE or :TE
-sweptTipMassInertiaCorrection = false # lumped rod correction; disable for beam rod
+beamWingtipRod = false                # explicit flexible rod: 0, 10 or 20 degrees
+nElementsWingtipRod = 16              # explicit rod mesh (at least 4 elements)
+tipMassConfig = :TE        # swept wing: :baseline, :LE or :TE
+tipRodInertiaCorrection = true # lumped rod correction; disable for beam rod
 
 # Flight conditions
-airspeed = 45                       # m/s
+airspeed = 73                     # m/s
 density = 1.225                       # kg/m^3
-angle_of_attack = deg2rad(7.0)
+angle_of_attack = deg2rad(6.0)
 sideslip = deg2rad(0.0)               # use symmetric_wing=false for nonzero sideslip
 
 # Smooth startup: ramp from 5% to 100% airspeed, then hold before the tip pulse.
@@ -59,6 +58,10 @@ aerodynamic_interaction = true       # influence between different surface group
 save_uvlm_history = true
 uvlm_save_frequency = 1               # save every N accepted steps (final step always saved)
 
+# AeroBeams structural time integration
+structural_integration = :newmark     # :newmark, :bdf2, or :gen_alpha
+generalized_alpha_rho_inf = 0.9       # used only for :gen_alpha
+
 # AeroBeams Newton-Raphson controls
 newton_maximum_iterations = 100
 newton_absolute_tolerance = 1e-4
@@ -68,14 +71,14 @@ newton_always_update_jacobian = true
 
 # Coupling scheme: :strong iterates geometry and loads to convergence;
 # :loose performs one explicit UVLM -> AeroBeams pass per physical timestep.
-coupling_scheme = :strong            # choose :strong or :loose
-coupling_maximum_iterations = 100        # used only by :strong
+coupling_scheme = :strong           # choose :strong or :loose
+coupling_maximum_iterations = 300        # used only by :strong
 coupling_relaxation = 0.5              # :strong geometry relaxation
-coupling_geometry_tolerance = 1e-6     # max interface-coordinate change / chord
-coupling_load_tolerance = 1e-6         # relative nodal force/moment change
+coupling_geometry_tolerance = 1e-4     # max interface-coordinate change / chord
+coupling_load_tolerance = 1e-4         # relative nodal force/moment change
 coupling_display_iterations = false    # true: print every inner FSI iteration
 
-duration = 3.0                        # total simulated time, approximately [s]
+duration = 1.0                        # total simulated time, approximately [s]
 settling_time = 0.2                   # time at which the tip pulse starts [s]
 perturbation_amplitude = 0.0         # tip-force multiplier [N]
 perturbation_duration = 0.1          # pulse duration [s]
@@ -106,17 +109,16 @@ function filename_number(value)
     text = replace(string(round(value; digits=3)),r"\.0$" => "")
     return replace(text,"." => "p","-" => "m")
 end
-output_directory = joinpath(@__DIR__,"pazy_wing_boundary",
+output_directory = joinpath(@__DIR__,"pazy_wing_boundary", "S$(filename_number(rad2deg(sweepAngle)))",
     "aoa$(filename_number(rad2deg(angle_of_attack)))",
     "V$(filename_number(airspeed))")
 mkpath(output_directory)
 case_suffix = "aoa$(filename_number(rad2deg(angle_of_attack)))_V$(filename_number(airspeed))"
 
 # Solve, then generate the AeroBeams deformation and UVLM wake GIFs.
-result = run_pazy_wing_uvlm(;
-    mesh,sweepAngle,useAePW3Matrices,withWingtipRod,rootTorsionCorr,
-    beamWingtipRod,nElementsWingtipRod,sweptTipMassConfig,
-    sweptTipMassInertiaCorrection,
+result = run_pazy_wing_uvlm(;mesh,sweepAngle,useAePW3Matrices,withWingtipRod,
+    beamWingtipRod,nElementsWingtipRod,tipMassConfig,
+    tipRodInertiaCorrection,
     airspeed,density,angle_of_attack,sideslip,
     initial_airspeed_fraction,airspeed_ramp_duration,
     duration,settling_time,
@@ -127,6 +129,7 @@ result = run_pazy_wing_uvlm(;
     newton_maximum_iterations,newton_absolute_tolerance,
     newton_relative_tolerance,newton_display_iterations,
     newton_always_update_jacobian,
+    structural_integration,generalized_alpha_rho_inf,
     perturbation_amplitude,perturbation_duration,animation_frames,
     progress_frequency,animation_time_step,
     save_animation_history=generate_animations,

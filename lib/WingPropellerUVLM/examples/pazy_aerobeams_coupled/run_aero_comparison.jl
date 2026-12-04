@@ -46,7 +46,7 @@ uvlm_save_frequency = 10
 
 # AeroBeams Indicial strip-theory controls
 strip_has_tip_correction = true
-strip_tip_loss_type = "Exponential"  # alternatives: "VLM-undef" or "VLM-def"
+strip_tip_loss_type = :VLM_tan_fixed  # current native Pazy default
 
 # Newton-Raphson controls used by both structural simulations
 newton_maximum_iterations = 50
@@ -119,10 +119,6 @@ function run_strip_comparison(time_vector)
         pitchAngle=angle_of_attack,
         airspeed=speed,
         gravityVector=zeros(3),
-        withSkin=true,
-        sweepStructuralCorrections=false,
-        GAy=1e16,
-        GAz=1e16,
         hasTipCorrection=strip_has_tip_correction,
         tipLossType=strip_tip_loss_type,
         tipLossFunctionIsAirspeedDependent=true,

@@ -85,7 +85,9 @@ function chang_case(
         )
     )
 
-    referenceAdvanceRatio = pi * parameters.Vinf / (parameters.Ω * parameters.R_prop)
+    trimAngularSpeed = config.propeller.rotation_rpm * 2pi / 60
+    referenceAdvanceRatio = pi * config.propeller.trim_speed_mps /
+                            (trimAngularSpeed * parameters.R_prop)
     advance_ratio = something(propeller_advance_ratio,referenceAdvanceRatio)
     isfinite(advance_ratio) && advance_ratio != 0 || throw(ArgumentError(
         "propeller_advance_ratio must be finite and nonzero"
