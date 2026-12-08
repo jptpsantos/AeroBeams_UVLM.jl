@@ -1,6 +1,5 @@
 # General wing-propeller aeroelastic response.
-# Edit the grouped inputs below; the reference case files do not need to be
-# changed for ordinary discretization or run-control studies.
+# For the editable Bohnisch setup, use run_bohnisch_aeroelastic.jl.
 
 import Pkg
 projectDirectory = normpath(joinpath(@__DIR__,"..",".."))
@@ -126,11 +125,19 @@ function run_wing_propeller_case(config=wing_propeller_case_defaults())
             propeller_beta75_deg=propeller.beta75_deg
         ))...)
     elseif config.configuration == :bohnisch
-        bohnisch_case(; mesh...,case_overrides((;
+        defaults = bohnisch_case_defaults()
+        physical = merge(defaults,(;
+            wing=merge(defaults.wing,config.wing),
+            propeller=merge(defaults.propeller,propeller),
+            simulation=merge(defaults.simulation,(; case_overrides(config.simulation)...)),
+            structural=merge(defaults.structural,get(config,:structural,(;)))))
+        trimCondition = isnothing(propeller.beta75_deg) ? get(propeller,:trim_condition,nothing) : nothing
+        bohnisch_case(physical; mesh...,trim_condition=trimCondition,case_overrides((;
             propeller_attachment_eta=eta isa Real || isnothing(eta) ? eta : only(eta),
             inactive_stiffness_multiplier=config.wing.inactive_stiffness_multiplier,
             propeller_rpm=propeller.rpm,
-            propeller_beta75_deg=propeller.beta75_deg
+            propeller_beta75_deg=propeller.beta75_deg,
+            tractor=get(propeller,:tractor,true)
         ))...)
     else
         throw(ArgumentError("configuration must be :xu, :bohnisch, or :chang"))
@@ -168,7 +175,9 @@ function run_wing_propeller_case(config=wing_propeller_case_defaults())
         config.coupling.coupled_equilibrium_tolerance,
         coupling_relaxation=config.coupling.relaxation
     )
-    case = merge(case,(; operating_condition,solver_options))
+    case = case_at_airspeed(merge(case,(; operating_condition,solver_options)),
+        operating_condition.freestream_speed)
+    trim = get(case,:trim,nothing)
 
     azimuthStep = Float64(simulation.azimuth_step_deg)
     endTime = Float64(simulation.end_time_s)
@@ -193,10 +202,12 @@ function run_wing_propeller_case(config=wing_propeller_case_defaults())
     time_steps = diff(time)
 
     core_radius = config.aerodynamic.core_radius_m
+    segmentCoreFactor = something(config.aerodynamic.segment_core_factor,
+        isnothing(trim) ? 0.05 : 0.5)
     finite_core =
         isnothing(core_radius) ?
         (chord,segment) -> max(
-            config.aerodynamic.segment_core_factor * segment,
+            segmentCoreFactor * segment,
             config.aerodynamic.chord_core_factor * chord
         ) :
         (chord,segment) -> Float64(core_radius)
@@ -206,15 +217,19 @@ function run_wing_propeller_case(config=wing_propeller_case_defaults())
     defaultWakeRows = max(1,ceil(Int,config.wake.retained_revolutions * 360 / wakeAzimuthStep))
     maximum_wake_rows_wing = something(
         config.wake.maximum_rows_wing,
-        defaultWakeRows
+        isnothing(trim) ? defaultWakeRows : 5 * case.aerodynamic.chordwise_panels
     )
     maximum_wake_rows_propeller = something(
         config.wake.maximum_rows_propeller,
-        defaultWakeRows
+        isnothing(trim) ? defaultWakeRows : 36
     )
 
     println("Running $(config.configuration) with direct attachment nodes ",
         getproperty.(case.propellers,:attachment_node))
+    if !isnothing(trim)
+        println("$(trim.condition) trim at $(operating_condition.freestream_speed) m/s: ",
+            "beta75 = $(only(case.propellers).beta75_deg) deg")
+    end
     results = run_uvlm_time_domain_analysis(
         case;
         time,
@@ -227,11 +242,27 @@ function run_wing_propeller_case(config=wing_propeller_case_defaults())
     return (; config,case,time,time_steps,results)
 end
 
-# Run directly with an optional case name (bohnisch, xu, or chang).
+# Run directly with optional case, airspeed in m/s, Bohnisch trim, and duration in s.
 if abspath(PROGRAM_FILE) == abspath(@__FILE__)
     config = wing_propeller_case_defaults()
     if !isempty(ARGS)
-        config = merge(config,(; configuration=Symbol(only(ARGS))))
+        length(ARGS) <= 4 || error(
+            "Usage: run_case.jl [case] [airspeed_mps] [trim_condition] [duration_s]"
+        )
+        config = merge(config,(; configuration=Symbol(ARGS[1])))
+    end
+    if length(ARGS) >= 2
+        simulation = merge(config.simulation,(; freestream_speed_mps=parse(Float64,ARGS[2])))
+        config = merge(config,(; simulation))
+    end
+    if length(ARGS) >= 3
+        config.configuration == :bohnisch || error("Trim selection is available for Bohnisch")
+        propeller = merge(config.propeller,(; trim_condition=Symbol(ARGS[3])))
+        config = merge(config,(; propeller))
+    end
+    if length(ARGS) == 4
+        simulation = merge(config.simulation,(; end_time_s=parse(Float64,ARGS[4])))
+        config = merge(config,(; simulation))
     end
     case_run = run_wing_propeller_case(config)
     results = case_run.results

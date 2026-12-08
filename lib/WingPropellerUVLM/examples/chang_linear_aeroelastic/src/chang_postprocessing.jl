@@ -287,7 +287,7 @@ function write_chang_results(;
 end
 
 """Write organized histories; `df` is a NamedTuple of columns in CSV order."""
-function export_chang_organized_history(chang_run)
+function export_chang_organized_history(chang_run; history_label=nothing)
     config = chang_run.config
     results = chang_run.results
     eta = config.propeller.attachment_eta
@@ -335,6 +335,10 @@ function export_chang_organized_history(chang_run)
 
     outputDir = joinpath(config.output.directory,"multi_prop")
     mkpath(outputDir)
+    if !isnothing(history_label)
+        csvName = history_label * ".csv"
+        txtName = history_label * ".txt"
+    end
 
     csv_path = joinpath(outputDir,csvName)
     open(csv_path,"w") do io

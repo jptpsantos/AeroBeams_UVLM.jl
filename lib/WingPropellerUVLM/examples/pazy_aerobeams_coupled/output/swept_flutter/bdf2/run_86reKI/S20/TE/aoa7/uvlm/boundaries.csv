@@ -1,0 +1,2 @@
+angle_deg,quantity,path,transition,lower_speed_mps,upper_speed_mps,width_mps,status,estimate_mps
+7.0,equilibrium,increasing_speed,onset,73.597181009205,74.097181009205,0.5,unresolved_between,NaN

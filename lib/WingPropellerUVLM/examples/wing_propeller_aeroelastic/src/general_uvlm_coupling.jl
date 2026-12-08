@@ -70,13 +70,14 @@ function _update_general_uvlm_geometry!(case,structural,uvlm,state,time,finite_c
         elastic_axis_fraction=case.wing.geometry.elastic_axis_fraction
     )
 
-    hubs = direct_propeller_hub_positions(
+    attachments = direct_propeller_hub_positions(
         case.wing,
         case.propellers,
         structural,
         state;
         kinematics=wingKinematics
     )
+    hubs = similar(attachments)
     pitch_axes = Vector{SVector{3,Float64}}(undef,length(case.propellers))
     yaw_axes = similar(pitch_axes)
     for (index,propeller) in enumerate(case.propellers)
@@ -92,7 +93,9 @@ function _update_general_uvlm_geometry!(case,structural,uvlm,state,time,finite_c
         spinRotation = RotationMatrix(-structural.angular_speeds[index] * time,1)
         pitch_axes[index] = nodeRotation * SVector(0.0,1.0,0.0)
         yaw_axes[index] = -nodeRotation * pitchRotation * SVector(0.0,0.0,1.0)
-        uvlm.T_pivot_A_current[index] = hubs[index]
+        pivot = attachments[index] + nodeRotation * uvlm.prop_pivot_offset_from_ea_A
+        hubs[index] = pivot + nodeRotation * whirlRotation * uvlm.hub_center_prop_A
+        uvlm.T_pivot_A_current[index] = pivot
         for blade in eachindex(uvlm.grids_prop_ref[index])
             referenceGrid = uvlm.grids_prop_ref[index][blade]
             currentGrid = uvlm.grids_prop_current[index][blade]
@@ -133,6 +136,7 @@ function _update_general_uvlm_geometry!(case,structural,uvlm,state,time,finite_c
         theta_y,
         theta_z,
         hubs,
+        attachments,
         pitch_axes,
         yaw_axes
     )
@@ -198,12 +202,12 @@ function _general_uvlm_structural_load(case,structural,uvlm,kinematics)
                 totalMoment += cross(positions[surface_index][vertex] - hub,force)
             end
         end
-        # Hub and attachment are the same physical point. Keep the UVLM hub
-        # moment itself and introduce no extra hub-to-node cross product.
-        wrenchAtNode = colocated_hub_wrench(totalForce,totalMoment,hub,hub)
+        # Transfer the hub wrench to the beam node and the pylon pivot.
+        nodeMoment = totalMoment + cross(hub - kinematics.attachments[index],totalForce)
+        pivotMoment = totalMoment + cross(hub - uvlm.T_pivot_A_current[index],totalForce)
         node = propeller.attachment_node
         generalizedMoment = _generalized_wing_moment(
-            wrenchAtNode.moment,
+            nodeMoment,
             kinematics.wing.theta_x[node],
             kinematics.wing.theta_z[node]
         )
@@ -217,8 +221,8 @@ function _general_uvlm_structural_load(case,structural,uvlm,kinematics)
         )
         add_direct_node_wrench!(globalLoad,structuralWrench,node)
         propellerStart = wing_dof_count + 2 * (index - 1)
-        globalLoad[propellerStart+1] = dot(totalMoment,kinematics.pitch_axes[index])
-        globalLoad[propellerStart+2] = dot(totalMoment,kinematics.yaw_axes[index])
+        globalLoad[propellerStart+1] = dot(pivotMoment,kinematics.pitch_axes[index])
+        globalLoad[propellerStart+2] = dot(pivotMoment,kinematics.yaw_axes[index])
     end
     return globalLoad[structural.free_dofs]
 end

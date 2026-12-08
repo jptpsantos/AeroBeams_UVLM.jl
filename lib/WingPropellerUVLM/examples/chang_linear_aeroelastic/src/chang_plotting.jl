@@ -70,17 +70,25 @@ function plot_chang_time_histories(
         ]
     elseif number_of_propellers == 2
         inboard_index,outboard_index = sortperm(propeller_eta)
+        inboardPitch = rad2deg.(propeller_pitch[inboard_index])
+        inboardYaw = rad2deg.(propeller_yaw[inboard_index])
+        visible = time .<= time_limit_s
+        peak = maximum(abs,filter(isfinite,vcat(inboardPitch[visible],inboardYaw[visible]));init=0.0)
+        tickStep = peak > 0 ? 0.5 * 10.0^floor(log10(peak)) : 0.5
+        inboardLimit = ceil(1.1 * peak / tickStep) * tickStep
+        inboardLimit = max(inboardLimit,tickStep)
+        inboardLimits = (-inboardLimit,inboardLimit)
         println(
             "Plotting inboard P$(inboard_index) (eta=$(propeller_eta[inboard_index])) " *
             "and outboard P$(outboard_index) (eta=$(propeller_eta[outboard_index])) responses..."
         )
         panels = [
-            Plots.plot(time,rad2deg.(propeller_pitch[inboard_index]);
+            Plots.plot(time,inboardPitch;
                 ylabel="Inboard pitch (deg)",xlims=timeLimits,
-                ylims=(-7.5,7.5),common_style...),
-            Plots.plot(time,rad2deg.(propeller_yaw[inboard_index]);
+                ylims=inboardLimits,common_style...),
+            Plots.plot(time,inboardYaw;
                 ylabel="Inboard yaw (deg)",xlims=timeLimits,
-                ylims=(-7.5,7.5),common_style...),
+                ylims=inboardLimits,common_style...),
             Plots.plot(time,rad2deg.(propeller_pitch[outboard_index]);
                 ylabel="Outboard pitch (deg)",xlims=timeLimits,
                 ylims=(-7.5,7.5),common_style...),
@@ -96,7 +104,21 @@ function plot_chang_time_histories(
     finalPlot = Plots.plot(panels...; layout=(length(panels),1),
         size=(1000,500 * length(panels)))
     Plots.savefig(finalPlot,output_path)
-    display(finalPlot)
     println("Time-history plot written to $output_path")
+    # A standalone Julia process has no VS Code Plot Pane. Open its saved
+    # PNG in the editor when the run was started from the integrated terminal.
+    editor = nothing
+    if get(ENV,"TERM_PROGRAM","") == "vscode" && !isdefined(Main,:VSCodeServer)
+        editor = Sys.which(Sys.iswindows() ? "code.cmd" : "code")
+        if Sys.iswindows() && !isnothing(editor)
+            editor = normpath(joinpath(dirname(editor),"..","Code.exe"))
+        end
+    end
+    if !isnothing(editor) && isfile(editor)
+        command = addenv(`$editor --reuse-window $(abspath(output_path))`,"ELECTRON_RUN_AS_NODE"=>nothing)
+        run(command;wait=false)
+    else
+        display(finalPlot)
+    end
     return finalPlot
 end

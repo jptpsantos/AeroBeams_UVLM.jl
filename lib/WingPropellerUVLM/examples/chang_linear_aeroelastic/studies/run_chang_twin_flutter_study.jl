@@ -9,7 +9,7 @@ using .ChangAeroelastic: export_chang_organized_history
 using .ChangRuntimeOptimizations
 
 # Set these after reviewing the timestep and core results.
-const AZIMUTH_STEP_DEG = 2.5
+const AZIMUTH_STEP_DEG = 5
 const CORE_RADIUS_M = 0.0024625
 const AZIMUTH_LEVELS_DEG = (5.0,2.5,1.25)
 const CORE_LEVELS_M = (0.001970,0.0024625,0.002758)
@@ -119,7 +119,7 @@ function twin_study_defaults()
 
     # 9. Output root and optional case-label prefix, plots and animation.
     output = (
-        directory=joinpath("output","twin_flutter_study"),
+        directory=joinpath("output","twin_propeller","twin_flutter_study"),
         label=nothing,
         plot_results=false,
         plot_time_limit_s=5.0,
@@ -308,7 +308,7 @@ function main(args=ARGS)
             config = case_configuration(case,directory)
             println("Running ",config.output.label)
             run = run_chang_fast(config)
-            export_chang_organized_history(run)
+            export_chang_organized_history(run; history_label=run.config.output.label * "_history")
             (; time,propeller_pitch,propeller_yaw) = run.results
             angles = hcat(propeller_pitch[1],propeller_yaw[1],propeller_pitch[2],propeller_yaw[2])
             pulseEnd = config.excitation.impulse_start_s + config.excitation.impulse_duration_s

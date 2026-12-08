@@ -217,7 +217,7 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
     end
     integrationMethod = structural_integration === :gen_alpha ?
         AeroBeams.GeneralizedAlpha(ρ∞=generalized_alpha_rho_inf) : structural_integration
-    structure = AeroBeams.create_DynamicProblem(model=model,
+    structure = AeroBeams.create_DynamicProblem(; model=model,
         timeVector=time,
         systemSolver=structural_solver,
         integrationMethod,

@@ -124,7 +124,7 @@ function plot_pazy_s10_matching_airspeed_sweep(results_file; preview_directory=n
         left_margin=5Plots.mm,bottom_margin=5Plots.mm,right_margin=5Plots.mm)
     function save_figure(p,name)
         Plots.savefig(p,joinpath(output,name * ".pdf"))
-        if !isnothing(preview_directory) && name in ("g10_te","g10_te_spectrogram","g10_te_psd")
+        if !isnothing(preview_directory)
             mkpath(preview_directory)
             Plots.savefig(p,joinpath(preview_directory,name * ".png"))
         end
@@ -170,21 +170,18 @@ function plot_pazy_s10_matching_airspeed_sweep(results_file; preview_directory=n
     psd = Plots.plot(; style...,title=title * ", g10",xlabel="Frequency [Hz]",
         ylabel="Strain PSD [με²/Hz] in dB",xlims=(0,100),ylims=(-40,80))
     spectra = []
-    spectralLimits = Tuple{Float64,Float64}[]
     metrics = []
     psdEnd = minimum(last(times) for (_,times,_) in records)
     for (label,times,strain) in records
         dt = times[2] - times[1]
-        # Match the reference simulation's physical STFT window and normalize for sampling rate.
-        window = round(Int,2^14 * 2e-4 / dt)
+        # Match the native plotting script's FFT windows and raw STFT power.
+        # UVLM uses the nearest power-of-two window to the native simulation's
+        # 3.2768 s window, which gives 8192 samples at the default UVLM timestep.
+        window = label == "Experiment" ? 2^12 : label == "AeroBeams" ? 2^14 :
+            2^max(1,round(Int,log2(2^14 * 2e-4 / dt)))
         if 2 <= window <= length(times)
-            dsp = AeroBeams.DSP
-            spec = dsp.spectrogram(strain,window,window ÷ 2; fs=1/dt,window=dsp.hanning)
-            f,elapsed,power = dsp.freq(spec),dsp.time(spec),dsp.power(spec)
-            band = f .<= 100
-            db = 10 .* log10.(max.(power[band,:],eps()))
-            push!(spectralLimits,extrema(db))
-            push!(spectra,Plots.heatmap(elapsed .+ first(times) .- first(t),f[band],
+            f,elapsed,db = AeroBeams.spectrogram(times,strain; window)
+            push!(spectra,Plots.heatmap(elapsed .+ first(times) .- first(t),f,
                 db; style...,title=label,xlabel="Time [s]",ylims=(0,100),c=:rainbow,
                 ylabel="Frequency [Hz]",colorbar_title="Power [dB]",aspect_ratio=:auto))
         end
@@ -192,8 +189,12 @@ function plot_pazy_s10_matching_airspeed_sweep(results_file; preview_directory=n
         dominant = missing
         if length(subset) >= 2
             f,_,power = AeroBeams.get_FFT_and_PSD(times[subset],strain[subset])
-            color = label == "UVLM" ? colors[1] : label == "AeroBeams" ? colors[3] : colors[2]
-            Plots.plot!(psd,f,10 .* log10.(max.(power,eps())); label,c=color,lw=2)
+            # The mean strain is the DC bin. Show the oscillatory spectrum
+            # with the native reference colors retained for AeroBeams and experiment.
+            color = label == "UVLM" ? :blue : label == "AeroBeams" ? colors[1] : colors[2]
+            lineStyle = label == "UVLM" ? :dash : :solid
+            Plots.plot!(psd,view(f,2:length(f)),10 .* log10.(view(power,2:length(power)));
+                label,c=color,lw=2,ls=lineStyle)
             band = findall(freq -> 3.75 <= freq <= 100,f)
             if !isempty(band)
                 dominant = f[band[argmax(power[band])]]
@@ -229,10 +230,6 @@ function plot_pazy_s10_matching_airspeed_sweep(results_file; preview_directory=n
             isempty(finalRamp) ? missing : median(finalRamp),dominant))
     end
     if !isempty(spectra)
-        limits = (minimum(first,spectralLimits),maximum(last,spectralLimits))
-        for spectrum in spectra
-            Plots.plot!(spectrum; clims=limits)
-        end
         save_figure(Plots.plot(spectra...; layout=(1,length(spectra)),
             left_margin=10Plots.mm,bottom_margin=10Plots.mm,right_margin=7Plots.mm,
             plot_title=title * ", g10",size=(460 * length(spectra),470),dpi=120),"g10_te_spectrogram")

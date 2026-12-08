@@ -4,7 +4,7 @@ using LinearAlgebra
 using StaticArrays
 using WingPropellerUVLM
 
-export chang_case,xu_case,bohnisch_case
+export chang_case,xu_case,bohnisch_case,bohnisch_case_defaults,case_at_airspeed
 export build_structural_model,build_uvlm_system,make_uvlm_aerodynamic_coupling
 export run_time_domain_analysis,run_uvlm_time_domain_analysis
 
@@ -28,8 +28,8 @@ build_structural_model(case) = assemble_wing_propeller_structure(
     build_uvlm_system(case; time_steps, ...)
 
 Construct the unchanged UVLM backend from the same physical case used by the
-structural solver. Every propeller origin is obtained from `attachment_node`;
-there is no independent aerodynamic span station or hub-to-node offset.
+structural solver. Each attachment node defines the span station. Case-specific
+pivot and hub offsets are expressed in the undeformed local UVLM frame.
 """
 function build_uvlm_system(
     case;
@@ -101,8 +101,8 @@ function build_uvlm_system(
         fs=freestream,
         dt=collect(Float64,time_steps),
         nnodes=length(span_nodes),
-        prop_pivot_offset_from_ea_A=SVector(0.0,0.0,0.0),
-        hub_center_prop_A=SVector(0.0,0.0,0.0),
+        prop_pivot_offset_from_ea_A=get(aero,:pivot_offset,SVector(0.0,0.0,0.0)),
+        hub_center_prop_A=get(aero,:hub_offset,SVector(0.0,0.0,0.0)),
         fcore=finite_core,
         elastic_axis_fraction=geometry.elastic_axis_fraction,
         maximum_wake_rows_wing=maximum_wake_rows_wing,
@@ -269,11 +269,15 @@ function run_uvlm_time_domain_analysis(
     time,
     time_steps,
     interaction::Bool=true,
-    finite_core=(chord,segment) -> max(1.0e-3chord,1.0e-3segment),
-    maximum_wake_rows_wing::Integer=36,
+    finite_core=get(case,:trim,nothing) === nothing ?
+        ((chord,segment) -> max(1.0e-3chord,1.0e-3segment)) :
+        ((chord,segment) -> max(0.5segment,0.02chord)),
+    maximum_wake_rows_wing::Integer=get(case,:trim,nothing) === nothing ?
+        36 : 5 * case.aerodynamic.chordwise_panels,
     maximum_wake_rows_propeller=36,
     kwargs...
 )
+    case = case_at_airspeed(case,case.operating_condition.freestream_speed)
     structural = build_structural_model(case)
     uvlm = build_uvlm_system(
         case;

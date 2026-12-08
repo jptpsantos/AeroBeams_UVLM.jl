@@ -26,9 +26,7 @@ function response_definitions(case)
 end
 
 function simulate_wing_propeller_speed(speed,baseCase,options)
-    case = deepcopy(baseCase)
-    operating_condition = merge(case.operating_condition,(; freestream_speed=speed))
-    case = merge(case,(; operating_condition))
+    case = case_at_airspeed(deepcopy(baseCase),speed)
     # Reassembly recalculates constant-J angular speeds at this U, together with
     # their gyroscopic terms. Fixed-RPM propellers retain the case's speed law.
     structural = build_structural_model(case)
@@ -67,12 +65,18 @@ solver retains displacement/velocity/acceleration histories during one run;
 these are released after extracting scalar responses, and are not saved by default.
 """
 function run_wing_propeller_bifurcation(case; enabled=true,
-    U_min=60.0,U_max=110.0,dU=1.0,simulation_time=10.0,transient_time=8.0,
+    U_min=hasproperty(case,:trim) ? first(case.trim.rows).speed : 60.0,
+    U_max=hasproperty(case,:trim) ? last(case.trim.rows).speed : 110.0,
+    dU=1.0,simulation_time=10.0,transient_time=8.0,
     responses=keys(response_definitions(case)),time_step_s=nothing,
     azimuth_step_deg=5.0,solver_options=(;),worker_ids=Int[],
     output_directory=joinpath(@__DIR__,"output","bifurcation",
         Dates.format(now(),"yyyymmdd_HHMMSSsss")),analysis_options...)
     enabled || return nothing
+    if hasproperty(case,:trim)
+        case_at_airspeed(case,U_min)
+        case_at_airspeed(case,U_max)
+    end
     isfinite(azimuth_step_deg) && azimuth_step_deg > 0 || throw(ArgumentError("azimuth_step_deg must be positive"))
     isnothing(time_step_s) || (isfinite(time_step_s) && time_step_s > 0) ||
         throw(ArgumentError("time_step_s must be nothing or positive"))

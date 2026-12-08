@@ -3,7 +3,8 @@ include(joinpath(@__DIR__,"..","run_case.jl"))
 
 @testset "Wing-propeller reference cases" begin
     config = wing_propeller_case_defaults()
-    for (name,reference) in ((:bohnisch,bohnisch_case()),(:xu,xu_case()),(:chang,chang_case()))
+    changReference = chang_case(; element_count=config.wing.structural_elements)
+    for (name,reference) in ((:bohnisch,bohnisch_case()),(:xu,xu_case()),(:chang,changReference))
         @testset "$name" begin
             run = run_wing_propeller_case(merge(config,(; configuration=name)))
             @test run.case.operating_condition == reference.operating_condition
@@ -17,18 +18,54 @@ include(joinpath(@__DIR__,"..","run_case.jl"))
                 @test length(history) == length(run.time)
                 @test all(state -> all(isfinite,state),history)
             end
-            rotor = only(run.case.propellers)
-            grid = first(only(run.results.uvlm.grids_prop_ref))
             if name == :bohnisch
+                rotor = only(run.case.propellers)
                 @test rotor.attachment_node == 11
-                @test rotor.beta75_deg == 40
-                @test rad2deg(first(rotor.blade_twists)) ≈ -25
+                @test rotor.beta75_deg ≈ 37.56787710580954
+                @test rad2deg(first(rotor.blade_twists)) ≈ rotor.beta75_deg-65
+                @test only(run.results.aerodynamic.last_kinematics[].hubs) -
+                      only(run.results.aerodynamic.last_kinematics[].attachments) ≈
+                      [-0.6,0,0] atol=1e-4
                 @test only(run.results.structural.angular_speeds) ≈ 2500 * 2pi / 60
             elseif name == :xu
+                rotor = only(run.case.propellers)
+                grid = first(only(run.results.uvlm.grids_prop_ref))
                 @test rotor.beta75_deg == 35
                 @test grid[2,1,1] ≈ 0.125
                 @test grid[2,1,end] ≈ rotor.radius
             end
         end
     end
+end
+
+@testset "Editable Bohnisch settings" begin
+    defaults = bohnisch_case_defaults()
+    config = merge(defaults,(;
+        wing=merge(defaults.wing,(; chord_m=1.4,semispan_m=6.0)),
+        propeller=merge(defaults.propeller,(; rpm=2300.0,beta75_deg=42.0,radius_m=0.95)),
+        simulation=merge(defaults.simulation,(; freestream_speed_mps=95.0)),
+        structural=merge(defaults.structural,(; pitch_stiffness_nm_per_rad=40000.0))))
+    case = bohnisch_case(config)
+    rotor = only(case.propellers)
+    @test case.operating_condition.freestream_speed == 95
+    @test case.wing.geometry.root_chord == 1.4
+    @test last(case.wing.span_nodes) == 6
+    @test rotor.rpm == 2300
+    @test rotor.radius == 0.95
+    @test rotor.beta75_deg == 42
+    @test rotor.pitch_stiffness == 40000
+    @test case.aerodynamic.hub_offset[1] == -0.4
+    @test only(bohnisch_case(defaults).propellers).beta75_deg ≈ 37.56787710580954
+end
+
+@testset "Bohnisch tractor trim interpolation" begin
+    case = bohnisch_case(; trim_condition=:thrusting)
+    intermediate = case_at_airspeed(case,127.5)
+    expectedPitch = (39.15201310577467 + 40.19802839209166) / 2
+    @test only(intermediate.propellers).beta75_deg ≈ expectedPitch
+    @test only(intermediate.propellers).rpm == 2500
+    @test only(case_at_airspeed(case_at_airspeed(intermediate,150),127.5).propellers).blade_twists ≈
+          only(intermediate.propellers).blade_twists
+    @test only(case_at_airspeed(case,100).propellers).beta75_deg ≈ 33.377127168892365
+    @test_throws ArgumentError case_at_airspeed(case,151)
 end

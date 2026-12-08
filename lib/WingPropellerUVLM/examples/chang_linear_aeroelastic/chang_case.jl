@@ -5,6 +5,24 @@
 
 # Return a fresh set of editable defaults for one Chang case.
 function chang_case_defaults()
+    # Select one placement. B is the outboard station at 83% semispan.
+    placement = :BD  # :single, :BF, :BE, or :BD
+    operatingCondition = :windmilling  # :windmilling or :thrusting for twin placements
+    interactionOn = false
+    freestreamSpeed = 81.0
+    azimuthStep = 5
+    twinWakeRevolutions = 1.0  # Use 3.0 for the paper's wake cutoff.
+
+    attachmentEta = (
+        single=[0.83],
+        BF=[0.18,0.83],
+        BE=[0.28,0.83],
+        BD=[0.42,0.83]
+    )[placement]
+    twin = length(attachmentEta) == 2
+    #trimRpm = twin ? (windmilling=1208.0,thrusting=1313.0)[operatingCondition] : 1232.63301527
+    trimRpm = twin ? (windmilling=1232.63301527,thrusting=1333.10988393)[operatingCondition] : 1232.63301527
+
     # 1. Wing geometry and mesh
     wing = (
         root_chord_m=1.8,
@@ -13,7 +31,7 @@ function chang_case_defaults()
         symmetric=false,# Wing + wing-wake images across y=0 (X-Z plane).
         # false: model only this side. Blades are never mirrored.
 
-        spanwise_panels=20,# Also sets the number of structural beam elements.
+        spanwise_panels=twin ? 30 : 20,# Also sets the number of structural beam elements.
         chordwise_panels=10
     )
 
@@ -26,32 +44,34 @@ function chang_case_defaults()
 
         # RPM is specified at trim_speed_mps. The solver scales RPM with airspeed
         # to keep the advance ratio fixed.
-        rotation_rpm=1232.63301527,#1333.10988393,
+        rotation_rpm=trimRpm,
         trim_speed_mps=65.0,
 
         # One entry per propeller: 0 = wing root, 1 = wing tip.
-        attachment_eta=[0.83],
+        attachment_eta=attachmentEta,
         collective_pitch_offset_deg=0.0 # Added to the Chang blade-angle distribution.
     )
 
     # 3. Flow, time stepping, and coupling
     simulation = (
         air_density_kgpm3=1.225,
-        freestream_speed_mps=85.0,
+        freestream_speed_mps=freestreamSpeed,
         angle_of_attack_deg=3.0,
-        sideslip_deg=0.0,azimuth_step_deg=2.5,# Rotor angle advanced per time step.
+        sideslip_deg=0.0,azimuth_step_deg=azimuthStep,# Rotor angle advanced per time step.
         end_time_s=5,# Total requested simulation duration.
 
         # true: include wing–propeller and propeller–propeller aerodynamic influence.
         # false: isolate those groups; blades within each propeller still interact.
         # Structural wing–propeller coupling remains active in both modes.
-        interaction_on=false,
+        interaction_on=interactionOn,
 
         # Aerodynamic loads: :imperial (corrected) or :legacy_imperial_segments.
         near_field_force_model=:imperial,
 
         # Propeller pitch/yaw moments: :exact_virtual_work or :fixed_aero_axes.
-        propeller_moment_projection=:exact_virtual_work,impulse_propeller_indices=[1]   # Propellers receiving the pitch impulse.
+        propeller_moment_projection=:exact_virtual_work,
+        # Twin placements: [1] inboard, [2] outboard, [1,2] both.
+        impulse_propeller_indices=[2]
     )
 
     # 4. Aerodynamic finite core and load geometry
@@ -59,7 +79,7 @@ function chang_case_defaults()
         # Fixed radius in metres for wing, blades, and shed wakes.
         # Examples: 1e-3 = 1 mm; 1e-6 = 1 micrometre.
         # Set nothing to use the factor-based rule below.
-        core_radius_m=0.0125 * 0.197, #0.014 * 0.197
+        core_radius_m=0.03 * 0.197, #0.014 * 0.197
 
         # Used only when core_radius_m = nothing:
         # radius = max(segment_core_factor * Δs, chord_core_factor * c).
@@ -75,22 +95,22 @@ function chang_case_defaults()
     wake = (
         # One wake row is shed per time step: retained wake age ≈ rows * Δt.
         # Wing: use an integer for a fixed row count, or nothing for automatic sizing.
-        maximum_rows_wing=nothing,
+        maximum_rows_wing=twin ? ceil(Int,360 * twinWakeRevolutions / azimuthStep) : nothing,
         wing_rows_per_chord_panel=5,# Automatic count = this * active chordwise panels.
         # Propeller wake: rows = ceil(revolutions * 360 / azimuth_step_deg).
         # This keeps the retained wake duration fixed when the azimuth step changes.
-        retained_revolutions_propeller=1.0,
+        retained_revolutions_propeller=twin ? twinWakeRevolutions : 1.0,
         # Set an integer here only to override the revolution-based count directly.
         maximum_rows_propeller=nothing
     )
 
     # 6. Trim baseline and pitch impulse
     excitation = (
-        trim_revolutions=10.0,# Revolutions before the automatic impulse start.
+        trim_revolutions=twin ? 2.0 : 10.0,# Revolutions before the automatic impulse start.
         trim_average_revolutions=1.0,# Revolutions used for the mean baseline load.
-        impulse_start_s=0.1,# nothing: start after trim_revolutions.
-        impulse_duration_s=0.15,
-        impulse_magnitude_nm=1200.0     # Peak pitch moment per selected propeller.
+        impulse_start_s=twin ? nothing : 0.1,# nothing: start after trim_revolutions.
+        impulse_duration_s=twin ? 0.2 : 0.15,
+        impulse_magnitude_nm=1000.0     # Peak pitch moment per selected propeller.
     )
 
     # 7. Time integration and stop limits
@@ -102,7 +122,7 @@ function chang_case_defaults()
         newmark_alpha=0.05,
         # Generalized-alpha high-frequency spectral radius, between 0 and 1.
         # 1 = no algorithmic damping; smaller values increase numerical damping.
-        rho_inf=1.0,
+        rho_inf=0.9,
         # The actual time step comes from simulation.azimuth_step_deg and RPM.
         state_norm_limit=1.0e3,# Maximum absolute state component (mixed m/rad).
         propeller_angle_limit_deg=Inf  # Inf disables the propeller-angle stop limit.
@@ -112,7 +132,7 @@ function chang_case_defaults()
     coupling = (
         # :loose_explicit or :implicit_predictor_corrector, independent of
         # the structural time integrator selected above.
-        scheme=:loose_explicit,#implicit_predictor_corrector,
+        scheme=:implicit_predictor_corrector,
         maximum_iterations=10,
         state_tolerance=1.0e-5,# Scaled change in displacement.
         load_tolerance=1.0e-2,# Scaled change in aerodynamic load.
@@ -124,7 +144,7 @@ function chang_case_defaults()
 
     # 9. Files, plots, and wake animation
     output = (
-        directory="output",# Relative to this example, or an absolute path.
+        directory=twin ? joinpath("output","twin_propeller") : "output",
         label=nothing,# nothing: chang_linear_<force_model>_uvlm.
         plot_results=true,
         plot_time_limit_s=5.0,

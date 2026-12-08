@@ -81,8 +81,18 @@ end
 
 # Plotting dependencies are loaded only for runs requesting visual output.
 function load_chang_visualization(output)
-    if output.plot_results || output.animate_wake
-        isdefined(@__MODULE__,:Plots) || (@eval using Plots)
+    if (output.plot_results || output.animate_wake) && !isdefined(@__MODULE__,:Plots)
+        if isnothing(Base.find_package("Plots"))
+            # The library project keeps plotting optional. Use the examples environment.
+            push!(LOAD_PATH,normpath(joinpath(@__DIR__,"..","..")))
+            try
+                @eval using Plots
+            finally
+                pop!(LOAD_PATH)
+            end
+        else
+            @eval using Plots
+        end
     end
     if output.plot_results && !isdefined(@__MODULE__,:plot_chang_time_histories)
         include(joinpath(@__DIR__,"chang_plotting.jl"))

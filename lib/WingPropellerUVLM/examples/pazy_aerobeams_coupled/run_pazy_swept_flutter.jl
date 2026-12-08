@@ -36,7 +36,7 @@ wake_shedding_fraction = 0.1
 aerodynamic_interaction = true
 
 # AeroBeams structural time integration for the coupled UVLM runs
-structural_integration = :newmark     # :newmark, :bdf2, or :gen_alpha
+structural_integration = :bdf2     # :newmark, :bdf2, or :gen_alpha
 generalized_alpha_rho_inf = 0.9       # used only for :gen_alpha
 
 # AeroBeams Newton-Raphson controls
@@ -120,6 +120,18 @@ function swept_uvlm_settings()
         speed_tolerance,maximum_refinements,verify_resolution,wake_factor,trim_atol,trim_rtol,
         save_histories,plot_results=plot_slice_boundaries,growth_options=swept_growth_options,
         dynamic_options=dynamicOptions,equilibrium_options=swept_equilibrium_options)
+end
+
+function swept_flutter_output_group(method,dynamicOptions)
+    method == :native && return "native"
+    integration = get(dynamicOptions,:structural_integration,:newmark)
+    if integration == :gen_alpha
+        rho = get(dynamicOptions,:generalized_alpha_rho_inf,0.8)
+        return "gen_alpha_rho_" * PazyFlutterSweep.number_tag(rho)
+    end
+    integration in (:newmark,:bdf2) ||
+        throw(ArgumentError("Choose :newmark, :bdf2 or :gen_alpha for the swept-flutter runner"))
+    return String(integration)
 end
 
 function swept_native_onset(A,speeds,pitchAngle,modelOptions,outputDirectory)
@@ -237,6 +249,8 @@ end
 
 Compare fixed-speed UVLM pulse tests with the native S10/S20 eigenanalysis.
 Set `uvlm_options` to override discretization and fit controls for a study.
+Default output folders are grouped by structural integrator, with a fresh
+run directory for every invocation. An explicit `output_directory` must be new.
 The default frequency bands target the LE and TE flutter modes separately.
 """
 function run_pazy_swept_flutter(; sweep_degrees=sweep_angles_deg,tip_configs=tip_mass_configs,
@@ -271,8 +285,10 @@ function run_pazy_swept_flutter(; sweep_degrees=sweep_angles_deg,tip_configs=tip
     println("Julia threads: ",Threads.nthreads())
     println("Sweeps [deg] $sweeps, configurations $configs, incidences [deg] $angles")
     println("Native airspeeds [m/s] $speeds")
+    settings = merge(swept_uvlm_settings(),uvlm_options)
+    outputGroup = swept_flutter_output_group(method,settings.dynamic_options)
     if method != :native
-        settings = merge(swept_uvlm_settings(),uvlm_options)
+        println("UVLM structural integrator: $outputGroup")
         println("UVLM duration: $(settings.duration) s, timestep: $(settings.time_step_chords) chords per step")
         println("UVLM offsets from onset [m/s]: $offsets")
     end
@@ -289,7 +305,8 @@ function run_pazy_swept_flutter(; sweep_degrees=sweep_angles_deg,tip_configs=tip
     end
 
     root = if isnothing(output_directory)
-        mktempdir(mkpath(joinpath(@__DIR__,"output","swept_flutter"));prefix="run_",cleanup=false)
+        parent = mkpath(joinpath(@__DIR__,"output","swept_flutter",outputGroup))
+        mktempdir(parent; prefix="run_",cleanup=false)
     else
         path = abspath(output_directory)
         mkpath(dirname(path))
@@ -301,6 +318,9 @@ function run_pazy_swept_flutter(; sweep_degrees=sweep_angles_deg,tip_configs=tip
         println(io,"Schedule: $schedule\nSpeeds [m/s]: $speeds")
         println(io,"UVLM offsets [m/s]: $offsets\nExplicit UVLM center [m/s]: $uvlm_center_mps")
         println(io,"UVLM frequency bands [Hz]: $frequency_bands\nUVLM overrides: $uvlm_options")
+        if method != :native
+            println(io,"UVLM structural integrator: $outputGroup")
+        end
         println(io,"UVLM pulse forces [N]: $(get(uvlm_options,:pulse_forces,pulse_forces))")
         println(io,"Native uses benchmark gravity, Kelvin–Voigt damping and VLM tip loss.")
         println(io,"The UVLM coupling uses zero gravity and zero structural damping.")

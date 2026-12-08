@@ -18,6 +18,16 @@ using .ChangAeroelastic: export_chang_organized_history
 
 function run_chang_example()
     config = load_chang_configuration()
+    eta = sort(config.propeller.attachment_eta)
+    if length(eta) == 2 && !haskey(ENV,"CHANG_OUTPUT_LABEL")
+        placement = get(Dict((0.18,0.83)=>"BF",(0.28,0.83)=>"BE",(0.42,0.83)=>"BD"),
+            Tuple(eta),"eta_" * join(eta,"_"))
+        speed = config.simulation.freestream_speed_mps
+        rpm = config.propeller.rotation_rpm
+        interaction = config.simulation.interaction_on ? "interaction_on" : "interaction_off"
+        label = join((config.output.label,placement,"$(speed)mps","$(rpm)rpm",interaction),"_")
+        config = merge(config,(; output=merge(config.output,(; label))))
+    end
     return run_chang(config)
 end
 
@@ -25,5 +35,7 @@ end
 #if abspath(PROGRAM_FILE) == @__FILE__
 chang_run = run_chang_example()
 results = chang_run.results
-organized = export_chang_organized_history(chang_run)
+historyLabel = length(chang_run.config.propeller.attachment_eta) == 2 ?
+    chang_run.config.output.label * "_history" : nothing
+organized = export_chang_organized_history(chang_run; history_label=historyLabel)
 #end
