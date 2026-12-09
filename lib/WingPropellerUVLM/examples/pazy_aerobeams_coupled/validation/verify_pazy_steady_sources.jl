@@ -103,9 +103,9 @@ function verify_pazy_steady_sources(; outputDirectory=joinpath(@__DIR__,"..","ou
         end
     end
     for relative in ("src/SampleModels.jl","src/Airfoil.jl",
-        "test/referenceData/sweptPazy/tipLossFunction_VLM_tan_fixed.csv",
-        "test/referenceData/sweptPazyS10/static_results.jld2",
-        "test/referenceData/sweptPazyS20/static_results.jld2")
+        "test/referenceData/Pazy/tipLossFunction_VLM_tan_fixed.csv",
+        "test/referenceData/PazyS10/static_results.jld2",
+        "test/referenceData/PazyS20/static_results.jld2")
         push!(provenance,"$relative SHA256=$(bytes2hex(sha256(read(joinpath(REPOSITORY_ROOT,relative)))))")
     end
     write(joinpath(outputDirectory,"source_provenance.txt"),join(provenance,"\n") * "\n")

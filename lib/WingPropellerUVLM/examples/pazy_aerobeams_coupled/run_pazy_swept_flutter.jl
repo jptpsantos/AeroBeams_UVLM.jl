@@ -386,13 +386,15 @@ function write_swept_flutter_plots(directory)
     referenceRoot = normpath(joinpath(@__DIR__,"..","..","..","..","test","referenceData"))
     paths = String[]
     for sweep in sort!(unique(Int.(rows[:,columns["sweep_deg"]])))
+        reference,referenceHeader = readdlm(joinpath(referenceRoot,"PazyS$sweep","flutter_onset.csv"),',',Any;header=true)
+        referenceColumns = Dict(name => i for (i,name) in enumerate(vec(referenceHeader)))
         panels = [Plots.plot(; ylabel,legend=i == 1 ? :bottomleft : false) for
             (i,ylabel) in enumerate(("Flutter speed [m/s]","Flutter frequency [Hz]"))]
         Plots.plot!(panels[1]; title="S$sweep swept Pazy")
         Plots.plot!(panels[2]; xlabel="Root pitch angle [deg]")
-        for (panel,uvlmColumn,nativeColumn,referenceStem) in zip(panels,
+        for (panel,uvlmColumn,nativeColumn,referenceColumn) in zip(panels,
             ("uvlm_onset_mps","uvlm_frequency_hz"),("native_onset_mps","native_frequency_hz"),
-            ("Uf_vs_aoa","omegaf_vs_aoa"))
+            ("Uf_ms","omegaf_Hz"))
             for (label,style,marker) in (("AeroBeams",:solid,:none),
                 ("UVLM",:dash,:diamond),("Experiment",:dashdot,:circle))
                 Plots.plot!(panel,[NaN],[NaN]; label,linestyle=style,marker,color=:black)
@@ -409,9 +411,10 @@ function write_swept_flutter_plots(directory)
                     label=false,color,linewidth=2,marker=:circle,markersize=2)
                 Plots.plot!(panel,angles,Float64.(data[order,columns[uvlmColumn]]);
                     label=false,color,linewidth=2,linestyle=:dash,marker=:diamond,markersize=4)
-                reference = readdlm(joinpath(referenceRoot,"sweptPazyS$sweep",
-                    "$(referenceStem)_$(config).txt"),Float64)
-                Plots.plot!(panel,reference[1,:],reference[2,:]; label=false,color,
+                selectedReference = reference[:,referenceColumns["config"]] .== config
+                referencePitch = Float64.(reference[selectedReference,referenceColumns["aoa_deg"]])
+                referenceValues = Float64.(reference[selectedReference,referenceColumns[referenceColumn]])
+                Plots.plot!(panel,referencePitch,referenceValues; label=false,color,
                     linestyle=:dashdot,marker=:circle,markercolor=:white,markerstrokecolor=color,
                     markersize=4)
             end

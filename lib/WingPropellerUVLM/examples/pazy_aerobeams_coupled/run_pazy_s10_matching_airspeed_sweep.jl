@@ -263,7 +263,7 @@ function run_pazy_s10_matching_airspeed_sweep(;
     density=1.225,core_radius=1e-3,progress_frequency=1000,
     run_native=true,make_plots=true,native_options=(;),static_options=(;),dynamic_options=(;),
     output_directory=joinpath(@__DIR__,"output","S10_matching_airspeed_sweep"))
-    data = load(joinpath(pkgdir(AeroBeams),"test","referenceData","sweptPazyS10","ID_5209.jld2"))
+    data = load(joinpath(pkgdir(AeroBeams),"test","referenceData","PazyS10","ID_5209.jld2"))
     times = data["t"]
     t0 = first(times)
     fullDuration = last(times) - t0

@@ -25,7 +25,6 @@ import LinearMaps
 import LineSearches
 import LinearInterpolations
 import NLsolve
-import Plots: annotate!
 import QuadGK
 import Roots
 
@@ -70,7 +69,7 @@ export interpolate, Interpolate
 export mm
 
 # Plots exports
-export @animate, @layout, annotate!, font, gif, gr, heatmap, plot, plot!, plot_color, plotlyjs, quiver, quiver!, savefig, scatter, scatter!, Shape, surface, surface!, text, twinx, xlabel!, ylabel!
+export @animate, @layout, annotate!, font, gif, gr, heatmap, plot, plot!, plot_color, plotlyjs, quiver, quiver!, savefig, scatter, scatter!, Shape, surface, surface!, text, twinx, vspan, vspan!, xlabel!, ylabel!
 
 # PrettyTables exports
 export pretty_table
@@ -80,7 +79,7 @@ export rand, randn
 
 # Initialization utility
 function __init__()
-    Plots.default(dpi=300)
+    Plots.default(dpi=300, right_margin=3mm, left_margin=3mm)
 end
 
 end
