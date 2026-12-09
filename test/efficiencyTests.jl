@@ -3,8 +3,8 @@ import AeroBeams as AB
 
 function efficiency_structure(steps; distributed=false,tracking=false)
     beam = create_Beam(name="efficiency regression",length=1.0,nElements=2,
-        S=[isotropic_stiffness_matrix(EA=1e6,EIy=20.0,EIz=20.0,GJ=10.0)],
-        I=[inertia_matrix(ρA=1.0,ρIy=0.01,ρIz=0.01)])
+        S=[isotropic_stiffness_matrix(EA=1e6,EI2=20.0,EI3=20.0,GJ=10.0)],
+        I=[inertia_matrix(ρA=1.0,ρI2=0.01,ρI3=0.01)])
     if distributed
         add_distributed_loads_to_beam!(beam=beam,
             loads=Dict(:f_A_of_x1t => (x,t) -> [1+x+2t,0.0,0.0]))

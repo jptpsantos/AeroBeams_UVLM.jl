@@ -87,6 +87,8 @@ changes. It replaces the startup ramp (use fraction 1 and ramp duration 0).
 keep U*dt/chord at or below `time_step_chords`. No state is reset at speed changes.
 
 `initial_equilibrium` may be a converged `run_pazy_wing_uvlm_static` result.
+Supply `angle_of_attack_profile(t)` to prescribe the freestream angle in radians
+at each timestep while continuing the same structural state and wake.
 Supply `structural_solver` to override the default AeroBeams Newton–Raphson solver.
 `structural_integration` accepts an AeroBeams integration method or its symbol.
 Generalized‑α interpolates the accepted and trial endpoint loads to its structural stage.
@@ -126,6 +128,7 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
     rootTorsionCorr=nothing,sweptTipMassConfig=nothing,sweptTipMassInertiaCorrection=nothing,
     time_step_chords=1 / chordwise_panels,
     airspeed_profile=nothing,
+    angle_of_attack_profile=nothing,
     initial_equilibrium=nothing,
     structural_solver=nothing,
     structural_integration=:newmark,
@@ -200,11 +203,14 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
         Float64[airspeed_profile(t) for t in time]
     end
     @assert all(u -> isfinite(u) && u > 0,airspeed_history) "Prescribed airspeeds must be finite and positive"
+    angleHistory = isnothing(angle_of_attack_profile) ? fill(angle_of_attack,length(time)) :
+                   Float64[angle_of_attack_profile(t) for t in time]
+    @assert all(isfinite,angleHistory) "Prescribed angles of attack must be finite"
     if !isnothing(initial_equilibrium)
         point = initial_equilibrium.aerodynamic_problem.operatingPoint
         @assert isapprox(initial_equilibrium.dt,dt; rtol=1e-10,atol=0) "Equilibrium and dynamic timesteps must match to preserve wake spacing"
         @assert isapprox(point.airspeed,first(airspeed_history); rtol=1e-12)
-        @assert point.density == density && point.angleOfAttack == angle_of_attack && point.sideslip == sideslip "Equilibrium operating point must match the initial condition"
+        @assert point.density == density && point.angleOfAttack == first(angleHistory) && point.sideslip == sideslip "Equilibrium operating point must match the initial condition"
         @assert initial_equilibrium.aerodynamic_problem.model.symmetric == [symmetric_wing]
     end
     if isnothing(structural_solver)
@@ -267,7 +273,7 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
         surfaces=[grid],reference=reference,name="Pazy UVLM",
         symmetric=symmetric_wing,interactionGroups=[1])
     operating_point = UVLM.create_OperatingPoint(
-        airspeed=initialAirspeed,density=density,angleOfAttack=angle_of_attack,
+        airspeed=initialAirspeed,density=density,angleOfAttack=first(angleHistory),
         sideslip=sideslip)
     aerodynamic = UVLM.create_UVLMDynamicProblem(
         model=aerodynamicModel,aeroSolver=aero_solver,
@@ -372,7 +378,7 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
         # UVLM uses this speed in both its freestream and dimensional loads.
         aerodynamic.operatingPoint = UVLM.create_OperatingPoint(
             airspeed=currentAirspeed,density=density,
-            angleOfAttack=angle_of_attack,sideslip=sideslip)
+            angleOfAttack=angleHistory[i],sideslip=sideslip)
         aerodynamic.state.system.reference[] = UVLM.Reference(
             projectedSpan * chord,chord,projectedSpan,zeros(3),currentAirspeed,density)
 

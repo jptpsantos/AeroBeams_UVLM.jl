@@ -210,9 +210,10 @@ end
 
 # The same sources, grouping, gauge, units and uncertainties as dev/Pazy.
 function swept_experimental_data(sweep,pitch,response)
-    directory = joinpath(pkgdir(AeroBeams),"test","referenceData","sweptPazyS$sweep")
+    directory = joinpath(pkgdir(AeroBeams),"test","referenceData","PazyS$sweep")
     if response == 3
-        return readdlm(joinpath(directory,"steady_tipaoa_aoa$pitch.txt"))
+        rows,_ = readdlm(joinpath(directory,"steady_tipaoa.csv"),',',Float64;header=true)
+        return permutedims(rows[rows[:,1] .== pitch,2:3])
     end
     data = JLD2.load(joinpath(directory,"static_results.jld2"))
     group = findfirst(==(pitch),SWEPT_PITCH_RANGE)

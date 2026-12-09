@@ -9,7 +9,7 @@ function chang_case_defaults()
     placement = :BD  # :single, :BF, :BE, or :BD
     operatingCondition = :windmilling  # :windmilling or :thrusting for twin placements
     interactionOn = false
-    freestreamSpeed = 81.0
+    freestreamSpeed = 82.0
     azimuthStep = 5
     twinWakeRevolutions = 1.0  # Use 3.0 for the paper's wake cutoff.
 
@@ -79,7 +79,7 @@ function chang_case_defaults()
         # Fixed radius in metres for wing, blades, and shed wakes.
         # Examples: 1e-3 = 1 mm; 1e-6 = 1 micrometre.
         # Set nothing to use the factor-based rule below.
-        core_radius_m=0.03 * 0.197, #0.014 * 0.197
+        core_radius_m=1e-6,#0.03 * 0.197, #0.014 * 0.197
 
         # Used only when core_radius_m = nothing:
         # radius = max(segment_core_factor * Δs, chord_core_factor * c).
