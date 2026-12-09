@@ -1,2 +1,0 @@
-angle_deg,quantity,path,transition,lower_speed_mps,upper_speed_mps,width_mps,status,estimate_mps
-3.0,equilibrium,increasing_speed,onset,74.7748349959315,75.2748349959315,0.5,resolved_at_test_resolution,75.0501091613156

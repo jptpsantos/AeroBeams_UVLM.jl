@@ -1,6 +1,0 @@
-angle_deg,speed_mps,variant,dt_s,wake_rows,wake_chords,status,reason,growth_per_s,frequency_hz,mode_ratio_real,mode_ratio_imag,trim_bending_m,trim_twist_deg,trim_strain_ue,background_bending_m,background_twist_deg
-1.0,74.17792640455664,fine,0.0003201761110235224,20,5.0,failed,see case failure.txt,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN
-1.0,76.17792640455664,fine,0.00031177010350572337,20,5.0,failed,see case failure.txt,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN
-1.0,78.17792640455664,fine,0.0003037941922007248,20,5.0,failed,see case failure.txt,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN
-1.0,80.17792640455664,fine,0.0002962161914759902,20,5.0,failed,see case failure.txt,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN
-1.0,82.17792640455664,fine,0.00028900704896203243,20,5.0,failed,see case failure.txt,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN,NaN

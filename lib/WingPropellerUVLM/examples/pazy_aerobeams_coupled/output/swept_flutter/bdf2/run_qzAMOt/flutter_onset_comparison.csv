@@ -1,4 +1,0 @@
-sweep_deg,tip_config,angle_deg,mesh,uvlm_status,uvlm_lower_mps,uvlm_upper_mps,uvlm_onset_mps,uvlm_frequency_hz,uvlm_tip_m,native_status,native_onset_mps,native_frequency_hz,native_tip_m,uvlm_minus_native_mps
-10,TE,0.0,refined,incomplete,NaN,NaN,NaN,NaN,NaN,resolved,78.32052501347117,17.47472087064343,1.726133799702519e-5,NaN
-10,TE,1.0,refined,incomplete,NaN,NaN,NaN,NaN,NaN,resolved,78.17792640455664,17.428413681444738,0.03642389340814952,NaN
-10,TE,3.0,refined,incomplete,NaN,NaN,NaN,NaN,NaN,resolved,77.21060140961661,17.129577108461117,0.10359108665173837,NaN

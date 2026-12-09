@@ -8,6 +8,12 @@
 /.vscode
 /.vscode/dev
 /lib/WingPropellerUVLM/examples/output/
+/lib/WingPropellerUVLM/**/output/
+/output/
+/tmp/*
+!/tmp/.gitkeep
+gks*.png
+*.log
 .DS_Store
 /dev/**/*.gif
 /dev/**/*.jld2
