@@ -1,9 +1,0 @@
-angle_deg,speed_mps,growth_per_s,damping_percent,frequency_hz,fit_r_squared,status
-0.0,30.0,NaN,NaN,NaN,NaN,failed
-0.0,40.0,NaN,NaN,NaN,NaN,failed
-0.0,50.0,NaN,NaN,NaN,NaN,failed
-0.0,60.0,NaN,NaN,NaN,NaN,failed
-0.0,70.0,NaN,NaN,NaN,NaN,failed
-0.0,80.0,NaN,NaN,NaN,NaN,failed
-0.0,90.0,NaN,NaN,NaN,NaN,failed
-1.0,30.0,NaN,NaN,NaN,NaN,failed
