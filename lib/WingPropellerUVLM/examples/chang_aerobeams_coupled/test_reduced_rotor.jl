@@ -2,6 +2,7 @@
 # Run: julia --project=. lib/WingPropellerUVLM/examples/chang_aerobeams_coupled/test_reduced_rotor.jl
 using Test,LinearAlgebra,ForwardDiff
 push!(LOAD_PATH,normpath(joinpath(@__DIR__,"..","..")))
+import WingPropellerUVLM as UVLM
 include(joinpath(@__DIR__,"src","ChangReference.jl"))
 using .ChangReference
 include(joinpath(@__DIR__,"src","ReducedRotor.jl"))
@@ -20,17 +21,17 @@ end
 
 @testset "Reference Chang component blocks" begin
     s,p = reference.structural,reference.parameters
-    node,rel = s.attach_dofs_all[1],1:2
+    node,rel = UVLM.wing_node_dofs(s.attachment_nodes[1]),1:2
     RUS = [0.0 1 0; 1 0 0; 0 0 -1]
     Q = zeros(8,8)
     Q[1:3,1:3] .= RUS
     Q[4:6,4:6] .= RUS
     Q[7:8,7:8] .= Matrix{Float64}(I,2,2)
-    Mref = [s.Gs_W[node,node] s.Fs_W[node,rel];
-        s.Bs_P[rel,node] s.Ms_P[rel,rel]]
-    CP = s.Cs_P[rel,rel]
-    Gref = [s.Cs_W[node,node] s.Hs_W[node,rel];
-        s.Ds_P[rel,node] (CP-CP')/2]
+    Mref = [s.M_attached[node,node] s.wing_to_propeller_mass[node,rel];
+        s.propeller_to_wing_mass[rel,node] s.M_propeller[rel,rel]]
+    CP = s.C_propeller[rel,rel]
+    Gref = [s.C_wing[node,node] s.wing_to_propeller_damping[node,rel];
+        s.propeller_to_wing_damping[rel,node] (CP-CP')/2]
     linear = rotor_linear_matrices(rotor)
     @test linear.M ≈ Q * Mref * Q' atol = 1e-12
     @test linear.G ≈ Q * Gref * Q' atol = 1e-12

@@ -8,15 +8,14 @@ Pkg.activate(normpath(joinpath(EXAMPLE_DIR,"..","..")))
 using LinearAlgebra
 include(joinpath(EXAMPLE_DIR,"src","ChangAeroelastic.jl"))
 using .ChangAeroelastic
-using .ChangAeroelastic: build_chang_model_parameters,assemble_chang_structural_model,
+using .ChangAeroelastic: build_chang_model_parameters,assemble_structural_model,
     chang_structural_diagnostics,chang_wing_modal_analysis
 
 # The published-frequency tolerance was established for 30 beam elements.
 environment = merge(Dict(ENV),Dict("CHANG_WING_SPAN_PANELS" => "30"))
 config = load_chang_configuration(; env=environment)
 parameters = build_chang_model_parameters(config)
-structural = assemble_chang_structural_model(parameters)
-legacy_structural = assemble_chang_structural_model(parameters; inertia_reference=:beam_axis)
+structural = assemble_structural_model(parameters)
 (;
     ndof,NDOF,span_nodes,M_orig_nodes,cg_x_orig_nodes,
     cg_y_orig_nodes,cg_z_orig_nodes,m_node_vec,mass_moment_x_node,mass_moment_y_node,
@@ -26,10 +25,8 @@ legacy_structural = assemble_chang_structural_model(parameters; inertia_referenc
     prop_attach_nodes
 ) = parameters
 diagnostics = chang_structural_diagnostics(structural)
-legacy_diagnostics = chang_structural_diagnostics(legacy_structural)
 
 corrected_modes = chang_wing_modal_analysis(structural)
-legacy_modes = chang_wing_modal_analysis(legacy_structural)
 coupled_solution = eigen(Symmetric(structural.K),Symmetric(structural.M))
 coupled_positive = findall(value -> isfinite(value) && value > 0.0,coupled_solution.values)
 coupled_positive = coupled_positive[sortperm(coupled_solution.values[coupled_positive])]
@@ -61,39 +58,28 @@ end
 
 comparison = map(reference_modes) do reference
     corrected_hz = matching_frequency(corrected_modes,reference)
-    legacy_hz = matching_frequency(legacy_modes,reference)
     return (;
         reference.label,
         reference_hz=reference.frequency_hz,
         corrected_hz,
-        corrected_error_percent=100 * (corrected_hz / reference.frequency_hz - 1),
-        legacy_hz,
-        legacy_error_percent=100 * (legacy_hz / reference.frequency_hz - 1)
+        corrected_error_percent=100 * (corrected_hz / reference.frequency_hz - 1)
     )
 end
 
 println("\nChang structural-model verification")
-println("  inertia reference: $(structural.inertia_reference)")
 println("  wing mass model: $(structural.mass_model)")
-println("  wing stiffness model: $(structural.stiffness_model)")
 println("  computed wing modes (Hz): $(round.(diagnostics.wing_modal_frequencies_hz,digits=4))")
 println("  coupled modes (Hz): $(round.(coupled_frequencies_hz,digits=4))")
-println("  legacy wing modes (Hz): $(round.(legacy_diagnostics.wing_modal_frequencies_hz,digits=4))")
 println("  corrected mode classification: ",[
     "$(mode.family)$(mode.family_order)" for mode in corrected_modes
 ])
-println("  legacy mode classification: ",[
-    "$(mode.family)$(mode.family_order)" for mode in legacy_modes
-])
-println("\n  Mode      Reference    Corrected   Error (%)     Legacy   Error (%)")
+println("\n  Mode      Reference    Corrected   Error (%)")
 for row in comparison
     println(
         "  ",rpad(row.label,8),
         lpad(round(row.reference_hz,digits=4),10),
         lpad(round(row.corrected_hz,digits=4),13),
-        lpad(round(row.corrected_error_percent,digits=3),12),
-        lpad(round(row.legacy_hz,digits=4),11),
-        lpad(round(row.legacy_error_percent,digits=3),12)
+        lpad(round(row.corrected_error_percent,digits=3),12)
     )
 end
 println("  min eig(M): $(diagnostics.minimum_mass_eigenvalue)")
@@ -136,9 +122,7 @@ println("  requested propeller station (m): $(propeller_span_positions[1])")
 println("  direct attachment-node station (m): $attachment_position")
 println("  attachment virtual-work error: $attachment_virtual_work_error")
 
-@assert structural.inertia_reference == :center_of_mass
-@assert structural.mass_model == :control_volume_spatial_blocks
-@assert structural.stiffness_model == :distributed_integrated
+@assert structural.mass_model == :lumped_nodal  # control-volume spatial blocks, lumped at the nodes
 @assert diagnostics.minimum_mass_eigenvalue > 0.0
 @assert diagnostics.minimum_stiffness_eigenvalue > 0.0
 @assert diagnostics.mass_symmetry_error <= 1.0e-12

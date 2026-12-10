@@ -34,12 +34,12 @@ BLAS.set_num_threads(1)
     @test model.parameters.Npropellers == 0
     @test model.parameters.Ω == 0
     @test structural.ndof_free == 6config.wing.spanwise_panels
-    @test structural.ndof_prop_free == 0
-    wing_free = 7:size(structural.Ms_W,1)
-    @test structural.M ≈ structural.Ms_W[wing_free,wing_free]
-    @test structural.K ≈ structural.Ks_W[wing_free,wing_free]
+    @test structural.ndof_propeller_free == 0
+    wing_free = 7:size(structural.M_wing,1)
+    @test structural.M ≈ structural.M_wing[wing_free,wing_free]
+    @test structural.K ≈ structural.K_wing[wing_free,wing_free]
     @test iszero(structural.C)
-    @test iszero(structural.Gs_W)
+    @test iszero(structural.M_attached)
     @test all(model.parameters.dt .== 0.001)
 
     # Rotor operating point, pylon properties, and blade mesh cannot affect a
