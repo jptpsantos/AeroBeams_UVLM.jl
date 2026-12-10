@@ -1,13 +1,14 @@
-# Chang wing–propeller case: edit the run settings in this file.
+# Chang wing–propeller case: reference settings. The main parameters can be
+# changed in run_chang_linear_aeroelastic.jl without editing this file.
 # Lengths are in metres, time in seconds, and angles in degrees.
 # CHANG_* environment variables override these defaults when set (e.g. by sweeps).
 # nothing selects an automatic value where explained below.
 
 # Return a fresh set of editable defaults for one Chang case.
-function chang_case_defaults()
-    # Select one placement. B is the outboard station at 83% semispan.
-    placement = :BD  # :single, :BF, :BE, or :BD
-    operatingCondition = :windmilling  # :windmilling or :thrusting for twin placements
+# placement: :single, :BF, :BE, or :BD; B is the outboard station at 83% semispan.
+# operating_condition: :windmilling or :thrusting (trim RPM of twin placements).
+function chang_case_defaults(; placement=:BD,operating_condition=:windmilling)
+    operatingCondition = operating_condition
     interactionOn = false
     freestreamSpeed = 82.0
     azimuthStep = 5
@@ -70,8 +71,8 @@ function chang_case_defaults()
 
         # Propeller pitch/yaw moments: :exact_virtual_work or :fixed_aero_axes.
         propeller_moment_projection=:exact_virtual_work,
-        # Twin placements: [1] inboard, [2] outboard, [1,2] both.
-        impulse_propeller_indices=[2]
+        # Twin placements: [1] inboard, [2] outboard, [1,2] both. Single: [1].
+        impulse_propeller_indices=twin ? [2] : [1]
     )
 
     # 4. Aerodynamic finite core and load geometry
@@ -94,14 +95,12 @@ function chang_case_defaults()
     # 5. Retained wake length
     wake = (
         # One wake row is shed per time step: retained wake age ≈ rows * Δt.
-        # Wing: use an integer for a fixed row count, or nothing for automatic sizing.
-        maximum_rows_wing=twin ? ceil(Int,360 * twinWakeRevolutions / azimuthStep) : nothing,
-        wing_rows_per_chord_panel=5,# Automatic count = this * active chordwise panels.
+        # Wing: wake length in mean wing chords convected at the freestream
+        # speed (72 rows for twin and 50 rows for single placements at 82 m/s).
+        wing_chords=twin ? 1.75 : 1.2,
         # Propeller wake: rows = ceil(revolutions * 360 / azimuth_step_deg).
         # This keeps the retained wake duration fixed when the azimuth step changes.
-        retained_revolutions_propeller=twin ? twinWakeRevolutions : 1.0,
-        # Set an integer here only to override the revolution-based count directly.
-        maximum_rows_propeller=nothing
+        retained_revolutions_propeller=twin ? twinWakeRevolutions : 1.0
     )
 
     # 6. Trim baseline and pitch impulse

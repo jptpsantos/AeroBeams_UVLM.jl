@@ -25,11 +25,11 @@ export chang_case_defaults,load_chang_configuration,ChangModel,
 # Includes define functions only. A case is constructed explicitly below.
 # Read the interactive case only when defaults are requested. Callers passing
 # an explicit configuration (including convergence studies) never read it.
-function chang_case_defaults()
+function chang_case_defaults(; keywords...)
     scope = Module(gensym(:ChangCaseDefaults))
     Base.include(scope,joinpath(@__DIR__,"..","chang_case.jl"))
     constructor = Base.invokelatest(getproperty,scope,:chang_case_defaults)
-    return Base.invokelatest(constructor)
+    return Base.invokelatest(constructor; keywords...)
 end
 
 """Read the separate bare-wing case, leaving the wing-propeller inputs unchanged."""

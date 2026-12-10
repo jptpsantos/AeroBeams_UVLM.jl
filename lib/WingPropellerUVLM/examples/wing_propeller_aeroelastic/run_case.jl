@@ -57,7 +57,7 @@ couplingIterations = nothing
 couplingRelaxation = nothing
 
 # Settings: the case file values, replaced by the parameters set above
-parameters = set_parameters(reference_parameters(caseName);
+parameters = override_settings(reference_parameters(caseName);
     simulation=(; freestream_speed_mps=freestreamSpeed,air_density_kgpm3=airDensity,
         angle_of_attack_deg=angleOfAttack,sideslip_deg=sideslip,
         azimuth_step_deg=azimuthStep,end_time_s=endTime,interaction_on=interaction),

@@ -1,17 +1,18 @@
-# Nonlinear Chang wing–propeller case (AeroBeams beam + UVLM): edit the run settings here.
+# Nonlinear Chang wing–propeller case (AeroBeams beam + UVLM): reference settings.
+# The main parameters can be changed in run_chang_aerobeams.jl without editing this file.
 # Lengths are in metres, time in seconds, angles in degrees, and moments in N m.
 # nothing selects an automatic value where explained below.
 # This file is independent of chang_linear_aeroelastic/chang_case.jl.
 # Validation scripts start from these defaults and override only mesh sizes and durations.
 
 # Return a fresh set of editable defaults for one nonlinear Chang case.
-function chang_aerobeams_case_defaults()
-    # Main choices
-    # :reduced     Chang assumed-mode flexible pylon (2 coordinates per rotor)
-    # :rigid_pylon rigid pylon/nacelle on pitch/yaw springs at a pivot (Bohnisch mount)
-    # :beam_pylon  pylon modelled as an AeroBeams beam with the rotor at its tip
-    support = :reduced
-    initializationMode = :mean_equilibrium  # :mean_equilibrium (loaded wing) or :unloaded
+# support:
+#   :reduced     Chang assumed-mode flexible pylon (2 coordinates per rotor)
+#   :rigid_pylon rigid pylon/nacelle on pitch/yaw springs at a pivot (Bohnisch mount)
+#   :beam_pylon  pylon modelled as an AeroBeams beam with the rotor at its tip
+# initialization_mode: :mean_equilibrium (loaded wing) or :unloaded
+function chang_aerobeams_case_defaults(; support=:reduced,initialization_mode=:mean_equilibrium)
+    initializationMode = initialization_mode
     freestreamSpeed = 80.0
     azimuthStep = 5.0
 
@@ -68,10 +69,9 @@ function chang_aerobeams_case_defaults()
 
     # 5. Retained wake length
     wake = (
-        maximum_rows_wing=nothing,# nothing: wing_rows_per_chord_panel * chordwise panels.
-        wing_rows_per_chord_panel=10,
-        retained_revolutions_propeller=1.0,# rows = ceil(revolutions*360/azimuth step).
-        maximum_rows_propeller=nothing
+        # One row is shed per time step.
+        wing_chords=2.43,# Wing wake length in mean wing chords (100 rows at 5 deg).
+        retained_revolutions_propeller=1.0 # rows = ceil(revolutions*360/azimuth step).
     )
 
     # 6. Chang pylon/rotor data (used by both supports; the beam pylon calibrates EI from these)

@@ -32,12 +32,26 @@ function resolve_chang_reference(defaults)
     defaults = deepcopy(defaults)
     (; wing,propeller,simulation,aerodynamic,structural) = defaults
     wakeDefaults = defaults.wake
-    wingRows =
-        isnothing(wakeDefaults.maximum_rows_wing) ?
-        wakeDefaults.wing_rows_per_chord_panel * wing.chordwise_panels :
+    # Wing wake rows: given directly, from rows per chordwise panel, or from the
+    # wake length in mean wing chords convected at the freestream speed
+    wingRows = if !isnothing(get(wakeDefaults,:maximum_rows_wing,nothing))
         wakeDefaults.maximum_rows_wing
+    elseif !isnothing(get(wakeDefaults,:wing_rows_per_chord_panel,nothing))
+        wakeDefaults.wing_rows_per_chord_panel * wing.chordwise_panels
+    else
+        # Rotor speed at the airspeed with the advance ratio of the trim speed
+        rotorSpeed = simulation.freestream_speed_mps * (propeller.rotation_rpm * 2pi / 60) /
+                     propeller.trim_speed_mps
+        timeStep = something(get(get(defaults,:solver,(;)),:time_step_s,nothing),
+            deg2rad(simulation.azimuth_step_deg) / rotorSpeed)
+        meanChord = (wing.root_chord_m + wing.tip_chord_m) / 2
+        wakeRows = wakeDefaults.wing_chords * meanChord / (simulation.freestream_speed_mps * timeStep)
+        isfinite(wakeRows) && wakeRows >= 0 || error(
+            "Wing wake rows from wing_chords need a positive airspeed, time step and chord")
+        max(1,ceil(Int,wakeRows))
+    end
     propellerRows =
-        isnothing(wakeDefaults.maximum_rows_propeller) ?
+        isnothing(get(wakeDefaults,:maximum_rows_propeller,nothing)) ?
         ceil(Int,360 * wakeDefaults.retained_revolutions_propeller / simulation.azimuth_step_deg) :
         wakeDefaults.maximum_rows_propeller
     wake = merge(wakeDefaults,(; maximum_rows_wing=wingRows,maximum_rows_propeller=propellerRows))

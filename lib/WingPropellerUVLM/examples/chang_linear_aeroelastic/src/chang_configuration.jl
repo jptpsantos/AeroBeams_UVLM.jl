@@ -127,12 +127,23 @@ function load_chang_configuration(defaults=chang_case_defaults(); env=ENV)
     isfinite(wakeDefaults.retained_revolutions_propeller) &&
         wakeDefaults.retained_revolutions_propeller >= 0 ||
         error("Propeller retained wake revolutions must be finite and nonnegative")
-    wingRows =
-        isnothing(wakeDefaults.maximum_rows_wing) ?
-        defaults.wake.wing_rows_per_chord_panel * wing.chordwise_panels :
+    # Wing wake rows: given directly, from rows per chordwise panel (isolated
+    # wing), or from the wake length in mean wing chords
+    wingRows = if !isnothing(get(wakeDefaults,:maximum_rows_wing,nothing))
         wakeDefaults.maximum_rows_wing
+    elseif !isnothing(get(wakeDefaults,:wing_rows_per_chord_panel,nothing))
+        wakeDefaults.wing_rows_per_chord_panel * wing.chordwise_panels
+    else
+        timeStep = isolated_wing ? simulation.time_step_s :
+                   deg2rad(simulation.azimuth_step_deg) / abs(chang_rotor_angular_speed((; propeller,simulation)))
+        meanChord = (wing.root_chord_m + wing.tip_chord_m) / 2
+        wakeRows = wakeDefaults.wing_chords * meanChord / (simulation.freestream_speed_mps * timeStep)
+        isfinite(wakeRows) && wakeRows >= 0 || error(
+            "Wing wake rows from wing_chords need a positive airspeed, time step and chord")
+        max(1,ceil(Int,wakeRows))
+    end
     propellerRows =
-        isnothing(wakeDefaults.maximum_rows_propeller) ?
+        isnothing(get(wakeDefaults,:maximum_rows_propeller,nothing)) ?
         ceil(Int,360 * wakeDefaults.retained_revolutions_propeller / simulation.azimuth_step_deg) :
         wakeDefaults.maximum_rows_propeller
     wake = environment_overrides(merge(wakeDefaults,(;

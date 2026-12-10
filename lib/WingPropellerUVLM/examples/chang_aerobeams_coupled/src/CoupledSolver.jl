@@ -1,15 +1,15 @@
 """
-    chang_aerobeams_defaults()
+    chang_aerobeams_defaults(; support, initialization_mode)
 
 Return the editable defaults of chang_aerobeams_case.jl. The case file is read
 again at every call, so edits made there reach the next run without restarting
 Julia. Unlike the linear perturbation solver, mean aerodynamic loads are retained.
 """
-function chang_aerobeams_defaults()
+function chang_aerobeams_defaults(; keywords...)
     scope = Module(:ChangAeroBeamsCase)
     Base.include(scope,joinpath(@__DIR__,"..","chang_aerobeams_case.jl"))
     constructor = Base.invokelatest(getproperty,scope,:chang_aerobeams_case_defaults)
-    return Base.invokelatest(constructor)
+    return Base.invokelatest(constructor; keywords...)
 end
 
 """Reference groups (physical data, mesh, flow and wake) of a flat case configuration."""
