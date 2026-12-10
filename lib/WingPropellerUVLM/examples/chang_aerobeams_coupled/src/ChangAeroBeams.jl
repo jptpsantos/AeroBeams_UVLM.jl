@@ -17,7 +17,7 @@ include(joinpath(@__DIR__,"..","..","AeroBeamsCoupling.jl"))
 using .AeroBeamsCoupling
 
 # Chang reference data owned by this project; chang_linear_aeroelastic is not loaded.
-include(joinpath(@__DIR__,"reference","ChangReference.jl"))
+include(joinpath(@__DIR__,"ChangReference.jl"))
 const Chang = ChangReference
 
 include("AeroBeamsWing.jl")

@@ -4,8 +4,9 @@ Chang reference data for the nonlinear AeroBeams wing–propeller project.
 This module owns the tabulated Chang wing/pylon/rotor data
 and the reference reduced-support blocks used by the nonlinear model. Case
 settings come from chang_aerobeams_case.jl (only its wing, propeller,
-simulation, aerodynamic, wake and structural groups are read here). It does
-not load chang_linear_aeroelastic: that project may change independently.
+simulation, aerodynamic, wake and structural groups are read here). The Chang
+model parameters and structural matrices are the same files used by
+chang_linear_aeroelastic, so both projects share one Chang definition.
 """
 module ChangReference
 
@@ -17,8 +18,8 @@ using WingPropellerUVLM:
 export resolve_chang_reference,build_chang_reference,
     ChangReferenceModel,chang_constitutive_matrix_at_eta,chang_wing_modal_frequencies
 
-include("chang_model_parameters.jl")
-include("chang_structural_model.jl")
+include(joinpath(@__DIR__,"..","..","chang_linear_aeroelastic","src","chang_model_parameters.jl"))
+include(joinpath(@__DIR__,"..","..","chang_linear_aeroelastic","src","chang_structural_model.jl"))
 
 """
     resolve_chang_reference(defaults)

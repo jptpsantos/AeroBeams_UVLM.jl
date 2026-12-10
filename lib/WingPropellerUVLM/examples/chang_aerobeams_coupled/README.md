@@ -5,10 +5,10 @@ wing–propeller system coupled to the WingPropellerUVLM aerodynamics. Use Julia
 1.13 or newer and instantiate the shared `examples/Project.toml` environment
 once; it resolves the checked-out AeroBeams and UVLM packages together.
 
-The project is independent of `chang_linear_aeroelastic`: it never loads that
-code. Its Chang case, tabulated wing/pylon/rotor data and reference support
-blocks live in `src/reference/` (a frozen copy taken on 2026-12-09). Editing the
-linear project does not change this one, and vice versa.
+The Chang tabulated wing/pylon/rotor data and reference support blocks are
+loaded by `src/ChangReference.jl` from the same files used by
+`chang_linear_aeroelastic` (`src/chang_model_parameters.jl` and
+`src/chang_structural_model.jl`), so both projects share one Chang definition.
 
 The complete derivation of the wing–propeller coupling, including every
 inertial, gyroscopic, elastic and aerodynamic coupling term and the linear
@@ -249,7 +249,7 @@ orientation in the fixed U frame for the beam-pylon case.
 
 | File | Responsibility |
 |---|---|
-| `src/reference/` | Project-owned Chang case, tabulated data, reduced-support blocks (`ChangReference`) |
+| `src/ChangReference.jl` | Chang case resolution and reduced-support blocks (`ChangReference`), using the shared Chang data of `chang_linear_aeroelastic/src` |
 | `src/AeroBeamsWing.jl` | Chang beam properties, explicit nodal maps, finite rotations and attachment kinematics |
 | `src/ReducedRotor.jl` | Two-DOF objective moving-base support and all gyroscopic blocks |
 | `src/BeamPylon.jl` | Connected nonlinear pylon assembly |

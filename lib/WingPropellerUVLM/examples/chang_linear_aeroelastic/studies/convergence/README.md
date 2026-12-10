@@ -21,8 +21,7 @@ Only two entry files need editing:
 |---|---|
 | [chang_convergence_aerodynamic.jl](chang_convergence_aerodynamic.jl) | Define independent physical/numerical inputs; converge propeller CT and CQ |
 | [chang_convergence_aeroelastic.jl](chang_convergence_aeroelastic.jl) | Set explicit inputs or read a verified aerodynamic selection; select wing or propeller damping |
-| `src/` | Shared-package compatibility includes and the explicit aeroelastic driver |
-| `archive/` | Previous drivers, their editable presets, and reference notes |
+| `src/` | The explicit and staged aeroelastic drivers |
 
 Neither new study reads `chang_case.jl` or `CHANG_*` environment settings.
 They reuse the existing UVLM and Chang structural solvers and tabulated
@@ -483,10 +482,9 @@ refinement changes both the structural and aerodynamic meshes.
 
 ## Previous scripts and verification
 
-Old filenames now live under `archive/`; their relative solver paths and
-test imports have been updated. Existing simulation output directories are
-preserved. The archive retains the older CT/CQ/CL and case-dependent workflows;
-their instructions describe those versions, not the new two-file workflow.
+The previous drivers (`archive/`) were removed; they remain available in git
+at tag `pre-cleanup-2026-12-10`. Existing simulation output directories are
+preserved.
 
 Run package checks with `julia --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/test/runtests.jl`.
 The independent workflow tests cover planning, CT/CQ-only acceptance,
