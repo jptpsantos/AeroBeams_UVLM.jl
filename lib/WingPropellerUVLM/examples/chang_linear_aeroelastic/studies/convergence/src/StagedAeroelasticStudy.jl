@@ -77,12 +77,11 @@ end
 
 function staged_march(config,deadline)
     C = Convergence.Model.ChangAeroelastic
-    F = Convergence.Model.ChangRuntimeOptimizations
     model = C.build_chang_model(config)
     config = model.config
     p = model.parameters
-    workspace = F.build_fast_workspace(model; save_surface_history=false)
-    wake = F.fast_wake_context(workspace; interaction_on=config.simulation.interaction_on)
+    workspace = C.build_chang_workspace(model)
+    wake = C.chang_wake_context(workspace; interaction_on=config.simulation.interaction_on)
     excitation = C.chang_excitation_options(config,p)
     integration = C.chang_integration_options(config,model.structural,p)
     C.report_chang_solver_options(excitation,integration)
@@ -243,9 +242,6 @@ function run_staged_locked(s,selection,directory,deadline)
     result = (; directory,cases,results=rows,selection,nominal=Convergence.controls(pilot))
     s.dry_run && return result
 
-    modelScope = Base.invokelatest(getproperty,Convergence,:Model)
-    isdefined(modelScope,:ChangRuntimeOptimizations) ||
-        Base.include(modelScope,joinpath(Convergence.EXAMPLE,"src","ChangRuntimeOptimizations.jl"))
     fingerprint = Convergence.SOURCE()
     Convergence.save_toml(joinpath(directory,"study.toml"),(; source_sha256=fingerprint,
         settings=s,selection,threads=Threads.nthreads()))

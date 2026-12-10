@@ -288,9 +288,13 @@ function report_trim_load(
     return nothing
 end
 
-"""Advance and activate the wake exactly once after accepting a coupled step."""
+"""
+Advance and activate the wake exactly once after accepting a coupled step.
+With more than one Julia thread the bit-identical threaded convection is used.
+"""
 function commit_chang_wake!(system,freestream,time_step,wake)
-    advance_wake!(
+    advance = Threads.nthreads() > 1 ? advance_threaded_wake! : advance_wake!
+    advance(
         system,
         freestream,
         time_step;
@@ -574,10 +578,6 @@ function solve_chang_aeroelastic!(
             "linear_eq_res=$(round(stepSolution.equilibrium_residual,sigdigits = 4))"
         )
         flush(stdout)
-
-        if step in wake.saved_steps
-            wake.surface_history[step] = [copy(surface) for surface in system.surfaces]
-        end
 
         limit = chang_state_limit_status(
             displacement[step+1],

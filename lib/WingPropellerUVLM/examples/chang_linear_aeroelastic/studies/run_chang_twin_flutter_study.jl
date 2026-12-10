@@ -3,10 +3,8 @@
 using LinearAlgebra, Statistics, Dates
 
 include(joinpath(@__DIR__,"..","src","ChangAeroelastic.jl"))
-include(joinpath(@__DIR__,"..","src","ChangRuntimeOptimizations.jl"))
 using .ChangAeroelastic
 using .ChangAeroelastic: export_chang_organized_history
-using .ChangRuntimeOptimizations
 
 # Set these after reviewing the timestep and core results.
 const AZIMUTH_STEP_DEG = 5
@@ -307,7 +305,7 @@ function main(args=ARGS)
         for case in cases
             config = case_configuration(case,directory)
             println("Running ",config.output.label)
-            run = run_chang_fast(config)
+            run = run_chang(config)
             export_chang_organized_history(run; history_label=run.config.output.label * "_history")
             (; time,propeller_pitch,propeller_yaw) = run.results
             angles = hcat(propeller_pitch[1],propeller_yaw[1],propeller_pitch[2],propeller_yaw[2])

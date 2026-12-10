@@ -1,12 +1,12 @@
-module ChangRuntimeOptimizationTests
+module ChangThreadedWakeTests
+
+# Standalone: julia --threads=4 --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/test/chang_threaded_wake.jl
 
 using Test,StaticArrays,LinearAlgebra
 import WingPropellerUVLM as W
 const EXAMPLE = joinpath(@__DIR__,"..","examples","chang_linear_aeroelastic")
 include(joinpath(EXAMPLE,"src","ChangAeroelastic.jl"))
-include(joinpath(EXAMPLE,"src","ChangRuntimeOptimizations.jl"))
 const C = ChangAeroelastic
-const F = ChangRuntimeOptimizations
 
 function wake_fixture()
     panels = map(((0.0,1.0,0.0,2),(1.0,2.0,0.0,3),(0.3,0.9,-0.7,2))) do spec
@@ -71,9 +71,9 @@ end
         expected = deepcopy(input)
         reference_velocities!(expected; options...)
         @test all(group -> all(v -> all(isfinite,v),group),expected.V)
-        for threaded in (false,true)
+        let
             actual = deepcopy(input)
-            F.fast_wake_velocities!(actual,actual.freestream[]; options...,threaded)
+            C.threaded_wake_velocities!(actual,actual.freestream[]; options...)
             @test actual.V == expected.V
             @test actual.wakes == input.wakes
             @test actual.Γ == input.Γ
@@ -81,7 +81,7 @@ end
         expected = deepcopy(input)
         W.advance_wake!(expected,expected.freestream[],0.001; options...)
         actual = deepcopy(input)
-        F.advance_fast_wake!(actual,actual.freestream[],0.001; options...)
+        C.advance_threaded_wake!(actual,actual.freestream[],0.001; options...)
         @test actual.V == expected.V
         @test actual.wakes == expected.wakes
         @test actual.nwake == expected.nwake
@@ -93,13 +93,13 @@ end
     W.advance_wake!(expected,expected.freestream[],0.001)
     for _ = 1:4
         actual = deepcopy(input)
-        fetch(Threads.@spawn F.advance_fast_wake!(actual,actual.freestream[],0.001))
+        fetch(Threads.@spawn C.advance_threaded_wake!(actual,actual.freestream[],0.001))
         @test actual.V == expected.V
         @test actual.wakes == expected.wakes
     end
-    @test_throws ArgumentError F.advance_fast_wake!(input,input.freestream[],0.0)
-    @test_throws DimensionMismatch F.advance_fast_wake!(input,input.freestream[],0.01; nwake=[1])
-    @test_throws ArgumentError F.advance_fast_wake!(input,input.freestream[],0.01; nwake=[5,4,3])
+    @test_throws ArgumentError C.advance_threaded_wake!(input,input.freestream[],0.0)
+    @test_throws DimensionMismatch C.advance_threaded_wake!(input,input.freestream[],0.01; nwake=[1])
+    @test_throws ArgumentError C.advance_threaded_wake!(input,input.freestream[],0.01; nwake=[5,4,3])
 end
 
 @testset "A shorter shared-edge wake is evaluated at the receiving coordinate" begin
@@ -129,28 +129,18 @@ end
     reference = deepcopy(input)
     reference_velocities!(reference; options...)
     @test reference.V[1][I] ≈ expected rtol = 1e-14
-    for threaded in (false,true)
+    let
         actual = deepcopy(input)
-        F.fast_wake_velocities!(actual,actual.freestream[]; options...,threaded)
+        C.threaded_wake_velocities!(actual,actual.freestream[]; options...)
         @test actual.V[1][I] ≈ expected rtol = 1e-14
         @test actual.V == reference.V
     end
 end
 
-function small_configuration(directory; integrator=:newmark_beta,coupling=:loose_explicit)
+function small_configuration(directory)
     defaults = C.chang_case_defaults()
-    defaults = merge(
-        defaults,
-        (;
-            excitation=merge(
-                defaults.excitation,
-                (; impulse_start_s=0.003,
-                    impulse_duration_s=0.002,impulse_magnitude_nm=1.0)
-            ),
-            integration=merge(defaults.integration,(; time_integrator=integrator)),
-            coupling=merge(defaults.coupling,(; scheme=coupling))
-        )
-    )
+    defaults = merge(defaults,(; excitation=merge(defaults.excitation,
+        (; impulse_start_s=0.003,impulse_duration_s=0.002,impulse_magnitude_nm=1.0))))
     return C.load_chang_configuration(
         defaults;
         env=Dict(
@@ -162,55 +152,6 @@ function small_configuration(directory; integrator=:newmark_beta,coupling=:loose
             "CHANG_OUTPUT_DIR" => directory
         )
     )
-end
-
-function compare_runs(reference,actual)
-    for field in (:displacement_history,:velocity_history,:acceleration_history,
-        :trim_load,:coupling_iterations,:coupling_state_residual,
-        :coupling_load_residual,:coupling_equilibrium_residual,:coupling_converged,:last_step)
-        @test isequal(getproperty(reference.solution,field),getproperty(actual.solution,field))
-    end
-    @test actual.solution.last_step == length(actual.model.parameters.dt)
-    @test any(q -> !iszero(q),actual.solution.displacement_history)
-    @test actual.workspace.system.wakes == reference.workspace.system.wakes
-    @test actual.workspace.system.Γ == reference.workspace.system.Γ
-end
-
-@testset "Full Chang solver, history opt-in and fresh output directories" begin
-    for integrator in (:newmark_beta,:generalized_alpha),
-        coupling in (:loose_explicit,:implicit_predictor_corrector)
-
-        mktempdir() do directory
-            config = small_configuration(directory; integrator,coupling)
-            reference = C.run_chang(config)
-            baselineFiles = Dict(
-                name => read(joinpath(directory,name))
-                for name in readdir(directory) if isfile(joinpath(directory,name))
-            )
-            actual = F.run_chang_fast(config; write_results=false)
-            compare_runs(reference,actual)
-            @test isempty(actual.workspace.save)
-            @test isempty(actual.workspace.surface_history)
-            @test Base.summarysize(actual.workspace.surface_history) <
-                  Base.summarysize(reference.workspace.surface_history)
-            saved = F.run_chang_fast(config; save_surface_history=true,write_results=false)
-            compare_runs(reference,saved)
-            @test saved.workspace.surface_history == reference.workspace.surface_history
-            if integrator == :newmark_beta && coupling == :loose_explicit
-                exported = F.run_chang_fast(config)
-                compare_runs(reference,exported)
-                @test isdir(exported.config.output.directory)
-                @test dirname(exported.config.output.directory) == joinpath(directory,"fast_runs")
-                @test config.output.directory == directory
-                @test isfile(joinpath(exported.config.output.directory,
-                    config.output.label * "_history.csv"))
-                @test !isempty(readdir(exported.config.output.directory))
-            end
-            for (name,bytes) in baselineFiles
-                @test read(joinpath(directory,name)) == bytes
-            end
-        end
-    end
 end
 
 @testset "Per-propeller wake capacities" begin
@@ -231,34 +172,11 @@ end
     end
 end
 
-@testset "Limit stops retain the final accepted surface geometry" begin
-    mktempdir() do directory
-        config = small_configuration(directory)
-        config = merge(config,(; integration=merge(config.integration,
-            (; state_norm_limit=eps(Float64)))))
-        reference = C.run_chang(config)
-        actual = F.run_chang_fast(config; save_surface_history=true,write_results=false)
-        last_step = reference.solution.last_step
-        @test 0 < last_step < length(reference.model.parameters.dt)
-        @test !reference.results.validation_passed
-        @test actual.solution.last_step == last_step
-        @test actual.solution.displacement_history[1:last_step+1] ==
-              reference.solution.displacement_history[1:last_step+1]
-        @test actual.workspace.system.wakes == reference.workspace.system.wakes
-        for run in (reference,actual)
-            @test isassigned(run.workspace.surface_history,last_step)
-            if isassigned(run.workspace.surface_history,last_step)
-                @test run.workspace.surface_history[last_step] == run.workspace.system.surfaces
-            end
-        end
-    end
-end
-
-@testset "Animation frame storage is independent of full geometry history" begin
+@testset "Animation frames are recorded by the main Chang path" begin
     mktempdir() do directory
         model = C.build_chang_model(small_configuration(directory))
-        workspace = F.build_fast_workspace(model)
-        wake = F.fast_wake_context(workspace; interaction_on=model.config.simulation.interaction_on)
+        workspace = C.build_chang_workspace(model)
+        wake = C.chang_wake_context(workspace; interaction_on=model.config.simulation.interaction_on)
         function record(surfaces,wakes,rows,times,time)
             push!(surfaces,deepcopy(workspace.system.surfaces))
             push!(wakes,deepcopy(workspace.system.wakes))
@@ -273,12 +191,11 @@ end
             excitation=C.chang_excitation_options(model.config,model.parameters),
             integration=C.chang_integration_options(model.config,model.structural,model.parameters),
             animation=(; enabled=true,stride=3,record_frame=record))
-        @test isempty(workspace.surface_history)
         @test length(solution.animation_time_history) > 2
         @test length(solution.animation_surface_history) == length(solution.animation_time_history)
         @test last(solution.animation_time_history) == model.parameters.t[end]
     end
 end
 
-@info "Chang runtime optimization tests completed" threads = Threads.nthreads()
+@info "Chang threaded wake tests completed" threads = Threads.nthreads()
 end # module

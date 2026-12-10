@@ -4,7 +4,7 @@
 # Usage:
 #   julia --project=lib/WingPropellerUVLM compare_theta_chord_fix.jl LEGACY.csv CORRECTED.csv OUTDIR
 #
-# Both CSV files are history files written by run_chang_linear_aeroelastic_fast.jl.
+# Both CSV files are history files written by run_chang_linear_aeroelastic.jl.
 
 using DelimitedFiles
 using Printf
