@@ -28,7 +28,7 @@ skew3(a) = [0.0 -a[3] a[2]; a[3] 0.0 -a[1]; -a[2] a[1] 0.0]
     rigid = (; base.rigid_pylon...,pivot_from_ea_m=e,hub_from_pivot_m=-0.4,
         mass_kg=sum(masses),first_moment_kgm=sum(masses .* positions),
         transverse_inertia_kgm2=sum(masses .* positions .^ 2))
-    cp = build_chang_aerobeams(merge(base,(rigid_pylon=rigid,)))
+    cp = create_ChangAeroBeamsProblem(merge(base,(rigid_pylon=rigid,)))
     rotor = cp.rotors[1]
     # Kinetic energy of the points: v = v_A + ω_A x r_EA + θ e1 x r_P + ψ e3 x r_P (S axes).
     Mpoints = zeros(8,8)
@@ -63,7 +63,7 @@ skew3(a) = [0.0 -a[3] a[2]; a[3] 0.0 -a[1]; -a[2] a[1] 0.0]
     # Default rigid pylon (pivot on the elastic axis, Chang masses): the wing
     # carrier block equals the reduced support's (the same rigid body), and the
     # springs keep Chang's uncoupled mount frequencies.
-    cpDefault = build_chang_aerobeams(base)
+    cpDefault = create_ChangAeroBeamsProblem(base)
     reduced = ReducedRotor(cpDefault.reference,1)
     @test cpDefault.rotors[1].M0[1:6,1:6] ≈ reduced.M0[1:6,1:6] rtol = 1e-12
     qd = rigid_pylon_properties(cpDefault.reference,base.rigid_pylon)
@@ -81,7 +81,7 @@ cached = get(ENV,"CHANG_DRY_CACHE","0") == "1" && isfile(DRY_CACHE)
 cached && (responses = deserialize(DRY_CACHE))
 for support in (:reduced,:rigid_pylon,:beam_pylon),spin in SPIN_SCALES
     support == :rigid_pylon && spin < 0 && continue
-    cp = build_chang_aerobeams(support_config(support; end_time_s=DRY_DURATION,time_step_s=DRY_DT))
+    cp = create_ChangAeroBeamsProblem(support_config(support; end_time_s=DRY_DURATION,time_step_s=DRY_DT))
     set_spin_scale!(cp,spin)
     support == :beam_pylon || (models[(support,spin)] = linear_support_model(cp))
     cached && continue

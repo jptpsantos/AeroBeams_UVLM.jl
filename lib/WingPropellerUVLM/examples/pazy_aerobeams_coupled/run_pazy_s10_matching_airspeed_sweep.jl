@@ -93,14 +93,14 @@ function s10_sweep_uvlm(profile,t0,duration,nSteps,span,chord,pitch,rodOptions,
     end
     observe(1,0.0,trim.structural_problem,trim.aerodynamic_problem)
     try
-        run_pazy_wing_uvlm(; rodOptions...,aeroOptions...,dynamicOptions...,
+        solve!(create_PazyUVLMProblem(; rodOptions...,aeroOptions...,dynamicOptions...,
             airspeed=peakSpeed,angle_of_attack=pitch,sideslip=0.0,airspeed_profile=profile,
             initial_equilibrium=trim,accepted_step_callback=observe,duration,
             time_step_chords=dt * peakSpeed / chord,initial_airspeed_fraction=1.0,
             airspeed_ramp_duration=0.0,settling_time=0.0,
             save_uvlm_history=false,uvlm_save_frequency=1,
             animation_frames=2,save_animation_history=false,save_structural_history=false,
-            save_aerodynamic_load_history=false,progress_frequency)
+            save_aerodynamic_load_history=false,progress_frequency)).results
     catch
         partial = joinpath(output,"uvlm_partial.csv")
         header = permutedims(string.(collect(S10_SWEEP_CHANNELS)))

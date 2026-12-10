@@ -137,7 +137,7 @@ load transfer, and partitioned coupling in detail.
 
 ## How to read the main script
 
-The runner loads one complete `config`, calls `run_chang(config)`, and exposes
+The runner loads one complete `config`, calls `solve!(create_ChangProblem(config))`, and exposes
 `chang_run` and `results` for inspection. All case settings, environment
 overrides, and automatic values are resolved before model construction.
 
@@ -187,7 +187,8 @@ defaults = merge(defaults, (
     coupling = merge(defaults.coupling, (; state_tolerance = 1e-6)),
 ))
 config = load_chang_configuration(defaults; env = Dict{String,String}())
-response = run_chang(config)
+problem = create_ChangProblem(config)
+solve!(problem)   # problem.solution, problem.results
 ```
 
 Omit `env` to apply the existing `CHANG_*` environment overrides. Resolve

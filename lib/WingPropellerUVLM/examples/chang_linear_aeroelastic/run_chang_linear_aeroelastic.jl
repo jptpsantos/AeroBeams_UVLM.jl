@@ -28,7 +28,7 @@ function run_chang_example()
         label = join((config.output.label,placement,"$(speed)mps","$(rpm)rpm",interaction),"_")
         config = merge(config,(; output=merge(config.output,(; label))))
     end
-    return run_chang(config)
+    return solve!(create_ChangProblem(config))
 end
 
 # Inspect chang_run.model, chang_run.workspace, or chang_run.solution as needed.

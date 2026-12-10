@@ -12,7 +12,7 @@ Paths in this document are relative to `examples/chang_linear_aeroelastic` unles
 
 ## 1. Scope and the normal entry point
 
-The normal executable is [`run_chang_linear_aeroelastic.jl`](run_chang_linear_aeroelastic.jl). It activates `lib/WingPropellerUVLM`, loads [`src/ChangAeroelastic.jl`](src/ChangAeroelastic.jl), obtains one resolved configuration, and calls `run_chang`.
+The normal executable is [`run_chang_linear_aeroelastic.jl`](run_chang_linear_aeroelastic.jl). It activates `lib/WingPropellerUVLM`, loads [`src/ChangAeroelastic.jl`](src/ChangAeroelastic.jl), obtains one resolved configuration, and calls `solve!(create_ChangProblem(config))`.
 
 The main path is:
 
@@ -66,9 +66,9 @@ run_chang_example()
     |-- environment_overrides()
     |-- chang_rotor_angular_speed()
     `-- validate_configuration()
-`-- run_chang(config)
+`-- solve!(create_ChangProblem(config))
     |-- load_chang_visualization()
-    `-- run_chang_case(config)
+    `-- create_ChangProblem(config), then solve!(problem)
         |-- build_chang_model(config)
         |   |-- validate_configuration()
         |   |-- build_chang_model_parameters()
@@ -156,15 +156,15 @@ after successful loose/implicit solution:
 |---|---|---|---|
 | [`run_chang_linear_aeroelastic.jl`](run_chang_linear_aeroelastic.jl) | User entry point; `run_chang_example()` activates the package and starts one case. | Loads `ChangAeroelastic`; calls configuration and run functions. | Analysis control |
 | [`chang_case.jl`](chang_case.jl) | `chang_case_defaults()` returns the editable nested `NamedTuple`: wing, propeller, flow, wake, excitation, integration, coupling, output, and structural data. | Read only by `chang_case_defaults()` in the module. | Input |
-| [`src/ChangAeroelastic.jl`](src/ChangAeroelastic.jl) | Defines module `ChangAeroelastic`, immutable `ChangModel`, `build_chang_model`, `run_chang`, and `run_chang_case`; includes the active example helpers. | Top-level script and studies. Depends on exported package routines and all files below. | Architecture/control |
+| [`src/ChangAeroelastic.jl`](src/ChangAeroelastic.jl) | Defines module `ChangAeroelastic`, immutable `ChangModel`, `build_chang_model`, `ChangProblem`, `create_ChangProblem`, and `solve!`; includes the active example helpers. | Top-level script and studies. Depends on exported package routines and all files below. | Architecture/control |
 | [`src/chang_configuration.jl`](src/chang_configuration.jl) | Parses typed `CHANG_*` overrides, resolves automatic wake rows/output paths/impulse start, computes the fixed-advance-ratio rotor speed, validates settings. | `run_chang_example`, studies, `build_chang_model`. | Input/configuration |
 | [`src/chang_model_parameters.jl`](src/chang_model_parameters.jl) | Converts Chang tables to SI; builds structural/aero geometry, conservative spatial-inertia remap, distributed stiffness data, pylon/rotor properties, attachment weights, reference quantities, `Omega`, `dt`, and `t`. | `build_chang_model`. Uses package interpolation, blade data, `Freestream`, `Reference`. | Physical model/data |
 | [`src/chang_structural_matrices.jl`](src/chang_structural_matrices.jl) | Beam strain matrix and stiffness integration; nodal spatial masses; propeller/pylon modal, inertial and gyroscopic blocks; global `M`, `C`, `K`; clamped-root reduction. | Included by `chang_structural_model`. | Structural model |
 | [`src/chang_structural_model.jl`](src/chang_structural_model.jl) | Passes parameter data to the matrix assembler; provides isolated-wing modal analysis and matrix diagnostics. | `build_chang_model`, run diagnostics, validation scripts. | Structural model/verification |
 | [`src/chang_uvlm_coupling.jl`](src/chang_uvlm_coupling.jl) | Initializes the case-specific UVLM system; maps structural state to wing/blade panels; maps UVLM vertex forces back to wing and propeller generalized loads; defines the deterministic aerodynamic trial. | `build_chang_workspace`, time marcher. | Coordinates, mesh/load mapping |
-| [`src/chang_workspaces.jl`](src/chang_workspaces.jl) | `build_chang_workspace()` allocates fresh mutable aerodynamic and load-mapping storage for a model. | `run_chang_case`. | State allocation |
-| [`src/chang_simulation.jl`](src/chang_simulation.jl) | Converts settings into aerodynamic, excitation, integration and animation options; initializes structural history; performs the complete accepted-step loop; trim subtraction; wake commit; safety checks. | `run_chang_case`. Depends on coupling and package integrators. | Time marching/coupling |
-| [`src/chang_postprocessing.jl`](src/chang_postprocessing.jl) | Extracts tip and propeller channels, writes history CSV and summary, invokes optional plotting and animation. | `run_chang_case`. | Output |
+| [`src/chang_workspaces.jl`](src/chang_workspaces.jl) | `build_chang_workspace()` allocates fresh mutable aerodynamic and load-mapping storage for a model. | `create_ChangProblem`. | State allocation |
+| [`src/chang_simulation.jl`](src/chang_simulation.jl) | Converts settings into aerodynamic, excitation, integration and animation options; initializes structural history; performs the complete accepted-step loop; trim subtraction; wake commit; safety checks. | `solve!(::ChangProblem)`. Depends on coupling and package integrators. | Time marching/coupling |
+| [`src/chang_postprocessing.jl`](src/chang_postprocessing.jl) | Extracts tip and propeller channels, writes history CSV and summary, invokes optional plotting and animation. | `create_ChangProblem`. | Output |
 | [`src/chang_plotting.jl`](src/chang_plotting.jl) | Plots accepted displacement/angle histories. Loaded only if requested. | `load_chang_visualization`, postprocessing. | Visualization |
 | [`src/chang_animation.jl`](src/chang_animation.jl) | Copies accepted surface/wake frames, computes display limits, and writes a wake GIF. Loaded only if requested. | Simulation callback and postprocessing. | Visualization |
 | [`src/chang_propeller_trim.jl`](src/chang_propeller_trim.jl) | Separate rigid-propeller RPM trim utility. It simulates an isolated propeller and root-finds windmilling or thrusting RPM. | Trim study scripts only; **not called by the main coupled run**. | Separate propeller study |

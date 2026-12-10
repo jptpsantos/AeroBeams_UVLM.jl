@@ -49,8 +49,8 @@ function run_chang_aerobeams_speed_sweep(config,speeds;
             output=merge(config.output,(write_results=false,plot_results=false))))
         baselineConfig = merge(localconfig,(excitation=merge(localconfig.excitation,
             (impulse_magnitude_nm=0.0,)),))
-        baseline = run_chang_aerobeams(baselineConfig)
-        perturbed = run_chang_aerobeams(localconfig)
+        baseline = solve!(create_ChangAeroBeamsProblem(baselineConfig))
+        perturbed = solve!(create_ChangAeroBeamsProblem(localconfig))
         isapprox(baseline.phase_time_offset,perturbed.phase_time_offset; atol=1e-12,rtol=0) ||
             error("Baseline/perturbed initialization phases differ")
         perturbation = perturbed.results[:rotor_angles] .- baseline.results[:rotor_angles]

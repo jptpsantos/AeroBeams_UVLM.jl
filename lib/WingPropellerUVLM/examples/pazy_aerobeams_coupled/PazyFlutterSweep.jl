@@ -156,13 +156,13 @@ function evaluate_speed(B,angle,speed,variant,dt,wakeChords,chord,o,root)
         for force in forces
             println("$tag: integrating pulse coefficient $force N for $(o.duration) s")
             flush(stdout)
-            solution = B.run_pazy_wing_uvlm(; dynamicControls...,common...,
+            solution = B.solve!(B.create_PazyUVLMProblem(; dynamicControls...,common...,
                 initial_equilibrium=equilibrium,duration=o.duration,sideslip=0.0,
                 initial_airspeed_fraction=1.0,airspeed_ramp_duration=0.0,
                 settling_time=o.pulse_start,perturbation_amplitude=force,
                 perturbation_duration=o.pulse_duration,save_uvlm_history=false,uvlm_save_frequency=1,
                 animation_frames=2,save_animation_history=false,save_structural_history=false,
-                save_aerodynamic_load_history=false)
+                save_aerodynamic_load_history=false)).results
             if isempty(time)
                 time = solution.time
                 trim = (first(solution.tip_out_of_plane),first(solution.tip_twist_degrees),

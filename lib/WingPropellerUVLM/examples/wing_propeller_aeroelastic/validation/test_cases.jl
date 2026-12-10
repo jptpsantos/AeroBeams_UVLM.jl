@@ -3,8 +3,8 @@ include(joinpath(@__DIR__,"..","run_case.jl"))
 
 @testset "Wing-propeller reference cases" begin
     config = wing_propeller_case_defaults()
-    changReference = chang_case(; element_count=config.wing.structural_elements)
-    for (name,reference) in ((:bohnisch,bohnisch_case()),(:xu,xu_case()),(:chang,changReference))
+    changReference = create_Chang(; element_count=config.wing.structural_elements)
+    for (name,reference) in ((:bohnisch,create_Bohnisch()),(:xu,create_Xu()),(:chang,changReference))
         @testset "$name" begin
             run = run_wing_propeller_case(merge(config,(; configuration=name)))
             @test run.case.operating_condition == reference.operating_condition
@@ -45,7 +45,7 @@ end
         propeller=merge(defaults.propeller,(; rpm=2300.0,beta75_deg=42.0,radius_m=0.95)),
         simulation=merge(defaults.simulation,(; freestream_speed_mps=95.0)),
         structural=merge(defaults.structural,(; pitch_stiffness_nm_per_rad=40000.0))))
-    case = bohnisch_case(config)
+    case = create_Bohnisch(config)
     rotor = only(case.propellers)
     @test case.operating_condition.freestream_speed == 95
     @test case.wing.geometry.root_chord == 1.4
@@ -55,11 +55,11 @@ end
     @test rotor.beta75_deg == 42
     @test rotor.pitch_stiffness == 40000
     @test case.aerodynamic.hub_offset[1] == -0.4
-    @test only(bohnisch_case(defaults).propellers).beta75_deg ≈ 37.56787710580954
+    @test only(create_Bohnisch(defaults).propellers).beta75_deg ≈ 37.56787710580954
 end
 
 @testset "Bohnisch tractor trim interpolation" begin
-    case = bohnisch_case(; trim_condition=:thrusting)
+    case = create_Bohnisch(; trim_condition=:thrusting)
     intermediate = case_at_airspeed(case,127.5)
     expectedPitch = (39.15201310577467 + 40.19802839209166) / 2
     @test only(intermediate.propellers).beta75_deg ≈ expectedPitch

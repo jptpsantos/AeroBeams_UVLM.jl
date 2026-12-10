@@ -165,7 +165,7 @@ function run_pazy_continuous_LCO(; initial_speed=35.0,peak_speed=52.0,
                 step_index=aerodynamic.state.stepIndex,nwake=copy(aerodynamic.state.system.nwake))
         end
     end
-    result = run_pazy_wing_uvlm(; pazyOptions...,airspeed=peak_speed,airspeed_profile=profile,
+    result = solve!(create_PazyUVLMProblem(; pazyOptions...,airspeed=peak_speed,airspeed_profile=profile,
         initial_equilibrium=equilibrium,accepted_step_callback=observe,
         density,angle_of_attack,sideslip=0.0,initial_airspeed_fraction=1.0,
         airspeed_ramp_duration=0.0,duration=upsweep_duration + downsweep_duration,
@@ -179,7 +179,7 @@ function run_pazy_continuous_LCO(; initial_speed=35.0,peak_speed=52.0,
         coupling_scheme,coupling_maximum_iterations,coupling_relaxation,
         coupling_geometry_tolerance,coupling_load_tolerance,coupling_display_iterations=false,
         animation_frames=2,save_animation_history=false,save_structural_history=false,
-        save_aerodynamic_load_history=false,progress_frequency)
+        save_aerodynamic_load_history=false,progress_frequency)).results
     write_branch(turnaroundIndex:size(history,1),"downsweep")
     writedlm(joinpath(output_directory,"pazy_linear_LCO_continuous_history.csv"),
         vcat(permutedims(header),history),',')

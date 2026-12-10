@@ -232,7 +232,7 @@ function run_pazy_linear_LCO(; initial_speed=35.0,peak_speed=52.0,
         pulse_start = iszero(pulse_amplitude) ? 0.0 : pulse.start
         pulse_duration = iszero(pulse_amplitude) ? 0.1 : pulse.duration
         println("Running independent $name: $start_speed -> $end_speed m/s in $duration s")
-        result = run_pazy_wing_uvlm(;
+        result = solve!(create_PazyUVLMProblem(;
             airspeed=maximumSpeed,airspeed_profile,initial_equilibrium=equilibrium,
             density,angle_of_attack,sideslip=0.0,
             initial_airspeed_fraction=1.0,airspeed_ramp_duration=0.0,duration,
@@ -249,7 +249,7 @@ function run_pazy_linear_LCO(; initial_speed=35.0,peak_speed=52.0,
             coupling_geometry_tolerance,coupling_load_tolerance,
             coupling_display_iterations=false,animation_frames=2,
             save_animation_history=false,save_structural_history=false,
-            save_aerodynamic_load_history=false,progress_frequency)
+            save_aerodynamic_load_history=false,progress_frequency)).results
         root_strain_ue = pazy_root_strain_ue(result,gauge_y,gauge_z)
         wingtip_aoa_degrees = rad2deg(angle_of_attack) .+ result.tip_twist_degrees
         tip_force_A1 = map(result.time) do t

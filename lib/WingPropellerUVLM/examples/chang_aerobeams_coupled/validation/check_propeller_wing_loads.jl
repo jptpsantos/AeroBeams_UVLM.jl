@@ -44,7 +44,7 @@ rows = Any[]
 
 @testset "Propeller loads acting on the wing" begin
     for support in (:reduced,:rigid_pylon,:beam_pylon)
-        cp = build_chang_aerobeams(support_config(support))
+        cp = create_ChangAeroBeamsProblem(support_config(support))
         p = cp.reference.parameters
         poses = CA._aero_wing_poses(cp)
         node = p.prop_attach_nodes[1]
@@ -84,7 +84,7 @@ rows = Any[]
         # Linear reference: Chang wing + this support's linear blocks, S axes.
         # The beam pylon is compared with the reduced-support linear model
         # (same wing wrench).
-        linearRotor = support == :beam_pylon ? build_chang_aerobeams(support_config(:reduced)) : cp
+        linearRotor = support == :beam_pylon ? create_ChangAeroBeamsProblem(support_config(:reduced)) : cp
         model = linear_support_model(linearRotor)
         M_EA = HUB_MOMENT + cross([-p.L_pylon,0.0,0.0],HUB_FORCE)
         nodeLoad = vcat(R_U_S' * HUB_FORCE,s_moment(M_EA))

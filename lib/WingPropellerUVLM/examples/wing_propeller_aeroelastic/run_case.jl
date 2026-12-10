@@ -113,12 +113,12 @@ function run_wing_propeller_case(config=wing_propeller_case_defaults())
     propeller = config.propeller
     eta = propeller.attachment_eta
     case = if config.configuration == :chang
-        chang_case(; mesh...,case_overrides((;
+        create_Chang(; mesh...,case_overrides((;
             propeller_attachment_eta=eta,
             propeller_advance_ratio=propeller.advance_ratio
         ))...)
     elseif config.configuration == :xu
-        xu_case(; mesh...,case_overrides((;
+        create_Xu(; mesh...,case_overrides((;
             propeller_attachment_eta=eta isa Real || isnothing(eta) ? eta : only(eta),
             inactive_stiffness_multiplier=config.wing.inactive_stiffness_multiplier,
             propeller_advance_ratio=propeller.advance_ratio,
@@ -132,7 +132,7 @@ function run_wing_propeller_case(config=wing_propeller_case_defaults())
             simulation=merge(defaults.simulation,(; case_overrides(config.simulation)...)),
             structural=merge(defaults.structural,get(config,:structural,(;)))))
         trimCondition = isnothing(propeller.beta75_deg) ? get(propeller,:trim_condition,nothing) : nothing
-        bohnisch_case(physical; mesh...,trim_condition=trimCondition,case_overrides((;
+        create_Bohnisch(physical; mesh...,trim_condition=trimCondition,case_overrides((;
             propeller_attachment_eta=eta isa Real || isnothing(eta) ? eta : only(eta),
             inactive_stiffness_multiplier=config.wing.inactive_stiffness_multiplier,
             propeller_rpm=propeller.rpm,
@@ -230,7 +230,7 @@ function run_wing_propeller_case(config=wing_propeller_case_defaults())
         println("$(trim.condition) trim at $(operating_condition.freestream_speed) m/s: ",
             "beta75 = $(only(case.propellers).beta75_deg) deg")
     end
-    results = run_uvlm_time_domain_analysis(
+    results = solve!(create_WingPropellerProblem(
         case;
         time,
         time_steps,
@@ -238,7 +238,7 @@ function run_wing_propeller_case(config=wing_propeller_case_defaults())
         finite_core,
         maximum_wake_rows_wing,
         maximum_wake_rows_propeller
-    )
+    )).results
     return (; config,case,time,time_steps,results)
 end
 

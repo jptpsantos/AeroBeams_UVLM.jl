@@ -72,12 +72,17 @@ function run_pazy_wing_uvlm_static(; angle_of_attack,kwargs...)
         termination_reason="mock output regression",converged=true,
         geometry_residual=0.0,load_residual=0.0)
 end
-function run_pazy_wing_uvlm(; angle_of_attack,duration,airspeed_profile,kwargs...)
+struct MockPazyProblem
+    options::NamedTuple
+end
+create_PazyUVLMProblem(; kwargs...) = MockPazyProblem((; kwargs...))
+function solve!(problem::MockPazyProblem)
+    (; angle_of_attack,duration,airspeed_profile) = problem.options
     push!(requested_angles,angle_of_attack)
     time = [0.0,duration / 2,duration]
-    return (; time,airspeed_history=airspeed_profile.(time),root_axial_strain=zeros(3),
+    return (; results=(; time,airspeed_history=airspeed_profile.(time),root_axial_strain=zeros(3),
         root_curvature_2=ones(3),root_curvature_3=zeros(3),
-        tip_out_of_plane=zeros(3),tip_twist_degrees=zeros(3))
+        tip_out_of_plane=zeros(3),tip_twist_degrees=zeros(3)))
 end
 include(joinpath(PAZY_EXAMPLE_DIR,"PazyLinearLCOSweep.jl"))
 end

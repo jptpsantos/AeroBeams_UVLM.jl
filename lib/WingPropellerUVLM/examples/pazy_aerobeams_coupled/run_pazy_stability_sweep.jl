@@ -86,7 +86,7 @@ for (i,angle) in enumerate(pitch_angles_deg),(j,speed) in enumerate(airspeeds_mp
 
     try
         if run_simulations
-            result = run_pazy_wing_uvlm(;
+            result = solve!(create_PazyUVLMProblem(;
                 airspeed=speed,density,angle_of_attack=deg2rad(angle),sideslip,
                 initial_airspeed_fraction,airspeed_ramp_duration,
                 duration,settling_time,perturbation_amplitude,perturbation_duration,
@@ -100,7 +100,7 @@ for (i,angle) in enumerate(pitch_angles_deg),(j,speed) in enumerate(airspeeds_mp
                 animation_time_step,save_animation_history,coupling_scheme,
                 coupling_maximum_iterations,coupling_relaxation,
                 coupling_geometry_tolerance,coupling_load_tolerance,
-                coupling_display_iterations)
+                coupling_display_iterations)).results
             response = hcat(result.time,result.airspeed_history,
                 result.tip_bending_displacement,result.tip_twist_degrees)
             write_sweep_csv(joinpath(directory,"response.csv"),

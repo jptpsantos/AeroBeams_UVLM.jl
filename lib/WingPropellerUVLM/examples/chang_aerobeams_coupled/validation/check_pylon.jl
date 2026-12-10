@@ -16,7 +16,7 @@ c = merge(
 )
 
 @testset "Nonlinear beam pylon and physical rotor" begin
-    cp = build_chang_aerobeams(c)
+    cp = create_ChangAeroBeamsProblem(c)
     @test isempty(cp.eta)
     @test cp.rotors[1] isa TipRotor
     @test cp.wing.node_count == cp.wing.wing_node_count + 2
@@ -24,7 +24,7 @@ c = merge(
     pivot = CA.wing_node_poses(cp.wing.problem).positions[:,cp.reference.parameters.prop_attach_nodes[1]]
     @test hub.positions[:,1] ≈ pivot + [-cp.reference.parameters.L_pylon,0.0,0.0] atol = 1e-8
     @test hub.rotations[1] ≈ I atol = 1e-10
-    solve_chang_aerobeams!(cp)
+    solve!(cp)
     @test cp.completed
     @test maximum(cp.results[:geometry_residual]) <= c.solver.geometry_tolerance
     @test maximum(cp.results[:load_residual]) <= c.solver.load_tolerance

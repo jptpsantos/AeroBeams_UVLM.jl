@@ -7,4 +7,4 @@ end
 using .ChangAeroBeams
 
 configuration = chang_aerobeams_defaults()
-chang_aerobeams = run_chang_aerobeams(configuration)
+chang_aerobeams = solve!(create_ChangAeroBeamsProblem(configuration))

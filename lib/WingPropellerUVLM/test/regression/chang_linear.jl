@@ -22,7 +22,7 @@ end
 
 # Accepted displacement states (one row per time step) and coupling iterations
 function chang_outputs(attachmentEta)
-    changRun = run_chang(small_chang_configuration(attachmentEta))
+    changRun = solve!(create_ChangProblem(small_chang_configuration(attachmentEta)))
     solution = changRun.solution
     accepted = filter(i -> isassigned(solution.displacement_history,i),eachindex(solution.displacement_history))
     return ("displacement" => solution.displacement_history[accepted],

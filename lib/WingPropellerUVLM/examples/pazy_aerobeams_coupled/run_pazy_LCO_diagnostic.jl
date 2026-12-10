@@ -138,7 +138,7 @@ function run_pazy_LCO_diagnostic(;
                 )
             end
             equilibrium.converged || error("Cannot start $caseName: $(equilibrium.termination_reason)")
-            result = run_pazy_wing_uvlm(; airspeed=speed,
+            result = solve!(create_PazyUVLMProblem(; airspeed=speed,
                 initial_equilibrium=equilibrium,density,angle_of_attack,sideslip=0.0,
                 initial_airspeed_fraction=1.0,airspeed_ramp_duration=0.0,duration,
                 settling_time=pulse_start,perturbation_amplitude=variant.force,
@@ -154,7 +154,7 @@ function run_pazy_LCO_diagnostic(;
                 coupling_relaxation,coupling_geometry_tolerance,coupling_load_tolerance,
                 coupling_display_iterations=false,animation_frames=2,
                 save_animation_history=false,save_structural_history=false,
-                save_aerodynamic_load_history=false,progress_frequency)
+                save_aerodynamic_load_history=false,progress_frequency)).results
             strain =
                 1e6 .* (result.root_axial_strain .+
                  gauge_z .* result.root_curvature_2 .- gauge_y .* result.root_curvature_3)

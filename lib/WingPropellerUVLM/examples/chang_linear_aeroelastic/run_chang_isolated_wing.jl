@@ -11,7 +11,7 @@ end
 using .ChangAeroelastic
 
 function run_chang_isolated_wing_example()
-    return run_chang(load_chang_isolated_wing_configuration())
+    return solve!(create_ChangProblem(load_chang_isolated_wing_configuration()))
 end
 
 # Also runs when included from the IDE; the case file is reread on every run.

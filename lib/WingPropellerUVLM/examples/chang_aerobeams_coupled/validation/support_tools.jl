@@ -125,7 +125,7 @@ end
 
 """Nonlinear dry time march (no aerodynamic loads) with a sin^2 pitch pulse on rotor 1.
 
-Same per-step mechanics as solve_chang_aerobeams! (AeroBeams beam + augmented
+Same per-step mechanics as solve!(::ChangAeroBeamsProblem) (AeroBeams beam + augmented
 component Newton), without UVLM. Returns pitch/yaw, tip heave and tip twist.
 """
 function dry_response!(cp; pulse_nm=20.0,pulse_start_s=0.005,pulse_duration_s=0.02)

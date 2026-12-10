@@ -123,13 +123,12 @@ This is a local example-level extension. It does not install a package, edit an 
 run_chang_aerobeams.jl / run_chang_beam_pylon.jl
   include src/ChangAeroBeams.jl
   chang_aerobeams_defaults()  (reads chang_aerobeams_case.jl)
-  run_chang_aerobeams(configuration)
-    build_chang_aerobeams(configuration)
+  problem = create_ChangAeroBeamsProblem(configuration)
       copy and resolve Chang reference data
       build nonlinear wing [and connected pylon beams]
       construct ReducedRotor [or TipRotor] components
       create wing + all-blade UVLM transaction problem
-    solve_chang_aerobeams!(problem)
+  solve!(problem)
       initialize_mean_equilibrium! [if selected]
       for each physical time step
         snapshot accepted structural and support state
@@ -921,7 +920,7 @@ julia --compiled-modules=existing --project=. lib/WingPropellerUVLM/examples/cha
 
 `--compiled-modules=existing` was used in this restricted verification environment to avoid writing new compiled caches outside the workspace. A normal writable Julia setup can omit it. No new dependency installation is performed by these runners.
 
-The reduced runner uses the case as configured. The beam-pylon runner overrides the support choice and output label. Both call `run_chang_aerobeams`.
+The reduced runner uses the case as configured. The beam-pylon runner overrides the support choice and output label. Both call `solve!(create_ChangAeroBeamsProblem(configuration))`.
 
 ### 14.4 Programmatic use
 
@@ -935,12 +934,11 @@ cfg = merge(cfg, (
     output=merge(cfg.output, (label="my_beam_pylon_case",)),
 ))
 
-problem = build_chang_aerobeams(cfg)
-solve_chang_aerobeams!(problem)
-paths = save_chang_aerobeams(problem)
+problem = create_ChangAeroBeamsProblem(cfg)
+solve!(problem)   # writes the output when cfg.output.write_results
 ```
 
-The builder initializes native structural storage but does not run the coupled response. This separation permits inspection before solving. `run_chang_aerobeams(cfg)` combines build, solve and optional save.
+`create_ChangAeroBeamsProblem` initializes native structural storage but does not run the coupled response, so the problem can be inspected before solving. `solve!` marches the response and saves it when `output.write_results` is true; `save_chang_aerobeams(problem)` writes it again on demand.
 
 To request an unloaded startup explicitly, merge `initialization=(... mode=:unloaded ...)` into the existing group. Do not interpret this mode as an accepted replacement for a failed periodic trim when reporting a loaded stability result.
 
@@ -1226,16 +1224,16 @@ The following locations identify the main implementation blocks in the source re
 | `pylon_coupled_grids` | [AerodynamicInterface.jl](src/AerodynamicInterface.jl#L293) | Actual beam-tip blade geometry |
 | `pylon_aerodynamic_loads` | [AerodynamicInterface.jl](src/AerodynamicInterface.jl#L335) | Physical hub loads once at each pylon tip |
 | `chang_aerobeams_defaults` | [CoupledSolver.jl](src/CoupledSolver.jl) | Reads `chang_aerobeams_case.jl` and returns its flat configuration groups |
-| `build_chang_aerobeams` | [CoupledSolver.jl](src/CoupledSolver.jl#L61) | Copies/resolves inputs and constructs all subsystems |
+| `create_ChangAeroBeamsProblem` | [CoupledSolver.jl](src/CoupledSolver.jl#L49) | Copies/resolves inputs and constructs all subsystems |
 | `_component_residual` | [CoupledSolver.jl](src/CoupledSolver.jl#L204) | Adds installed support/rotor mechanics at mapped nodes |
 | `coupled_mechanical_arrays!` | [CoupledSolver.jl](src/CoupledSolver.jl#L242) | Native residual/Jacobian plus small component correction |
 | `_solve_mechanics!` | [CoupledSolver.jl](src/CoupledSolver.jl#L272) | Newton solve and line search |
 | `_settle_fixed_shape` | [CoupledSolver.jl](src/CoupledSolver.jl#L356) | Revolution averaging and aerodynamic periodicity guard |
 | `initialize_mean_equilibrium!` | [CoupledSolver.jl](src/CoupledSolver.jl#L414) | Nonlinear mean loading and developed wake transfer |
 | `_record!` | [CoupledSolver.jl](src/CoupledSolver.jl#L472) | Physical histories, angle definitions and diagnostics |
-| `solve_chang_aerobeams!` | [CoupledSolver.jl](src/CoupledSolver.jl#L510) | Accepted-step loop, FSI iteration, commit and rollback |
+| `march_chang_aerobeams!` | [CoupledSolver.jl](src/CoupledSolver.jl#L528) | Accepted-step loop, FSI iteration, commit and rollback |
 | `save_chang_aerobeams` | [CoupledSolver.jl](src/CoupledSolver.jl#L650) | CSV, settings, initialization records and plots |
-| `run_chang_aerobeams` | [CoupledSolver.jl](src/CoupledSolver.jl#L716) | Build/solve/save convenience API |
+| `solve!` | [CoupledSolver.jl](src/CoupledSolver.jl#L774) | Initialize, march, and save the requested output |
 | `perturbation_growth_rate` | [Studies.jl](src/Studies.jl#L7) | RMS windows and logarithmic growth fit |
 | `run_chang_aerobeams_speed_sweep` | [Studies.jl](src/Studies.jl#L38) | Phase-matched baseline/perturbed speed campaign |
 

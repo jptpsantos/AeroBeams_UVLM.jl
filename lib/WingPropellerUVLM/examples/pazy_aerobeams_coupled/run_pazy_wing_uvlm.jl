@@ -116,7 +116,7 @@ mkpath(output_directory)
 case_suffix = "aoa$(filename_number(rad2deg(angle_of_attack)))_V$(filename_number(airspeed))"
 
 # Solve, then generate the AeroBeams deformation and UVLM wake GIFs.
-result = run_pazy_wing_uvlm(;mesh,sweepAngle,useAePW3Matrices,withWingtipRod,
+result = solve!(create_PazyUVLMProblem(;mesh,sweepAngle,useAePW3Matrices,withWingtipRod,
     beamWingtipRod,nElementsWingtipRod,tipMassConfig,
     tipRodInertiaCorrection,
     airspeed,density,angle_of_attack,sideslip,
@@ -138,7 +138,7 @@ result = run_pazy_wing_uvlm(;mesh,sweepAngle,useAePW3Matrices,withWingtipRod,
     coupling_scheme,
     coupling_maximum_iterations,coupling_relaxation,
     coupling_geometry_tolerance,coupling_load_tolerance,
-    coupling_display_iterations)
+    coupling_display_iterations)).results
 if generate_animations
     animations = save_animations(
         result;

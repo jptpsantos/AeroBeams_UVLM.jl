@@ -66,14 +66,14 @@ function simulate_pazy_speed(speed,options)
     in_plane = Float64[isnothing(static) ? 0.0 : static.tip_in_plane_m]
     callback(i,time,structure,aerodynamic) = push!(in_plane,
         -structure.model.assemblyData.elements[end].state.nodal.u2[2])
-    result = run_pazy_wing_uvlm(; dynamic_options...,common...,sideslip,
+    result = solve!(create_PazyUVLMProblem(; dynamic_options...,common...,sideslip,
         initial_equilibrium=equilibrium,duration=simulation_time,
         initial_airspeed_fraction=1.0,airspeed_ramp_duration=0.0,
         settling_time=pulse_start,perturbation_amplitude=pulse_amplitude,
         perturbation_duration=pulse_duration,accepted_step_callback=callback,
         save_uvlm_history=false,uvlm_save_frequency=1,animation_frames=2,
         save_animation_history=false,save_structural_history=false,
-        save_aerodynamic_load_history=false)
+        save_aerodynamic_load_history=false)).results
     all(==(speed),result.airspeed_history) || error("Bifurcation simulation must have constant airspeed")
     responses = (; tip_out_of_plane_m=result.tip_out_of_plane,
         tip_out_of_plane_percent=100 .* result.tip_out_of_plane ./ span,

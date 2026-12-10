@@ -44,7 +44,7 @@ include(joinpath(EXAMPLE,"..","prescribed_wing.jl"))
         oldSettings = merge(settings,(; output=merge(settings.output,(; directory=joinpath(folder,"old")))))
         M = C.Model.ChangAeroelastic
         config = Base.invokelatest(M.load_chang_configuration,oldSettings; env=Dict{String,String}())
-        old = Base.invokelatest(M.run_chang,config)
+        old = Base.invokelatest(M.solve!,Base.invokelatest(M.create_ChangProblem,config))
         @test old.solution.displacement_history == problem.results.solution.displacement_history
         @test old.solution.velocity_history == problem.results.solution.velocity_history
         @test old.solution.coupling_iterations == problem.results.solution.coupling_iterations

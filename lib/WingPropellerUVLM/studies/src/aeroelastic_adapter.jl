@@ -146,7 +146,7 @@ function aeroelastic_case(c,s,selection,directory)
     run = open(log,"w") do io
         redirect_stdout(io) do
             redirect_stderr(io) do
-                Model.ChangAeroelastic.run_chang(config)
+                Model.ChangAeroelastic.solve!(Model.ChangAeroelastic.create_ChangProblem(config))
             end
         end
     end
