@@ -7,7 +7,7 @@ ENV["GKSwstype"] = "100"
 @testset "Additive AeroBeams wing-propeller coupling" begin
     for relative in ("../test_reduced_rotor.jl","../test_tip_rotor.jl",
         "test_aerodynamic_interface.jl","test_coupled_solver.jl",
-        "check_pylon.jl","check_mean_equilibrium.jl")
+        "check_pylon.jl","check_mean_equilibrium.jl","check_propeller_wing_loads.jl")
         # Isolate standalone verification names while sharing loaded packages.
         scope = Module(gensym(:ChangVerification))
         Core.eval(scope,:(include(path::AbstractString) = Base.include($scope,path)))

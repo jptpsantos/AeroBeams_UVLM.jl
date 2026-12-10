@@ -3,8 +3,8 @@ using LinearAlgebra
 using Random
 
 # Run in isolation from the structural solver: these tests exercise geometry,
-# virtual work, aerodynamic transactions and parity with the existing Chang
-# geometry using frozen forces. They do not march a structural simulation.
+# virtual work and aerodynamic transactions using frozen forces. They do not
+# march a structural simulation and do not load the linear Chang project.
 module AerodynamicInterfaceHarness
 using LinearAlgebra
 const REPOSITORY_ROOT = normpath(joinpath(@__DIR__,"..","..","..","..",".."))
@@ -13,24 +13,24 @@ const COUPLED_ENVIRONMENT = normpath(joinpath(@__DIR__,"..","..",".."))
 COUPLED_ENVIRONMENT in LOAD_PATH || pushfirst!(LOAD_PATH,COUPLED_ENVIRONMENT)
 
 import WingPropellerUVLM as UVLM
-include(joinpath(@__DIR__,"..","..","chang_linear_aeroelastic","src","ChangAeroelastic.jl"))
-const Chang = ChangAeroelastic
+include(joinpath(@__DIR__,"..","src","reference","ChangReference.jl"))
+const Chang = ChangReference
 include(joinpath(@__DIR__,"..","src","AerodynamicInterface.jl"))
 end
 
 const CAI = AerodynamicInterfaceHarness
+include(joinpath(@__DIR__,"..","chang_aerobeams_case.jl"))
 
 function interface_reference()
-    defaults = CAI.Chang.chang_case_defaults()
+    defaults = chang_aerobeams_case_defaults()
     defaults = merge(
         defaults,
         (;
             wing=merge(defaults.wing,(; spanwise_panels=4,chordwise_panels=2)),
             propeller=merge(defaults.propeller,(; attachment_eta=[0.5],radial_panels=3,chordwise_panels=2)),
-            simulation=merge(defaults.simulation,(; end_time_s=0.02,interaction_on=true)),
-            output=merge(defaults.output,(; plot_results=false,animate_wake=false)))
+            simulation=merge(defaults.simulation,(; end_time_s=0.02,interaction_on=true)))
     )
-    return CAI.Chang.build_chang_model(CAI.Chang.load_chang_configuration(defaults; env=Dict{String,String}()))
+    return CAI.Chang.build_chang_reference(CAI.Chang.resolve_chang_reference(defaults))
 end
 
 function reference_poses(reference)
@@ -57,19 +57,35 @@ end
     eta = deg2rad.([4.0,3.0])
     time = 0.0123
 
-    @testset "Existing Chang rigid geometry parity" begin
-        workspace = CAI.Chang.build_chang_workspace(reference)
-        state = zeros(reference.structural.ndof_free)
-        state[reference.structural.ndof_wing_free+1:end] .= eta
-        CAI.Chang.update_aero_geometry_for_state!(reference,workspace,state,time)
+    @testset "Rigid-wing reference geometry from first principles" begin
+        # Undeformed wing: the pose-driven grid must reproduce the package's
+        # reference planform. Blades: rigid rotation of the package blade grid
+        # about the reduced modal center, written with Rodrigues exponentials.
         grids,geometry = CAI.coupled_grids(reference,poses,eta,time)
-        @test vortex_positions(grids)[1] ≈
-              CAI.UVLM.imperial_nodal_positions(workspace.system.surfaces[1]) atol = 1e-12
+        wingReference,_ = CAI.UVLM.wing_to_grid(p.xle,p.yle,p.zle,p.chord_geo,
+            p.theta_geo,p.phi_geo,p.ns_wing,p.nc_wing;
+            mirror=p.mirror_wing,spacing_s=p.spacing_s_wing,spacing_c=p.spacing_c_wing)
+        @test grids[1] ≈ wingReference atol = 1e-12
+        @test vortex_positions(grids)[1] ≈ vortex_positions([wingReference])[1] atol = 1e-12
+        bladeReference = CAI.UVLM.generate_propeller_blades_grid(p.R_prop,p.c_prop,
+            p.ns_prop,p.nc_prop,p.blade_twists_prop,p.Nb_prop)
+        L = p.L_pylon
+        arm = reference.config.aerodynamic.hub_load_arm_factor * L
+        pivot = poses.positions[:,p.prop_attach_nodes[1]]
+        center = pivot + [arm - L,0.0,0.0]
+        relative = exp(interface_skew([0.0,eta[1],0.0])) * exp(interface_skew([0.0,0.0,-eta[2]]))
+        spin = exp(interface_skew([-p.Ω * time,0.0,0.0]))
         for blade = 1:p.Nb_prop
-            @test grids[1+blade] ≈ workspace.grids_prop_current[1][blade] atol = 1e-12
+            expected = similar(bladeReference[blade],Float64)
+            for k in axes(expected,2),j in axes(expected,3)
+                expected[:,k,j] .= center + relative * ([-arm,0.0,0.0] + spin * bladeReference[blade][:,k,j])
+            end
+            @test grids[1+blade] ≈ expected atol = 1e-12
         end
-        @test norm(geometry.hubs[1] - geometry.pivots[1]) >
-              norm(geometry.hubs[1] - geometry.centers[1])
+        @test norm(geometry.hubs[1] - geometry.centers[1]) ≈ arm rtol = 1e-12
+        @test norm(geometry.centers[1] - pivot) ≈ L - arm rtol = 1e-12
+        @test geometry.pitch_axes[1] ≈ [0.0,1.0,0.0] atol = 1e-14
+        @test geometry.yaw_axes[1] ≈ -exp(interface_skew([0.0,eta[1],0.0])) * [0.0,0.0,1.0] atol = 1e-14
     end
 
     @testset "Finite rotations, quarter-vortex work and wrench balance" begin

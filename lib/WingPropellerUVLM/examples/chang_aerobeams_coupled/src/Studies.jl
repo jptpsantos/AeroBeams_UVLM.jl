@@ -36,7 +36,7 @@ growth study, not branch continuation or a Floquet eigenanalysis. The complete
 case results remain available for independent signal and convergence checks.
 """
 function run_chang_aerobeams_speed_sweep(config,speeds;
-    fit_start_s=config.solver.impulse_start_s + config.solver.impulse_duration_s + 0.2,
+    fit_start_s=config.excitation.impulse_start_s + config.excitation.impulse_duration_s + 0.2,
     window_duration_s=0.1)
     config.initialization.mode == :mean_equilibrium || throw(ArgumentError(
         "Use independently converged mean equilibria for this speed sweep"))
@@ -44,14 +44,10 @@ function run_chang_aerobeams_speed_sweep(config,speeds;
     runs = Any[]
     for speed in speeds
         speed > 0 || throw(ArgumentError("Positive airspeeds required"))
-        reference = merge(
-            config.reference,
-            (simulation=merge(config.reference.simulation,
-                (freestream_speed_mps=Float64(speed),)),)
-        )
-        localconfig = merge(config,(reference=reference,output=merge(config.output,
-            (write_results=false,plot_results=false))))
-        baselineConfig = merge(localconfig,(solver=merge(localconfig.solver,
+        localconfig = merge(config,(
+            simulation=merge(config.simulation,(freestream_speed_mps=Float64(speed),)),
+            output=merge(config.output,(write_results=false,plot_results=false))))
+        baselineConfig = merge(localconfig,(excitation=merge(localconfig.excitation,
             (impulse_magnitude_nm=0.0,)),))
         baseline = run_chang_aerobeams(baselineConfig)
         perturbed = run_chang_aerobeams(localconfig)

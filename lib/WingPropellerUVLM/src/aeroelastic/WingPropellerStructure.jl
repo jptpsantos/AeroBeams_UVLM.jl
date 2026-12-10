@@ -194,10 +194,13 @@ function beam_strain_displacement_matrix(length::Real,xi::Real)
     B[2,8] = -6xi / length^2
     B[2,12] = (3xi + 1) / length
     # Out-of-plane curvature from downward translation and chord-axis rotation.
+    # theta_chord is the physical right-hand rotation about the chord axis
+    # (+x_A): it turns the span axis upward, so dw/dy = -theta_chord (w down).
+    # Before 2026-12-09 these slope entries used dw/dy = +theta_chord.
     B[3,3] = 6xi / length^2
-    B[3,5] = (3xi - 1) / length
+    B[3,5] = -(3xi - 1) / length
     B[3,9] = -6xi / length^2
-    B[3,11] = (3xi + 1) / length
+    B[3,11] = -(3xi + 1) / length
     # Torsion from rotation about the span axis.
     B[4,4] = -1 / length
     B[4,10] = 1 / length
@@ -338,6 +341,12 @@ function consistent_distributed_element_mass(
         ]
     active = [3,5,4,9,11,10]
     matrix[active,active] .+= coupling
+    # The blocks above are written with the slope coordinate dw/dy. The wing
+    # DOF theta_chord is the physical rotation, theta_chord = -dw/dy, so flip
+    # the sign of DOFs 5 and 11 (congruence; eigenvalues are unchanged).
+    slope = ones(12)
+    slope[[5,11]] .= -1.0
+    matrix .= slope .* matrix .* slope'
     return 0.5 .* (matrix .+ matrix')
 end
 

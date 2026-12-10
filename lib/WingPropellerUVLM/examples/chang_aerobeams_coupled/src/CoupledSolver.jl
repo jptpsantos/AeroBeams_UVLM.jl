@@ -1,43 +1,20 @@
-"""Editable defaults for the additive nonlinear Chang verification example.
+"""
+    chang_aerobeams_defaults()
 
-Unlike the legacy perturbation solver, mean aerodynamic loads are retained.
-The default outboard installation and enabled interference exercise structural
-and aerodynamic wing/rotor coupling. Original Chang defaults are not edited.
+Return the editable defaults of chang_aerobeams_case.jl. The case file is read
+again at every call, so edits made there reach the next run without restarting
+Julia. Unlike the linear perturbation solver, mean aerodynamic loads are retained.
 """
 function chang_aerobeams_defaults()
-    base = Chang.chang_case_defaults()
-    reference = merge(
-        base,
-        (
-            wing=merge(base.wing,(symmetric=false,)),
-            propeller=merge(base.propeller,(attachment_eta=[0.65],)),
-            simulation=merge(
-                base.simulation,
-                (
-                    freestream_speed_mps=65.0,end_time_s=0.25,interaction_on=true,
-                    near_field_force_model=:imperial,propeller_moment_projection=:exact_virtual_work)
-            ),
-            output=merge(base.output,(plot_results=false,animate_wake=false))
-        )
-    )
-    solver = (support=:reduced,time_step_s=nothing,speed_policy=:fixed_rpm,
-        maximum_newton_iterations=25,newton_tolerance=1e-8,
-        maximum_coupling_iterations=30,coupling_relaxation=0.6,
-        geometry_tolerance=1e-7,velocity_tolerance=1e-6,load_tolerance=1e-5,
-        coupled_equilibrium_tolerance=1e-6,
-        maximum_relative_angle=0.35,progress_frequency=100,
-        impulse_start_s=0.15,impulse_duration_s=0.02,impulse_magnitude_nm=2.0,
-        impulse_rotor=1,initial_eta=nothing,initial_eta_velocity=nothing)
-    initialization = (mode=:mean_equilibrium,maximum_iterations=15,
-        relaxation=0.6,tolerance=1e-5,minimum_revolutions=4,
-        maximum_revolutions=20,periodic_load_tolerance=1e-3)
-    output = (directory=joinpath(@__DIR__,"..","output"),label="chang_aerobeams",
-        write_results=true,plot_results=true,save_structural_history=false)
-    pylon = (elements=4,EI_pitch=nothing,EI_yaw=nothing,EA=1e10,GA=1e10,GJ=1e8,
-        rotary_inertia_per_length=1e-3,rotor_transverse_inertia=nothing,
-        rotor_inertia_tensor=nothing,rotor_mass=nothing,spin_inertia=nothing)
-    return (; reference,solver,initialization,output,pylon)
+    scope = Module(:ChangAeroBeamsCase)
+    Base.include(scope,joinpath(@__DIR__,"..","chang_aerobeams_case.jl"))
+    constructor = Base.invokelatest(getproperty,scope,:chang_aerobeams_case_defaults)
+    return Base.invokelatest(constructor)
 end
+
+"""Reference groups (physical data, mesh, flow and wake) of a flat case configuration."""
+_reference_groups(config) = (; config.wing,config.propeller,config.simulation,
+    config.aerodynamic,config.wake,config.structural)
 
 mutable struct ChangAeroBeamsProblem
     reference::Any
@@ -66,8 +43,9 @@ end
 """Build new structural/aerodynamic storage without running a response."""
 function build_chang_aerobeams(config=chang_aerobeams_defaults())
     config = deepcopy(config)
-    defaults = config.reference
+    defaults = _reference_groups(config)
     settings = config.solver
+    excitation = config.excitation
     0 < settings.coupling_relaxation <= 1 || throw(ArgumentError("Coupling relaxation must lie in (0,1]"))
     settings.maximum_newton_iterations >= 2 && settings.maximum_coupling_iterations >= 1 ||
         throw(ArgumentError("Invalid iteration limits"))
@@ -75,7 +53,7 @@ function build_chang_aerobeams(config=chang_aerobeams_defaults())
         x -> isfinite(x) && x > 0,
         (settings.newton_tolerance,settings.geometry_tolerance,
             settings.velocity_tolerance,settings.load_tolerance,settings.coupled_equilibrium_tolerance,
-            settings.impulse_duration_s,settings.maximum_relative_angle)
+            excitation.impulse_duration_s,settings.maximum_relative_angle)
     ) ||
         throw(ArgumentError("Tolerances, pulse duration and reduced angle limit must be positive"))
     config.solver.speed_policy in (:fixed_rpm,:fixed_advance_ratio) ||
@@ -87,11 +65,11 @@ function build_chang_aerobeams(config=chang_aerobeams_defaults())
                 (trim_speed_mps=defaults.simulation.freestream_speed_mps,)),)
         )
     end
-    resolved = Chang.load_chang_configuration(defaults; env=Dict{String,String}())
-    reference = Chang.build_chang_model(resolved)
+    resolved = Chang.resolve_chang_reference(defaults)
+    reference = Chang.build_chang_reference(resolved)
     p = reference.parameters
     p.Npropellers > 0 || throw(ArgumentError("This example requires at least one propeller"))
-    1 <= settings.impulse_rotor <= p.Npropellers || throw(ArgumentError("Invalid impulse rotor"))
+    1 <= excitation.impulse_rotor <= p.Npropellers || throw(ArgumentError("Invalid impulse rotor"))
     reference.config.simulation.near_field_force_model == :imperial ||
         throw(ArgumentError("The nonlinear interface uses the corrected :imperial forces"))
     dt = isnothing(config.solver.time_step_s) ? first(p.dt) : config.solver.time_step_s
@@ -103,7 +81,11 @@ function build_chang_aerobeams(config=chang_aerobeams_defaults())
         ArgumentError(
             "Global Chang Rayleigh damping is not a nonlinear beam material law; set stiffness_damping_ratio=0")
     )
-    config.solver.support in (:reduced,:beam_pylon) || throw(ArgumentError("Unknown support formulation"))
+    config.solver.support in (:reduced,:rigid_pylon,:beam_pylon) ||
+        throw(ArgumentError("support must be :reduced, :rigid_pylon or :beam_pylon"))
+    # Rigid pylon: the hub rotates rigidly about the hinge pivot (arm a = 1).
+    config.solver.support == :rigid_pylon &&
+        (reference = rigid_pylon_reference(reference,config.rigid_pylon))
     beam_pylon = config.solver.support == :beam_pylon
     if beam_pylon
         resolved.structural.propeller_damping_ratio == 0 || throw(
@@ -118,11 +100,11 @@ function build_chang_aerobeams(config=chang_aerobeams_defaults())
         wing = build_wing(reference; time_vector=time)
     end
     nrelative = beam_pylon ? 0 : 2p.Npropellers
-    eta = isnothing(config.solver.initial_eta) ? zeros(nrelative) :
-          collect(Float64,config.solver.initial_eta)
+    eta = isnothing(excitation.initial_eta) ? zeros(nrelative) :
+          collect(Float64,excitation.initial_eta)
     velocity =
-        isnothing(config.solver.initial_eta_velocity) ? zeros(length(eta)) :
-        collect(Float64,config.solver.initial_eta_velocity)
+        isnothing(excitation.initial_eta_velocity) ? zeros(length(eta)) :
+        collect(Float64,excitation.initial_eta_velocity)
     length(eta) == length(velocity) == nrelative ||
         throw(DimensionMismatch("Incorrect number of relative support coordinates"))
     all(isfinite,eta) && all(isfinite,velocity) || throw(ArgumentError("Nonfinite initial support state"))
@@ -137,7 +119,9 @@ function build_chang_aerobeams(config=chang_aerobeams_defaults())
             for i = 1:p.Npropellers
         ]
     else
-        rotors = [ReducedRotor(reference,i) for i = 1:p.Npropellers]
+        rotors = config.solver.support == :rigid_pylon ?
+            [rigid_pylon_rotor(reference,i,config.rigid_pylon) for i = 1:p.Npropellers] :
+            [ReducedRotor(reference,i) for i = 1:p.Npropellers]
     end
     poses = wing_node_poses(wing.problem; nodes=1:wing.wing_node_count)
     aerodynamic =
@@ -360,15 +344,18 @@ function _evaluate_aero(coupled,z,time)
     return mapped,grids
 end
 
+# Static (mean-equilibrium) mode inside a DynamicProblem: zero every state rate
+# and set the integration coefficients c = a = b = 0. With Δt = Inf the residual
+# keeps these zero rates, and with c = 0 the Jacobian drops the c-weighted
+# transient tangents, so residual and Jacobian describe the same static problem.
+# The next dynamic step resets c through update_equivalent_states_rates!.
 function _zero_element_rates!(problem)
     for e in problem.model.assemblyData.elements
         for name in fieldnames(typeof(e.state.rates))
             value = getfield(e.state.rates,name)
             value isa AbstractArray && fill!(value,0.0)
         end
-        for name in (:udotEquiv,:pdotEquiv,:VdotEquiv,:ΩdotEquiv,:χdotEquiv)
-            fill!(getfield(e.stateCache.equivStatesRates,name),0.0)
-        end
+        AB.set_element_equivalent_states_rates!(e,0.0,0.0,0.0)
     end
     return problem
 end
@@ -595,16 +582,17 @@ function solve_chang_aerobeams!(coupled)
                 rotor_loads = copy(mapped.rotor_loads)
                 wing_loads = copy(mapped.wing_loads)
                 settings = coupled.config.solver
-                phase = (coupled.time[index] - settings.impulse_start_s) / settings.impulse_duration_s
+                pulseSettings = coupled.config.excitation
+                phase = (coupled.time[index] - pulseSettings.impulse_start_s) / pulseSettings.impulse_duration_s
                 if 0 < phase < 1
-                    pulse = settings.impulse_magnitude_nm * sinpi(phase)^2
+                    pulse = pulseSettings.impulse_magnitude_nm * sinpi(phase)^2
                     if _beam_pylon(coupled)
-                        ip = settings.impulse_rotor
+                        ip = pulseSettings.impulse_rotor
                         hubs = pylon_hub_poses(problem,coupled.wing.pylon_tip_nodes)
                         wing_loads[4:6,coupled.wing.pylon_tip_nodes[ip]] .+=
                             pulse .* hubs.rotations[ip][:,2]
                     else
-                        rotor_loads[2settings.impulse_rotor-1] += pulse
+                        rotor_loads[2pulseSettings.impulse_rotor-1] += pulse
                     end
                 end
                 solved = _solve_mechanics!(coupled,copy(z),wing_loads,rotor_loads,
@@ -716,7 +704,7 @@ function save_chang_aerobeams(coupled)
             "Actual integration: AeroBeams first-order trapezoidal; support/attachment Newmark gamma=0.5, beta=0.25"
         )
         println(io,"Actual coupling: strong partitioned UVLM with augmented nonlinear mechanical Newton")
-        println(io,"Applied perturbation uses solver.impulse_* settings below")
+        println(io,"Excitation: ",coupled.config.excitation)
         println(io,"Coupling settings: ",coupled.config.solver)
         println(io,"Initialization: ",coupled.config.initialization)
         println(io,"Wing representation: ",coupled.wing.metadata)

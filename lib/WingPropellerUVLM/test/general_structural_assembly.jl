@@ -46,7 +46,9 @@ using .WingPropellerAeroelastic
             0 0 -length/30 0 0 -length/20;
             3/20 length/30 0 7/20 -length/20 0
         ]
-    @test full[active,active] == reference
+    # The reference blocks are in the slope coordinate dw/dy; theta_chord = -dw/dy.
+    slope = [1.0,-1.0,1.0,1.0,-1.0,1.0]
+    @test full[active,active] == slope .* reference .* slope'
     @test full[3,4] != 0.0
     @test full == full'
     @test minimum(eigvals(Symmetric(full))) > 0.0

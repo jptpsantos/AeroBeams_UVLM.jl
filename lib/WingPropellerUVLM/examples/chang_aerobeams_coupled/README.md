@@ -1,9 +1,18 @@
 # Chang wing–propeller coupling with nonlinear AeroBeams
 
-This example reads the existing Chang reference data and UVLM implementation,
-and constructs a separate nonlinear AeroBeams 1.0 structural model. Use Julia
+This example builds a nonlinear AeroBeams 1.0 structural model of the Chang
+wing–propeller system coupled to the WingPropellerUVLM aerodynamics. Use Julia
 1.13 or newer and instantiate the shared `examples/Project.toml` environment
 once; it resolves the checked-out AeroBeams and UVLM packages together.
+
+The project is independent of `chang_linear_aeroelastic`: it never loads that
+code. Its Chang case, tabulated wing/pylon/rotor data and reference support
+blocks live in `src/reference/` (a frozen copy taken on 2026-12-09). Editing the
+linear project does not change this one, and vice versa.
+
+The complete derivation of the wing–propeller coupling, including every
+inertial, gyroscopic, elastic and aerodynamic coupling term and the linear
+limit, is in [FORMULATION.md](FORMULATION.md) (typeset copy: [FORMULATION.pdf](FORMULATION.pdf)).
 
 ## Run a case
 
@@ -13,20 +22,31 @@ From the repository root:
 julia +1.13 --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/examples/chang_aerobeams_coupled/run_chang_aerobeams.jl
 ```
 
-Edit `chang_aerobeams_case.jl` for the physical configuration. Shared new solver,
-initialization, pylon and output defaults are in
-`src/CoupledSolver.jl::chang_aerobeams_defaults()`.
-
-`reference` supplies Chang physical, mesh, flow and wake data. The legacy
-`reference.integration`, `coupling`, `excitation` and `output` groups do not
-control the new driver: use the top-level new `solver`, `initialization` and
-`output` groups. In particular, `solver.impulse_*` defines the applied pulse.
+Edit `chang_aerobeams_case.jl` for all run settings. It follows the layout of
+`chang_linear_aeroelastic/chang_case.jl`: one function,
+`chang_aerobeams_case_defaults()`, returns flat, commented groups `wing`,
+`propeller`, `simulation`, `aerodynamic`, `wake`, `structural`, `excitation`,
+`solver`, `initialization`, `pylon` and `output`. The main choices (support,
+initialization mode, airspeed, azimuth step) are variables at the top of that
+function. `chang_aerobeams_defaults()` re-reads the file on every call, so an
+edit reaches the next run without restarting Julia. The validation scripts start
+from these defaults and override only mesh sizes and durations.
 
 For the nonlinear beam-pylon variation:
 
 ```powershell
 julia +1.13 --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/examples/chang_aerobeams_coupled/run_chang_beam_pylon.jl
 ```
+
+Three support formulations are selected with `support` in `chang_aerobeams_case.jl`:
+
+| `support` | Pylon | Pitch/yaw |
+|---|---|---|
+| `:reduced` | Chang assumed mode, φ = s²/2L | 2 relative coordinates; the hub moves (L/2)θ |
+| `:rigid_pylon` | Rigid body hinged at a pivot (Bohnisch mount, `rigid_pylon` group) | 2 rigid rotations about the pivot |
+| `:beam_pylon` | AeroBeams beam, with the rotor at its tip | Pylon-tip rotations |
+
+See FORMULATION.md §3.4–3.5 and §8.
 
 The example adds the shared environment to `LOAD_PATH` when launched from
 another project. Running a case does not change any environment. In a restricted environment
@@ -229,6 +249,7 @@ orientation in the fixed U frame for the beam-pylon case.
 
 | File | Responsibility |
 |---|---|
+| `src/reference/` | Project-owned Chang case, tabulated data, reduced-support blocks (`ChangReference`) |
 | `src/AeroBeamsWing.jl` | Chang beam properties, explicit nodal maps, finite rotations and attachment kinematics |
 | `src/ReducedRotor.jl` | Two-DOF objective moving-base support and all gyroscopic blocks |
 | `src/BeamPylon.jl` | Connected nonlinear pylon assembly |

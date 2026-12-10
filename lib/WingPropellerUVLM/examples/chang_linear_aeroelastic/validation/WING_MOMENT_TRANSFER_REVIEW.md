@@ -226,3 +226,15 @@ independent geometry derivatives and the reconstructed former mapping, and write
 
 These checks now validate the actual production load mapping. The historical
 fixed-axis discrepancy remains visible in the CSV output for comparison.
+
+## Addendum (2026-12-09): stiffness convention of `theta_chord`
+
+This review checked that the load projection and the deformed geometry are
+work-conjugate. Both use `theta_chord` as the physical right-hand rotation about the
+chord axis (`+x_A`). The review did not check the beam stiffness against that
+convention. The element's out-of-plane Hermite row used the slope
+`theta_chord = dw/dy` (w down), which is minus the physical rotation. As a result, a
+moment about the chord axis, such as the propeller shaft torque, bent the wing the wrong
+way. The element was corrected on that date. See
+[THETA_CHORD_SIGN_FIX.md](../THETA_CHORD_SIGN_FIX.md). The conclusions above about the
+load mapping are unchanged.

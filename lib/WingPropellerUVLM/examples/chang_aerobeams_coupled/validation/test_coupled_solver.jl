@@ -5,29 +5,16 @@ const CA = ChangAeroBeams
 
 function small_config(; duration=0.002,impulse=0.0,initial_eta=nothing,interaction=true)
     c = chang_aerobeams_defaults()
-    ref = merge(
-        c.reference,
-        (
-            wing=merge(c.reference.wing,(spanwise_panels=4,chordwise_panels=2)),
-            propeller=merge(c.reference.propeller,(
-                attachment_eta=[0.5],radial_panels=2,chordwise_panels=2)),
-            simulation=merge(
-                c.reference.simulation,
-                (
-                    end_time_s=duration,azimuth_step_deg=5.0,interaction_on=interaction)
-            ),
-            wake=merge(c.reference.wake,(maximum_rows_wing=8,maximum_rows_propeller=8))
-        )
-    )
     return merge(
         c,
-        (reference=ref,
+        (wing=merge(c.wing,(spanwise_panels=4,chordwise_panels=2)),
+            propeller=merge(c.propeller,(attachment_eta=[0.5],radial_panels=2,chordwise_panels=2)),
+            simulation=merge(c.simulation,(end_time_s=duration,azimuth_step_deg=5.0,interaction_on=interaction)),
+            wake=merge(c.wake,(maximum_rows_wing=8,maximum_rows_propeller=8)),
             initialization=merge(c.initialization,(mode=:unloaded,)),
-            solver=merge(
-                c.solver,
-                (impulse_magnitude_nm=impulse,initial_eta=initial_eta,
-                    maximum_coupling_iterations=40,coupling_relaxation=0.7,progress_frequency=1000)
-            ),
+            excitation=merge(c.excitation,(impulse_magnitude_nm=impulse,initial_eta=initial_eta)),
+            solver=merge(c.solver,(support=:reduced,maximum_coupling_iterations=40,
+                coupling_relaxation=0.7,progress_frequency=1000)),
             output=merge(c.output,(write_results=false,plot_results=false)))
     )
 end

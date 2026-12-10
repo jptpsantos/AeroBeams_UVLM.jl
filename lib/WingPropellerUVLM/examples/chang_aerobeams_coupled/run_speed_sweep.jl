@@ -1,14 +1,15 @@
-include(joinpath(@__DIR__,"src","ChangAeroBeams.jl"))
+# Independent mean-trim + pulse runs at several airspeeds (small-signal growth rates).
+# Edit chang_aerobeams_case.jl for the case; only the sweep controls are set here.
+
+if !isdefined(@__MODULE__,:ChangAeroBeams)
+    include(joinpath(@__DIR__,"src","ChangAeroBeams.jl"))
+end
 using .ChangAeroBeams
 
-if abspath(PROGRAM_FILE) == @__FILE__
-    case = include(joinpath(@__DIR__,"chang_aerobeams_case.jl"))
-    case = merge(
-        case,
-        (
-            reference=merge(case.reference,(simulation=merge(case.reference.simulation,(end_time_s=5.0,)),)),
-            solver=merge(case.solver,(impulse_start_s=1.0,)))
-    )
-    speed_sweep = run_chang_aerobeams_speed_sweep(case,50.0:10.0:90.0;
-        fit_start_s=2.0,window_duration_s=0.2)
-end
+speeds = 50.0:10.0:90.0
+base = chang_aerobeams_defaults()
+case = merge(base,(
+    simulation=merge(base.simulation,(end_time_s=5.0,)),
+    excitation=merge(base.excitation,(impulse_start_s=1.0,))))
+speed_sweep = run_chang_aerobeams_speed_sweep(case,speeds;
+    fit_start_s=2.0,window_duration_s=0.2)

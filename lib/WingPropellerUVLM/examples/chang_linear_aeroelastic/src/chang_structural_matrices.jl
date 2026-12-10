@@ -55,10 +55,18 @@ function chang_beam_strain_displacement_matrix(L::Real,xi::Real)
     B[2,8] = -(6xi) / L^2
     B[2,12] = (3xi + 1) / L
 
+    # Out-of-plane curvature w'' (w = down). theta_chord is the PHYSICAL
+    # right-hand rotation about the chord axis e2 (= +x_A, downstream), as
+    # used by the nodal mass blocks, the aerodynamic geometry (theta_x_A) and
+    # the load projection (+M_x). A positive rotation about e2 turns the span
+    # axis upward (e2 x e1 = -e3), so dw/dy = -theta_chord and the Hermite
+    # slope entries carry a minus sign. In-plane: e3 x e1 = +e2, so
+    # dv/dy = +theta_vertical (row 2 unchanged). Before 2026-12-09 this row
+    # used dw/dy = +theta_chord; see THETA_CHORD_SIGN_FIX.md.
     B[3,3] = (6xi) / L^2
-    B[3,5] = (3xi - 1) / L
+    B[3,5] = -(3xi - 1) / L
     B[3,9] = -(6xi) / L^2
-    B[3,11] = (3xi + 1) / L
+    B[3,11] = -(3xi + 1) / L
 
     B[4,4] = -1 / L
     B[4,10] = 1 / L

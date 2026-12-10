@@ -7,13 +7,9 @@ rows = Any[]
 @testset "Chang structural data and modal comparison" begin
     for elements in (8,16,32)
         c = chang_aerobeams_defaults()
-        d = merge(
-            c.reference,
-            (
-                wing=merge(c.reference.wing,(spanwise_panels=elements,chordwise_panels=2)),
-                simulation=merge(c.reference.simulation,(end_time_s=0.002,)))
-        )
-        ref = CA.Chang.build_chang_model(CA.Chang.load_chang_configuration(d; env=Dict{String,String}()))
+        c = merge(c,(wing=merge(c.wing,(spanwise_panels=elements,chordwise_panels=2)),
+            simulation=merge(c.simulation,(end_time_s=0.002,))))
+        ref = CA.Chang.build_chang_reference(CA.Chang.resolve_chang_reference(c))
         wing = build_wing(ref)
         eigenproblem = CA.AB.create_EigenProblem(model=deepcopy(wing.problem.model),
             systemSolver=CA.AB.create_LinearSolver(),eigenmethod=:fulldecomp)

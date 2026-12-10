@@ -2,12 +2,13 @@
 # Run: julia --project=. lib/WingPropellerUVLM/examples/chang_aerobeams_coupled/test_reduced_rotor.jl
 using Test,LinearAlgebra,ForwardDiff
 push!(LOAD_PATH,normpath(joinpath(@__DIR__,"..","..")))
-include(joinpath(@__DIR__,"..","chang_linear_aeroelastic","src","ChangAeroelastic.jl"))
-using .ChangAeroelastic
+include(joinpath(@__DIR__,"src","reference","ChangReference.jl"))
+using .ChangReference
 include(joinpath(@__DIR__,"src","ReducedRotor.jl"))
 
-config = load_chang_configuration(; env=Dict{String,String}())
-reference = build_chang_model(config)
+include(joinpath(@__DIR__,"chang_aerobeams_case.jl"))
+config = resolve_chang_reference(chang_aerobeams_case_defaults())
+reference = build_chang_reference(config)
 rotor = ReducedRotor(reference,1)
 E3 = Matrix{Float64}(I,3,3)
 z2,z3 = zeros(2),zeros(3)

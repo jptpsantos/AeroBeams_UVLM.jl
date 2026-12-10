@@ -8,24 +8,15 @@ summaries = Any[]
 @testset "Perturbed Chang responses in both support formulations" begin
     for support in (:reduced,:beam_pylon)
         c = chang_aerobeams_defaults()
-        reference = merge(
-            c.reference,
-            (
-                wing=merge(c.reference.wing,(spanwise_panels=8,chordwise_panels=3)),
-                propeller=merge(c.reference.propeller,(
-                    attachment_eta=[0.5],radial_panels=3,chordwise_panels=2)),
-                simulation=merge(c.reference.simulation,(
-                        end_time_s=0.25,azimuth_step_deg=5.0,interaction_on=true)),
-                wake=merge(c.reference.wake,(maximum_rows_wing=36,maximum_rows_propeller=72)))
-        )
         c = merge(
             c,
-            (; reference,
-                solver=merge(
-                    c.solver,
-                    (; support,impulse_start_s=0.05,impulse_duration_s=0.02,
-                        impulse_magnitude_nm=2.0,maximum_coupling_iterations=40,progress_frequency=50)
-                ),
+            (wing=merge(c.wing,(spanwise_panels=8,chordwise_panels=3)),
+                propeller=merge(c.propeller,(attachment_eta=[0.5],radial_panels=3,chordwise_panels=2)),
+                simulation=merge(c.simulation,(end_time_s=0.25,azimuth_step_deg=5.0,interaction_on=true)),
+                wake=merge(c.wake,(maximum_rows_wing=36,maximum_rows_propeller=72)),
+                solver=merge(c.solver,(; support,maximum_coupling_iterations=40,progress_frequency=50)),
+                excitation=merge(c.excitation,(impulse_start_s=0.05,impulse_duration_s=0.02,
+                    impulse_magnitude_nm=2.0)),
                 # The long free-wake check is an unloaded-start transient. Its
                 # rigid-shape periodic trim is not assumed to exist/converge.
                 # Mean equilibrium is checked independently in runtests.jl.
