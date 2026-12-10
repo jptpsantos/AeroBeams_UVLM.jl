@@ -1,66 +1,76 @@
-# Case-level construction and diagnostics for the Chang structural model.
-# The numerical element/mass routines remain in `chang_structural_matrices.jl`.
+# Chang structural model, assembled by the shared WingPropellerUVLM routine
+# assemble_wing_propeller_structure (src/aeroelastic/WingPropellerStructure.jl).
+#
+# The Chang-specific physics is in chang_model_parameters.jl: the tabulated wing
+# stiffness and control-volume nodal inertias, and the assumed-mode pylon
+# reduction (S_modal, I_cross, S_root, I_root -> SθP_prop, IθαP_prop, SαP_prop, ...).
+# Here those values are only passed to the shared assembly.
+#
+# Wing structural DOF order per node:
+#   [u_span, v_chord, w_vertical_down, theta_span, theta_chord, theta_vertical]
+# Propeller DOF order:
+#   [pitch_about_span, yaw_about_vertical]
 
-isdefined(@__MODULE__,:assemble_structural_matrices) ||
-    include(joinpath(@__DIR__,"chang_structural_matrices.jl"))
-
-function assemble_structural_model(parameters;
-    inertia_reference::Symbol=:center_of_mass
-)
-    matrices = assemble_structural_matrices(
-        Ne=parameters.Ne,
-        le=parameters.le,
-        ndof=parameters.ndof,
-        NDOF=parameters.NDOF,
-        nnodes=parameters.nnodes,
-        EIy_vec=parameters.EIy_vec,
-        EIz_vec=parameters.EIz_vec,
-        EIzy_vec=parameters.EIzy_vec,
-        GJ_vec=parameters.GJ_vec,
-        EA_vec=parameters.EA_vec,
-        span_nodes=parameters.span_nodes,
-        span_length=parameters.span_length,
-        stiffness_distribution=parameters.wing_stiffness_distribution,
-        m_node_vec=parameters.m_node_vec,
-        Ixx_node_vec=parameters.Ixx_node_vec,
-        Iyy_node_vec=parameters.Iyy_node_vec,
-        Izz_node_vec=parameters.Izz_node_vec,
-        Ixy_node_vec=parameters.Ixy_node_vec,
-        Ixz_node_vec=parameters.Ixz_node_vec,
-        Iyz_node_vec=parameters.Iyz_node_vec,
-        cg_x_node_vec=parameters.cg_x_node_vec,
-        cg_y_node_vec=parameters.cg_y_node_vec,
-        cg_z_node_vec=parameters.cg_z_node_vec,
-        spatial_inertia_blocks=inertia_reference == :center_of_mass ?
-                               parameters.spatial_inertia_node_blocks : nothing,
-        ndof_P=parameters.ndof_P,
-        Npropellers=parameters.Npropellers,
-        prop_attach_nodes=parameters.prop_attach_nodes,
-        Inθ_prop=parameters.Inθ_prop,
-        Inψ_prop=parameters.Inψ_prop,
-        Kθ_prop=parameters.Kθ_prop,
-        Kψ_prop=parameters.Kψ_prop,
-        ξ_prop=parameters.ξ_prop,
-        stiffness_damping_ratio=parameters.stiffness_damping_ratio,
-        stiffness_damping_reference_omega=parameters.stiffness_damping_reference_omega,
-        Ix_prop=parameters.Ix_prop,
-        Ω=parameters.Ω,
-        mP_prop=parameters.mP_prop,
-        SθP_prop=parameters.SθP_prop,
-        SψP_prop=parameters.SψP_prop,
-        SαP_prop=parameters.SαP_prop,
-        SγP_prop=parameters.SγP_prop,
-        IθαP_prop=parameters.IθαP_prop,
-        IψγP_prop=parameters.IψγP_prop,
-        IαP_prop=parameters.IαP_prop,
-        IγP_prop=parameters.IγP_prop,
-        inertia_reference=inertia_reference
+"""Wing stiffness of the Chang tables, in the shared (eta, values) format."""
+function chang_wing_stiffness(distribution)
+    return (;
+        EA=(; eta=distribution.eta,values=distribution.EA),
+        EI_in_plane=(; eta=distribution.eta,values=distribution.EIz),
+        EI_out_of_plane=(; eta=distribution.eta,values=distribution.EIy),
+        EI_coupling=(; eta=distribution.eta,values=distribution.EIzy),
+        GJ=(; eta=distribution.eta,values=distribution.GJ)
     )
-    return merge(matrices,(; dofs_per_node=parameters.ndof))
 end
 
-assemble_chang_structural_model(parameters; kwargs...) =
-    assemble_structural_model(parameters; kwargs...)
+"""Wing and propellers of a Chang case, in the format of assemble_wing_propeller_structure."""
+function chang_structural_case(parameters)
+    wing = (;
+        span_nodes=parameters.span_nodes,
+        stiffness=chang_wing_stiffness(parameters.wing_stiffness_distribution),
+        mass_model=:lumped_nodal,
+        inertia=(; spatial_inertia_blocks=parameters.spatial_inertia_node_blocks),
+        # Global stiffness-proportional Rayleigh damping C = βK, with β = 2ξ/ω_ref
+        damping=(; global_stiffness_coefficient=2parameters.stiffness_damping_ratio / parameters.stiffness_damping_reference_omega),
+        # Clamped root
+        boundary_conditions=(; constrained_nodes=[1],constrained_local_dofs=collect(1:6))
+    )
+    # Assumed-mode pylon: first moments and cross inertias from chang_model_parameters.jl
+    propellers = [
+        (;
+            attachment_node=parameters.prop_attach_nodes[index],
+            radius=parameters.R_prop,
+            mass=parameters.mP_prop,
+            spin_inertia=parameters.Ix_prop,
+            pitch_inertia=parameters.Inθ_prop,
+            yaw_inertia=parameters.Inψ_prop,
+            pitch_stiffness=parameters.Kθ_prop,
+            yaw_stiffness=parameters.Kψ_prop,
+            damping_ratio=parameters.ξ_prop,
+            pitch_first_moment=parameters.SθP_prop,
+            yaw_first_moment=parameters.SψP_prop,
+            pitch_cross_inertia=parameters.IθαP_prop,
+            yaw_cross_inertia=parameters.IψγP_prop,
+            wing_pitch_first_moment=parameters.SαP_prop,
+            wing_yaw_first_moment=parameters.SγP_prop,
+            wing_pitch_inertia=parameters.IαP_prop,
+            wing_yaw_inertia=parameters.IγP_prop,
+            speed_model=:fixed_omega,
+            omega_rad_s=parameters.Ω
+        )
+        for index = 1:parameters.Npropellers
+    ]
+    operating_condition = (; freestream_speed=parameters.Vinf)
+    return (; wing,propellers,operating_condition)
+end
+
+function assemble_structural_model(parameters)
+    case = chang_structural_case(parameters)
+    return assemble_wing_propeller_structure(case.wing,case.propellers,case.operating_condition)
+end
+
+"""Sectional stiffness matrix [EA, EIz, EIzy, EIy, GJ] of the Chang tables at a normalized span station."""
+chang_constitutive_matrix_at_eta(distribution,eta) =
+    beam_constitutive_matrix(chang_wing_stiffness(distribution),eta,[0.0,1.0],1)
 
 """
     chang_wing_modal_frequencies(structural; number_of_modes=6)
@@ -90,9 +100,9 @@ uses `u_span`.
 function chang_wing_modal_analysis(structural; number_of_modes::Int=6)
     number_of_modes > 0 || throw(ArgumentError("number_of_modes must be positive"))
     ndof = structural.dofs_per_node
-    wingFreeDOFs = (ndof+1):size(structural.Ms_W,1)
-    wingMass = Symmetric(structural.Ms_W[wingFreeDOFs,wingFreeDOFs])
-    wingStiffness = Symmetric(structural.Ks_W[wingFreeDOFs,wingFreeDOFs])
+    wingFreeDOFs = (ndof+1):size(structural.M_wing,1)
+    wingMass = Symmetric(structural.M_wing[wingFreeDOFs,wingFreeDOFs])
+    wingStiffness = Symmetric(structural.K_wing[wingFreeDOFs,wingFreeDOFs])
     solution = eigen(wingStiffness,wingMass)
     positive_indices = findall(>(0.0),real.(solution.values))
     positive_indices = positive_indices[sortperm(real.(solution.values[positive_indices]))]

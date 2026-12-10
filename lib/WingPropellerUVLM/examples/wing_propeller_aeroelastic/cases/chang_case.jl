@@ -56,26 +56,10 @@ function chang_case(
     )
     config = ChangAeroelastic.load_chang_configuration(configuredDefaults; env)
     parameters = ChangAeroelastic.build_chang_model_parameters(config)
-    distribution = parameters.wing_stiffness_distribution
-    wing = (;
-        span_nodes=parameters.span_nodes,
-        stiffness=(;
-            EA=(; eta=distribution.eta,values=distribution.EA),
-            EI_in_plane=(; eta=distribution.eta,values=distribution.EIz),
-            EI_out_of_plane=(; eta=distribution.eta,values=distribution.EIy),
-            EI_coupling=(; eta=distribution.eta,values=distribution.EIzy),
-            GJ=(; eta=distribution.eta,values=distribution.GJ)
-        ),
-        mass_model=:lumped_nodal,
-        inertia=(; spatial_inertia_blocks=parameters.spatial_inertia_node_blocks),
-        damping=(;
-            global_stiffness_coefficient=2parameters.stiffness_damping_ratio /
-                                         parameters.stiffness_damping_reference_omega,
-        ),
-        boundary_conditions=(;
-            constrained_nodes=[1],
-            constrained_local_dofs=collect(1:6)
-        ),
+    # Structural wing and propellers (assumed-mode pylon) as in chang_linear_aeroelastic;
+    # here the wing gains its aerodynamic geometry and the rotors a constant advance ratio.
+    structural = ChangAeroelastic.chang_structural_case(parameters)
+    wing = merge(structural.wing,(;
         geometry=(;
             root_chord=config.wing.root_chord_m,
             tip_chord=config.wing.tip_chord_m,
@@ -83,7 +67,7 @@ function chang_case(
             xle_tip=parameters.xle[2],
             elastic_axis_fraction=config.aerodynamic.elastic_axis_fraction
         )
-    )
+    ))
 
     trimAngularSpeed = config.propeller.rotation_rpm * 2pi / 60
     referenceAdvanceRatio = pi * config.propeller.trim_speed_mps /
@@ -93,33 +77,16 @@ function chang_case(
         "propeller_advance_ratio must be finite and nonzero"
     ))
     propellers = [
-        (;
-            attachment_node=parameters.prop_attach_nodes[index],
-            radius=parameters.R_prop,
+        merge(propeller,(;
             blades=parameters.Nb_prop,
             blade_chord=parameters.c_prop,
             radial_panels=parameters.ns_prop,
             chordwise_panels=parameters.nc_prop,
             blade_twists=copy(parameters.blade_twists_prop),
-            mass=parameters.mP_prop,
-            spin_inertia=parameters.Ix_prop,
-            pitch_inertia=parameters.Inθ_prop,
-            yaw_inertia=parameters.Inψ_prop,
-            pitch_stiffness=parameters.Kθ_prop,
-            yaw_stiffness=parameters.Kψ_prop,
-            damping_ratio=parameters.ξ_prop,
-            pitch_first_moment=parameters.SθP_prop,
-            yaw_first_moment=parameters.SψP_prop,
-            pitch_cross_inertia=parameters.IθαP_prop,
-            yaw_cross_inertia=parameters.IψγP_prop,
-            wing_pitch_first_moment=parameters.SαP_prop,
-            wing_yaw_first_moment=parameters.SγP_prop,
-            wing_pitch_inertia=parameters.IαP_prop,
-            wing_yaw_inertia=parameters.IγP_prop,
             speed_model=:constant_advance_ratio,
             advance_ratio
-        )
-        for index = 1:parameters.Npropellers
+        ))
+        for propeller in structural.propellers
     ]
     operating_condition = (;
         freestream_speed=parameters.Vinf,

@@ -166,7 +166,8 @@ small coupling term.
 **Comparison with Chang et al.** The reference values are those of Chang et al. as
 reproduced in Santos, Marques and Riso (VFS Forum 82, 2026), Tables 2 and 3. The case is a
 single propeller at 83% semispan, 30 elements, with a non-rotating propeller. Script:
-`validation/compare_theta_chord_fix_frequencies.jl`. Output:
+`validation/compare_theta_chord_fix_frequencies.jl` (removed with the pre-fix element;
+available in git at tag `pre-cleanup-2026-12-10`). Output:
 `output/twin_propeller/theta_chord_fix_comparison/frequencies_vs_chang.md`.
 
 | Mode | Chang | Paper (present) | Old element | err % | Corrected | err % |

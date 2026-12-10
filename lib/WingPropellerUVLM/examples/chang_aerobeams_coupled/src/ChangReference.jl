@@ -13,7 +13,8 @@ module ChangReference
 using LinearAlgebra
 using StaticArrays
 using WingPropellerUVLM:
-    Uniform,Freestream,Reference,get_nodal_properties_chang,linear_interpolate_1d
+    Uniform,Freestream,Reference,get_nodal_properties_chang,linear_interpolate_1d,
+    assemble_wing_propeller_structure,beam_constitutive_matrix
 
 export resolve_chang_reference,build_chang_reference,
     ChangReferenceModel,chang_constitutive_matrix_at_eta,chang_wing_modal_frequencies

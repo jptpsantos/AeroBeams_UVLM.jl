@@ -8,15 +8,6 @@ include("general_structural_assembly.jl")
 include("migration_core.jl")
 include("efficiency_regressions.jl")
 
-include(joinpath(
-    @__DIR__,
-    "..",
-    "examples",
-    "chang_linear_aeroelastic",
-    "src",
-    "chang_structural_matrices.jl"
-))
-
 @testset "WingPropellerUVLM" begin
     @testset "Propeller grid" begin
         twists = zeros(5)
@@ -420,22 +411,15 @@ include(joinpath(
         @test correction_short.displacement != correction_long.displacement
     end
 
-    @testset "Chang point-mass parallel-axis correction" begin
+    @testset "Nodal point-mass parallel-axis correction" begin
         mass = 2.0
         center_of_mass_inertia = Matrix(Diagonal([100.0,110.0,120.0]))
         offset = [0.4,-0.2,0.1]
-        skew_offset = chang_tilde(offset)
-        corrected = chang_point_mass_matrix(mass,center_of_mass_inertia,offset)
-        legacy = chang_point_mass_matrix(
-            mass,
-            center_of_mass_inertia,
-            offset;
-            inertia_reference=:beam_axis
-        )
+        skew_offset = [0.0 -offset[3] offset[2]; offset[3] 0.0 -offset[1]; -offset[2] offset[1] 0.0]
+        corrected = nodal_spatial_inertia(mass,center_of_mass_inertia,offset)
 
         @test corrected[4:6,4:6] ≈
               center_of_mass_inertia - mass .* (skew_offset * skew_offset)
-        @test legacy[4:6,4:6] == center_of_mass_inertia
         @test corrected ≈ corrected'
 
         translational_velocity = [1.2,-0.5,0.7]
@@ -447,12 +431,7 @@ include(joinpath(
             0.5 * dot(angular_velocity,center_of_mass_inertia * angular_velocity)
         @test 0.5 * dot(generalized_velocity,corrected * generalized_velocity) ≈
               expected_kinetic_energy
-        @test_throws ArgumentError chang_point_mass_matrix(
-            mass,
-            center_of_mass_inertia,
-            offset;
-            inertia_reference=:unknown
-        )
+        @test_throws ArgumentError nodal_spatial_inertia(-mass,center_of_mass_inertia,offset)
     end
 
     @testset "Smooth pulse excitation" begin

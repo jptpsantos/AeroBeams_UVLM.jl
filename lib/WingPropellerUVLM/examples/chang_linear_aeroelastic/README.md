@@ -263,7 +263,7 @@ The `wing.symmetric` setting controls wing image symmetry:
 symmetric = true,  # Inside the wing tuple: false disables wing image symmetry.
 ```
 
-The main solver and the archived `run_chang_core_convergence.jl` read this setting.
+The main solver reads this setting.
 The independent convergence workflow defines `physical.wing_symmetric` in
 `studies/convergence/chang_convergence_aerodynamic.jl`; its aeroelastic stage
 inherits the saved aerodynamic setting.

@@ -43,10 +43,9 @@ function ReducedRotor(reference,ip::Integer; spin_scale::Real=1.0,
     include_stiffness_damping::Bool=true)
     p,s = reference.parameters,reference.structural
     1 <= ip <= p.Npropellers || throw(ArgumentError("invalid propeller index $ip"))
-    nodes = s.attach_dofs_all[ip]
     rel = (2ip-1):(2ip)
     # Individual attachment inertia comes from physical parameters rather than
-    # Gs_W[nodes,nodes], which can contain another rotor at a coincident node.
+    # the assembled M_attached block, which can contain another rotor at a coincident node.
     A = zeros(6,6)
     A[1,1] = A[2,2] = A[3,3] = p.mP_prop
     A[3,4] = A[4,3] = p.SαP_prop
@@ -54,18 +53,19 @@ function ReducedRotor(reference,ip::Integer; spin_scale::Real=1.0,
     A[4,4],A[6,6] = p.IαP_prop,p.IγP_prop
     B = [0.0 0.0 p.SθP_prop p.IθαP_prop 0.0 0.0;
         -p.SψP_prop 0.0 0.0 0.0 0.0 p.IψγP_prop]
-    M_S = [A B'; B Matrix(s.Ms_P[rel,rel])]
+    M_S = [A B'; B Matrix(s.M_propeller[rel,rel])]
     R_U_S = [0.0 1.0 0.0; 1.0 0.0 0.0; 0.0 0.0 -1.0]
     Q = zeros(8,8)
     Q[1:3,1:3] .= R_U_S
     Q[4:6,4:6] .= R_U_S
     Q[7:8,7:8] .= Matrix{Float64}(I,2,2)
     M0 = Q * M_S * Q'
-    K = Matrix(s.Ks_P[rel,rel])
-    Cref = Matrix(s.Cs_P[rel,rel])
+    K = Matrix(s.K_propeller[rel,rel])
+    Cref = Matrix(s.C_propeller[rel,rel])
     D = (Cref + Cref') / 2
     if include_stiffness_damping
-        D += s.stiffness_damping_coefficient * K
+        # Global stiffness-proportional Rayleigh coefficient β = 2ξ/ω_ref
+        D += 2.0 * p.stiffness_damping_ratio / p.stiffness_damping_reference_omega * K
     end
     mass = Float64(p.mP_prop)
     mass > 0 || throw(ArgumentError("reduced support mass must be positive"))

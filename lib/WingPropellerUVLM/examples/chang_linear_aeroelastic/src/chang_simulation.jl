@@ -173,8 +173,7 @@ function report_and_validate_structural_model(
         "$(round.(diagnostics.wing_modal_frequencies_hz,digits = 4))"
     )
     println(
-        "Structural discretization: mass=$(structural.mass_model), " *
-        "stiffness=$(structural.stiffness_model)"
+        "Structural discretization: mass=$(structural.mass_model), stiffness=distributed (shared assembly)"
     )
     println(
         "Structural checks: min eig(M)=$(diagnostics.minimum_mass_eigenvalue), " *

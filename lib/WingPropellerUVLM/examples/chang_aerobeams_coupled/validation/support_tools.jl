@@ -53,11 +53,11 @@ const R_U_S = [0.0 1.0 0.0; 1.0 0.0 0.0; 0.0 0.0 -1.0]
 """Linear M, G (gyro + damping), K on Chang's free wing DOFs + 2 per rotor (S axes)."""
 function linear_support_model(cp)
     s,p = cp.reference.structural,cp.reference.parameters
-    NDOF,ndof = size(s.Ks_W,1),p.ndof
+    NDOF,ndof = size(s.K_wing,1),p.ndof
     n = NDOF + 2length(cp.rotors)
     M,G,K = zeros(n,n),zeros(n,n),zeros(n,n)
-    M[1:NDOF,1:NDOF] .= s.Ms_W
-    K[1:NDOF,1:NDOF] .= s.Ks_W
+    M[1:NDOF,1:NDOF] .= s.M_wing
+    K[1:NDOF,1:NDOF] .= s.K_wing
     Q = zeros(8,8)
     Q[1:3,1:3] .= R_U_S
     Q[4:6,4:6] .= R_U_S
