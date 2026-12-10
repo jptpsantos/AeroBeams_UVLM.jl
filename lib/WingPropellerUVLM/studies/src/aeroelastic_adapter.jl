@@ -91,7 +91,7 @@ function validate_elastic(s,selection)
         hi < 3selection.physical.rpm / c.azimuth_deg || error("Damping frequency band reaches Nyquist")
         # Full explicit configuration validation before any costly simulation.
         defaults = model_defaults(selection.physical,selection.core_mode,c,s,s.output_directory)
-        Model.ChangAeroelastic.load_chang_configuration(defaults; env=Dict{String,String}())
+        Model.ChangAeroelastic.load_chang_configuration(defaults)
     end
     return cases
 end
@@ -140,7 +140,7 @@ end
 function aeroelastic_case(c,s,selection,directory)
     mkpath(directory)
     defaults = model_defaults(selection.physical,selection.core_mode,c,s,directory)
-    config = Model.ChangAeroelastic.load_chang_configuration(defaults; env=Dict{String,String}())
+    config = Model.ChangAeroelastic.load_chang_configuration(defaults)
     save_toml(joinpath(directory,"resolved_configuration.toml"),config)
     log = joinpath(directory,"run.log")
     run = open(log,"w") do io

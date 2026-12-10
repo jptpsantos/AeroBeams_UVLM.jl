@@ -48,7 +48,7 @@ end
 
 function main()
     BLAS.set_num_threads(1)
-    config = C.load_chang_configuration(; env=Dict{String,String}())
+    config = C.load_chang_configuration()
     model = C.build_chang_model(config)
     workspace = C.build_chang_workspace(model)
     populate_wakes!(model,workspace)

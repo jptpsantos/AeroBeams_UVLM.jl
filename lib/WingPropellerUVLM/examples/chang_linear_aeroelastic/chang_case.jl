@@ -1,7 +1,7 @@
 # Chang wing–propeller case: reference settings. The main parameters can be
 # changed in run_chang_linear_aeroelastic.jl without editing this file.
 # Lengths are in metres, time in seconds, and angles in degrees.
-# CHANG_* environment variables override these defaults when set (e.g. by sweeps).
+# Scripts change these values with override_settings before load_chang_configuration.
 # nothing selects an automatic value where explained below.
 
 # Return a fresh set of editable defaults for one Chang case.

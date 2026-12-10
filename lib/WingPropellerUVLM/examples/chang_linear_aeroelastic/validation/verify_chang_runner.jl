@@ -2,20 +2,30 @@ using Test,DelimitedFiles
 
 const EXAMPLE = normpath(joinpath(@__DIR__,".."))
 
+# Run the script itself, with a small single-propeller case set in its parameters
+function run_small_runner(directory)
+    script = read(joinpath(EXAMPLE,"run_chang_linear_aeroelastic.jl"),String)
+    for (name,value) in ("placement" => ":single","wingSpanwisePanels" => "4",
+        "wingChordwisePanels" => "2","propellerRadialPanels" => "2",
+        "propellerChordwisePanels" => "2","wakeWingChords" => "0.1",
+        "wakePropellerRevolutions" => "0.05","endTime" => "0.001","plotResults" => "false",
+        "animateWake" => "false","outputDirectory" => repr(directory))
+        line = Regex("^$name = nothing","m")
+        occursin(line,script) || error("run_chang_linear_aeroelastic.jl has no parameter $name")
+        script = replace(script,line => "$name = $value")
+    end
+    sandbox = Module(:ChangRunner)
+    Core.eval(sandbox,:(include(path) = Base.include($sandbox,path)))
+    Base.include_string(sandbox,script,joinpath(EXAMPLE,"run_chang_linear_aeroelastic.jl"))
+    return sandbox
+end
+
 @testset "Primary runner and dependency-free organized exports" begin
     mktempdir() do directory
-        withenv(
-            "CHANG_WING_SPAN_PANELS" => "4","CHANG_WING_CHORD_PANELS" => "2",
-            "CHANG_PROP_RADIAL_PANELS" => "2","CHANG_PROP_CHORD_PANELS" => "2",
-            "CHANG_WAKE_ROWS_WING" => "2","CHANG_WAKE_ROWS_PROPELLER" => "2",
-            "CHANG_END_TIME_S" => "0.001","CHANG_PLOT_RESULTS" => "false",
-            "CHANG_ANIMATE_WAKE" => "false","CHANG_OUTPUT_DIR" => directory
-        ) do
-            include(joinpath(EXAMPLE,"run_chang_linear_aeroelastic.jl"))
-        end
-        # The include defines these globals in a newer Julia world.
-        run = Base.invokelatest(() -> chang_run)
-        export_history = Base.invokelatest(() -> export_chang_organized_history)
+        sandbox = run_small_runner(directory)
+        run = Base.invokelatest(getproperty,sandbox,:problem)
+        export_history = Base.invokelatest(getproperty,sandbox,:export_chang_organized_history)
+        @test run.config.wake.maximum_rows_wing >= 1
         @test run.results.validation_passed
         single = Base.invokelatest(export_history,run)
         @test dirname(single.csv_path) == joinpath(directory,"multi_prop")

@@ -13,10 +13,11 @@ using WingPropellerUVLM:
     structural_integration_parameters,PartitionedCouplingOptions,
     loose_explicit_aeroelastic_step,partitioned_aeroelastic_step,smooth_hann_pulse_load
 using WingPropellerUVLM: add_direct_node_wrench!,assemble_wing_propeller_structure,beam_constitutive_matrix
+using WingPropellerUVLM: given_settings,override_settings
 import WingPropellerUVLM: solve!
 import WingPropellerUVLM as W
 
-export chang_case_defaults,load_chang_configuration,ChangModel,
+export chang_case_defaults,load_chang_configuration,given_settings,override_settings,ChangModel,
     chang_isolated_wing_case_defaults,load_chang_isolated_wing_configuration,
     build_chang_model,build_chang_workspace,ChangProblem,create_ChangProblem,solve!,
     assemble_structural_model,update_aero_geometry_for_state!,
@@ -40,12 +41,10 @@ function chang_isolated_wing_case_defaults()
     return Base.invokelatest(constructor,chang_case_defaults())
 end
 
-function load_chang_isolated_wing_configuration(
-    defaults=chang_isolated_wing_case_defaults(); env=ENV
-)
-    isempty(defaults.propeller.attachment_eta) ||
+function load_chang_isolated_wing_configuration(settings=chang_isolated_wing_case_defaults())
+    isempty(settings.propeller.attachment_eta) ||
         error("The isolated-wing variant must have no propeller attachments")
-    return load_chang_configuration(defaults; env)
+    return load_chang_configuration(settings)
 end
 include("chang_configuration.jl")
 include("chang_model_parameters.jl")

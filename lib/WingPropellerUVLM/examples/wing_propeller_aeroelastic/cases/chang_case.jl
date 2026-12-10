@@ -13,7 +13,7 @@ end
 # Return a fresh set of editable settings for one Chang case.
 function chang_case_defaults()
     # Select one placement. B is the outboard station at 83% semispan.
-    placement = :BD  # :single, :BF, :BE, or :BD
+    placement = :single  # :single, :BF, :BE, or :BD
 
     attachmentEta = (
         single=[0.83],
@@ -168,7 +168,7 @@ function create_Chang(parameters=chang_case_defaults();
         simulation=merge(linear.simulation,parameters.simulation,
             (; impulse_propeller_indices=[length(attachment_eta)])),
         aerodynamic=merge(linear.aerodynamic,parameters.aerodynamic),
-        structural=parameters.structural)); env=Dict{String,String}())
+        structural=parameters.structural)))
     chang = ChangAeroelastic.build_chang_model_parameters(config)
 
     # Structural wing and propellers (assumed-mode pylon) as in chang_linear_aeroelastic;

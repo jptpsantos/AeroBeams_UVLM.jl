@@ -8,7 +8,7 @@ using .ChangAeroelastic
 BLAS.set_num_threads(1)
 
 function main()
-    config = load_chang_configuration(; env=Dict{String,String}())
+    config = load_chang_configuration()
     model = build_chang_model(config)
     p,s = model.parameters,model.structural
     p.Npropellers == 2 || error("This audit requires exactly two propellers")

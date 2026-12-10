@@ -12,8 +12,7 @@ using .ChangAeroelastic: build_chang_model_parameters,assemble_structural_model,
     chang_structural_diagnostics,chang_wing_modal_analysis
 
 # The published-frequency tolerance was established for 30 beam elements.
-environment = merge(Dict(ENV),Dict("CHANG_WING_SPAN_PANELS" => "30"))
-config = load_chang_configuration(; env=environment)
+config = load_chang_configuration(override_settings(chang_case_defaults(); wing=(; spanwise_panels=30)))
 parameters = build_chang_model_parameters(config)
 structural = assemble_structural_model(parameters)
 (;
