@@ -4,7 +4,6 @@
 #
 # A parameter left as nothing takes the reference value of chang_case.jl.
 # Lengths in metres, time in seconds, angles in degrees, moments in N m.
-# CHANG_* environment variables are not read by this script.
 
 if !isdefined(@__MODULE__,:ChangAeroelastic) ||
    !isdefined(ChangAeroelastic,:load_chang_configuration)
@@ -62,6 +61,7 @@ couplingIterations = nothing
 couplingRelaxation = nothing
 
 # Output
+outputDirectory = nothing # Default: output/ next to this script.
 outputLabel = nothing
 plotResults = nothing
 animateWake = nothing
@@ -83,8 +83,9 @@ settings = override_settings(settings;
     integration=(; time_integrator=timeIntegrator,newmark_alpha=newmarkAlpha,rho_inf=rhoInfinity),
     coupling=(; scheme=couplingScheme,maximum_iterations=couplingIterations,
         relaxation=couplingRelaxation),
-    output=(; label=outputLabel,plot_results=plotResults,animate_wake=animateWake))
-config = load_chang_configuration(settings; env=Dict{String,String}())
+    output=(; directory=outputDirectory,label=outputLabel,plot_results=plotResults,
+        animate_wake=animateWake))
+config = load_chang_configuration(settings)
 
 # Twin placements: label the output files with placement, speed, RPM and interaction
 eta = sort(config.propeller.attachment_eta)

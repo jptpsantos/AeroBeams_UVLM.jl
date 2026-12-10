@@ -1,15 +1,24 @@
 # Run a short case, then verify aerodynamic load transfer by virtual work.
+# A script including this file may define auditSettings, auditPropellerPitch and
+# auditPropellerYaw (degrees) first; otherwise the values below apply.
 
 const EXAMPLE_DIR = normpath(joinpath(@__DIR__,".."))
-get!(ENV,"CHANG_PLOT_RESULTS","false")
-get!(ENV,"CHANG_ANIMATE_WAKE","false")
-get!(ENV,"CHANG_END_TIME_S","0.01")
-get!(ENV,"CHANG_WING_SPAN_PANELS","4")
-get!(ENV,"CHANG_WING_CHORD_PANELS","2")
-get!(ENV,"CHANG_PROP_RADIAL_PANELS","2")
-get!(ENV,"CHANG_PROP_CHORD_PANELS","2")
-get!(ENV,"CHANG_OUTPUT_DIR",joinpath(EXAMPLE_DIR,"output","validation","virtual_work"))
-include(joinpath(EXAMPLE_DIR,"run_chang_linear_aeroelastic.jl"))
+if !isdefined(@__MODULE__,:ChangAeroelastic)
+    include(joinpath(EXAMPLE_DIR,"src","ChangAeroelastic.jl"))
+end
+using .ChangAeroelastic
+
+if !@isdefined(auditSettings)
+    auditSettings = override_settings(chang_case_defaults();
+        wing=(; spanwise_panels=4,chordwise_panels=2),
+        propeller=(; radial_panels=2,chordwise_panels=2),
+        simulation=(; end_time_s=0.01),
+        output=(; plot_results=false,animate_wake=false,
+            directory=joinpath(EXAMPLE_DIR,"output","validation","virtual_work")))
+end
+@isdefined(auditPropellerPitch) || (auditPropellerPitch = nothing)
+@isdefined(auditPropellerYaw) || (auditPropellerYaw = nothing)
+chang_run = solve!(create_ChangProblem(load_chang_configuration(auditSettings)))
 
 using LinearAlgebra
 using StaticArrays
@@ -28,17 +37,11 @@ elastic_axis_fraction = model.aerodynamic_options.elastic_axis_fraction
 
 base_state = copy(solution.displacement_history[solution.last_step+1])
 base_time = t[solution.last_step+1]
-if haskey(ENV,"CHANG_AUDIT_PROP_PITCH_DEG")
-    base_state[ndof_wing_free+1] = deg2rad(parse(
-        Float64,
-        ENV["CHANG_AUDIT_PROP_PITCH_DEG"]
-    ))
+if !isnothing(auditPropellerPitch)
+    base_state[ndof_wing_free+1] = deg2rad(auditPropellerPitch)
 end
-if haskey(ENV,"CHANG_AUDIT_PROP_YAW_DEG")
-    base_state[ndof_wing_free+2] = deg2rad(parse(
-        Float64,
-        ENV["CHANG_AUDIT_PROP_YAW_DEG"]
-    ))
+if !isnothing(auditPropellerYaw)
+    base_state[ndof_wing_free+2] = deg2rad(auditPropellerYaw)
 end
 base_kinematics = update_aero_geometry_for_state!(model,workspace,base_state,base_time)
 generalized_load = assemble_structural_aero_load!(model,workspace,base_kinematics)

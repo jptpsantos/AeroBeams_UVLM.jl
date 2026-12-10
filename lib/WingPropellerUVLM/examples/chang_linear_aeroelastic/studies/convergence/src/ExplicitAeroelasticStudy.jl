@@ -69,7 +69,7 @@ function Convergence.validate_elastic(s::ExplicitAeroelasticSettings,selection)
     for c in cases
         d.frequency_band_hz[2] < 3p.rpm / c.azimuth_deg || error("Damping frequency band reaches Nyquist")
         defaults = Convergence.model_defaults(p,selection.core_mode,c,s,s.output_directory)
-        Convergence.Model.ChangAeroelastic.load_chang_configuration(defaults; env=Dict{String,String}())
+        Convergence.Model.ChangAeroelastic.load_chang_configuration(defaults)
     end
     return cases
 end

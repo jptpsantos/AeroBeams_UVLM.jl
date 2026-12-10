@@ -5,7 +5,7 @@ function create_ChangModel(settings::NamedTuple)
     Convergence.load_model()
     moduleRef = Convergence.Model.ChangAeroelastic
     config =
-        Base.invokelatest(moduleRef.load_chang_configuration,legacy_case_settings(settings); env=Dict{String,String}())
+        Base.invokelatest(moduleRef.load_chang_configuration,legacy_case_settings(settings))
     return Base.invokelatest(moduleRef.build_chang_model,config)
 end
 legacy_case_settings(settings::NamedTuple) = translate_settings(settings,

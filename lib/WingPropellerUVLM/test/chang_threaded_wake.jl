@@ -139,19 +139,13 @@ end
 
 function small_configuration(directory)
     defaults = C.chang_case_defaults()
-    defaults = merge(defaults,(; excitation=merge(defaults.excitation,
-        (; impulse_start_s=0.003,impulse_duration_s=0.002,impulse_magnitude_nm=1.0))))
-    return C.load_chang_configuration(
-        defaults;
-        env=Dict(
-            "CHANG_WING_SPAN_PANELS" => "4","CHANG_WING_CHORD_PANELS" => "2",
-            "CHANG_PROP_RADIAL_PANELS" => "2","CHANG_PROP_CHORD_PANELS" => "2",
-            "CHANG_WAKE_ROWS_WING" => "3","CHANG_WAKE_ROWS_PROPELLER" => "4",
-            "CHANG_END_TIME_S" => "0.01","CHANG_AZIMUTH_STEP_DEG" => "5",
-            "CHANG_PLOT_RESULTS" => "false","CHANG_ANIMATE_WAKE" => "false",
-            "CHANG_OUTPUT_DIR" => directory
-        )
-    )
+    return C.load_chang_configuration(C.override_settings(defaults;
+        excitation=(; impulse_start_s=0.003,impulse_duration_s=0.002,impulse_magnitude_nm=1.0),
+        wing=(; spanwise_panels=4,chordwise_panels=2),
+        propeller=(; radial_panels=2,chordwise_panels=2),
+        wake=(; maximum_rows_wing=3,maximum_rows_propeller=4),
+        simulation=(; end_time_s=0.01,azimuth_step_deg=5),
+        output=(; plot_results=false,animate_wake=false,directory)))
 end
 
 @testset "Per-propeller wake capacities" begin

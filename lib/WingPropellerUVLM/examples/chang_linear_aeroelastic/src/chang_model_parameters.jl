@@ -780,7 +780,7 @@ function build_chang_model_parameters(config)
     # ### Simulation environment and time grid
     azimutalStepDeg = config.simulation.azimuth_step_deg
     tEnd = config.simulation.end_time_s
-    tEnd > 0 || error("CHANG_END_TIME_S must be positive")
+    tEnd > 0 || error("Simulation end time must be positive")
     tStep = Npropellers == 0 ? config.simulation.time_step_s :
             (azimutalStepDeg * pi / 180) / Ω
     t = range(0.0,tEnd,step=tStep)

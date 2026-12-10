@@ -180,7 +180,7 @@ function case_configuration(case,directory)
         aerodynamic=merge(defaults.aerodynamic,(core_radius_m=radius,)),
         wake=merge(defaults.wake,(maximum_rows_wing=wingRows,)),
         output=merge(defaults.output,(directory=directory,label=label))))
-    return load_chang_configuration(settings;env=Dict{String,String}())
+    return load_chang_configuration(settings)
 end
 
 # Fit shared modal frequencies and growth rates to the four pylon-relative

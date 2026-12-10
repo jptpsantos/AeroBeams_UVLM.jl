@@ -1,55 +1,14 @@
 # Resolve all case settings once. Simulation and model functions consume the
-# returned configuration and never consult ENV or chang_case.jl themselves.
+# returned configuration and never read chang_case.jl themselves.
 
-function environment_value(name::AbstractString,default,aliases::AbstractString...; env=ENV)
-    candidates = (name,aliases...)
-    key = findfirst(candidate -> haskey(env,candidate),candidates)
-    return isnothing(key) ? string(default) : env[candidates[key]]
-end
+typed_value(::Type{Symbol},value) = Symbol(lowercase(string(value)))
+typed_value(::Type{String},value) = string(value)
+typed_value(::Type{T},value) where {T} = convert(T,value)
 
-function environment_flag(name,default::Bool,aliases::AbstractString...; env=ENV)
-    raw = lowercase(strip(environment_value(name,default,aliases...; env)))
-    raw in ("1","true","yes","on") && return true
-    raw in ("0","false","no","off") && return false
-    error("$name must be true/false, yes/no, on/off, or 1/0")
-end
-
-function environment_number(::Type{T},name,default,aliases::AbstractString...; env=ENV) where {T<:Real}
-    raw = environment_value(name,default,aliases...; env)
-    value = tryparse(T,raw)
-    isnothing(value) && error("$name must be a valid $T value, received '$raw'")
-    return value
-end
-
-"""Read an optional number; the literal `nothing` selects the alternative mode."""
-function environment_optional_number(::Type{T},name,default; env=ENV) where {T<:Real}
-    raw = strip(environment_value(name,default; env))
-    lowercase(raw) == "nothing" && return nothing
-    value = tryparse(T,raw)
-    isnothing(value) && error("$name must be a valid $T value or nothing, received '$raw'")
-    return value
-end
-
-environment_symbol(name,default,aliases::AbstractString...; env=ENV) =
-    Symbol(lowercase(strip(environment_value(name,default,aliases...; env))))
-
-"""Apply typed overrides; numeric parsing stays stable when a default is written as an integer."""
-function environment_overrides(defaults::NamedTuple,bindings::NamedTuple,env)
-    overrides = map(keys(bindings)) do field
-        T,names = first(bindings[field]),Base.tail(bindings[field])
-        default = defaults[field]
-        value = if T == Bool
-            environment_flag(names[1],default,names[2:end]...; env)
-        elseif T <: Real
-            environment_number(T,names[1],default,names[2:end]...; env)
-        elseif T == Symbol
-            environment_symbol(names[1],default,names[2:end]...; env)
-        else
-            environment_value(names[1],default,names[2:end]...; env)
-        end
-        return value
-    end
-    return merge(defaults,NamedTuple{keys(bindings)}(overrides))
+"""Convert the listed fields to their types, e.g. an airspeed written as 82 becomes 82.0."""
+function typed_settings(settings::NamedTuple,types::NamedTuple)
+    values = map(field -> typed_value(types[field],settings[field]),keys(types))
+    return merge(settings,NamedTuple{keys(types)}(values))
 end
 
 """Rotor angular speed at the case airspeed, preserving the specified advance ratio."""
@@ -60,167 +19,90 @@ function chang_rotor_angular_speed(config)
 end
 
 """
-    load_chang_configuration(defaults=chang_case_defaults(); env=ENV)
+    load_chang_configuration(settings=chang_case_defaults())
 
-Return one complete nested NamedTuple containing the active case. Resolve all
-CHANG_* overrides and automatic values here; `env=Dict{String,String}()` uses
-only the supplied defaults. Each call owns its vector settings. To change a
-case programmatically, merge changes into defaults before calling this loader.
+Return one complete nested NamedTuple containing the active case: the given
+settings plus the derived wake rows, impulse start, output path and damping
+reference frequency. Each call owns its vector settings. To change a case,
+merge changes into the settings (e.g. with `override_settings`) before calling
+this loader.
 """
-function load_chang_configuration(defaults=chang_case_defaults(); env=ENV)
-    defaults = deepcopy(defaults)
-    wing = environment_overrides(defaults.wing,
-        (
-            symmetric=(Bool,"CHANG_WING_SYMMETRIC"),
-            spanwise_panels=(Int,"CHANG_WING_SPAN_PANELS"),
-            chordwise_panels=(Int,"CHANG_WING_CHORD_PANELS")
-        ),env)
-    propeller = environment_overrides(defaults.propeller,
-        (
-            radial_panels=(Int,"CHANG_PROP_RADIAL_PANELS"),
-            chordwise_panels=(Int,"CHANG_PROP_CHORD_PANELS"),
-            rotation_rpm=(Float64,"CHANG_ROTATION_RPM"),
-            trim_speed_mps=(Float64,"CHANG_TRIM_SPEED_MPS")
-        ),env)
-    simulation = environment_overrides(defaults.simulation,
-        (
-            freestream_speed_mps=(Float64,"CHANG_SPEED_MPS","CHANG_FREESTREAM_SPEED_MPS"),
-            angle_of_attack_deg=(Float64,"CHANG_AOA_DEG"),
-            sideslip_deg=(Float64,"CHANG_SIDESLIP_DEG"),
-            azimuth_step_deg=(Float64,"CHANG_AZIMUTH_STEP_DEG"),
-            end_time_s=(Float64,"CHANG_END_TIME_S"),
-            interaction_on=(Bool,"CHANG_INTERACTION"),
-            near_field_force_model=(Symbol,"CHANG_NEAR_FIELD_FORCE_MODEL"),
-            propeller_moment_projection=(Symbol,"CHANG_PROP_MOMENT_PROJECTION")
-        ),env)
+function load_chang_configuration(settings=chang_case_defaults())
+    settings = deepcopy(settings)
+    wing = typed_settings(settings.wing,(; symmetric=Bool,spanwise_panels=Int,chordwise_panels=Int))
+    propeller = typed_settings(settings.propeller,(; radial_panels=Int,chordwise_panels=Int,
+        rotation_rpm=Float64,trim_speed_mps=Float64))
+    simulation = typed_settings(settings.simulation,(; freestream_speed_mps=Float64,
+        angle_of_attack_deg=Float64,sideslip_deg=Float64,azimuth_step_deg=Float64,
+        end_time_s=Float64,interaction_on=Bool,near_field_force_model=Symbol,
+        propeller_moment_projection=Symbol))
     isolated_wing = isempty(propeller.attachment_eta)
     if isolated_wing
-        simulation = merge(
-            simulation,
-            (;
-                time_step_s=environment_number(
-                    Float64,"CHANG_TIME_STEP_S",defaults.simulation.time_step_s; env
-                ),
-            )
-        )
+        simulation = typed_settings(simulation,(; time_step_s=Float64))
     end
-    aerodynamic = environment_overrides(defaults.aerodynamic,
-        (
-            segment_core_factor=(Float64,"CHANG_FCORE_SEGMENT_FACTOR"),
-            chord_core_factor=(Float64,"CHANG_FCORE_CHORD_FACTOR"),
-            hub_load_arm_factor=(Float64,"CHANG_HUB_LOAD_ARM_FACTOR")
-        ),env)
-    aerodynamic = merge(
-        aerodynamic,
-        (;
-            core_radius_m=environment_optional_number(
-                Float64,"CHANG_CORE_RADIUS_M",defaults.aerodynamic.core_radius_m; env
-            ),
-        )
-    )
-    wakeDefaults = environment_overrides(defaults.wake,
-        (
-            retained_revolutions_propeller=(
-                Float64,"CHANG_WAKE_REVOLUTIONS","CHANG_WAKE_REVOLUTIONS_PROPELLER"
-            ),
-        ),env)
-    isfinite(wakeDefaults.retained_revolutions_propeller) &&
-        wakeDefaults.retained_revolutions_propeller >= 0 ||
+    aerodynamic = typed_settings(settings.aerodynamic,(; segment_core_factor=Float64,
+        chord_core_factor=Float64,hub_load_arm_factor=Float64))
+    if !isnothing(aerodynamic.core_radius_m)
+        aerodynamic = typed_settings(aerodynamic,(; core_radius_m=Float64))
+    end
+    wakeSettings = typed_settings(settings.wake,(; retained_revolutions_propeller=Float64))
+    isfinite(wakeSettings.retained_revolutions_propeller) &&
+        wakeSettings.retained_revolutions_propeller >= 0 ||
         error("Propeller retained wake revolutions must be finite and nonnegative")
     # Wing wake rows: given directly, from rows per chordwise panel (isolated
     # wing), or from the wake length in mean wing chords
-    wingRows = if !isnothing(get(wakeDefaults,:maximum_rows_wing,nothing))
-        wakeDefaults.maximum_rows_wing
-    elseif !isnothing(get(wakeDefaults,:wing_rows_per_chord_panel,nothing))
-        wakeDefaults.wing_rows_per_chord_panel * wing.chordwise_panels
+    wingRows = if !isnothing(get(wakeSettings,:maximum_rows_wing,nothing))
+        wakeSettings.maximum_rows_wing
+    elseif !isnothing(get(wakeSettings,:wing_rows_per_chord_panel,nothing))
+        wakeSettings.wing_rows_per_chord_panel * wing.chordwise_panels
     else
         timeStep = isolated_wing ? simulation.time_step_s :
                    deg2rad(simulation.azimuth_step_deg) / abs(chang_rotor_angular_speed((; propeller,simulation)))
         meanChord = (wing.root_chord_m + wing.tip_chord_m) / 2
-        wakeRows = wakeDefaults.wing_chords * meanChord / (simulation.freestream_speed_mps * timeStep)
+        wakeRows = wakeSettings.wing_chords * meanChord / (simulation.freestream_speed_mps * timeStep)
         isfinite(wakeRows) && wakeRows >= 0 || error(
             "Wing wake rows from wing_chords need a positive airspeed, time step and chord")
         max(1,ceil(Int,wakeRows))
     end
+    # Propeller wake rows: given directly or from the retained revolutions
     propellerRows =
-        isnothing(get(wakeDefaults,:maximum_rows_propeller,nothing)) ?
-        ceil(Int,360 * wakeDefaults.retained_revolutions_propeller / simulation.azimuth_step_deg) :
-        wakeDefaults.maximum_rows_propeller
-    wake = environment_overrides(merge(wakeDefaults,(;
-            maximum_rows_wing=wingRows,
-            maximum_rows_propeller=propellerRows
-        )),
-        (
-            maximum_rows_wing=(Int,"CHANG_WAKE_ROWS_WING"),
-            maximum_rows_propeller=(Int,"CHANG_WAKE_ROWS_PROPELLER")
-        ),env)
-    excitation = environment_overrides(defaults.excitation,
-        (
-            trim_revolutions=(Float64,"CHANG_TRIM_REVOLUTIONS"),
-            trim_average_revolutions=(Float64,"CHANG_TRIM_AVERAGE_REVOLUTIONS"),
-            impulse_duration_s=(Float64,"CHANG_IMPULSE_DURATION_S"),
-            impulse_magnitude_nm=(Float64,"CHANG_IMPULSE_MAGNITUDE")
-        ),env)
-    start = if isolated_wing
+        isnothing(get(wakeSettings,:maximum_rows_propeller,nothing)) ?
+        ceil(Int,360 * wakeSettings.retained_revolutions_propeller / simulation.azimuth_step_deg) :
+        wakeSettings.maximum_rows_propeller
+    wake = typed_settings(merge(wakeSettings,(; maximum_rows_wing=wingRows,
+        maximum_rows_propeller=propellerRows)),(; maximum_rows_wing=Int,maximum_rows_propeller=Int))
+    excitation = typed_settings(settings.excitation,(; trim_revolutions=Float64,
+        trim_average_revolutions=Float64,impulse_duration_s=Float64,impulse_magnitude_nm=Float64))
+    # Impulse start: given, or after the trim revolutions
+    start = if isolated_wing || !isnothing(excitation.impulse_start_s)
         excitation.impulse_start_s
     else
-        revolutionPeriod = 2pi / abs(chang_rotor_angular_speed((; propeller,simulation)))
-        isnothing(excitation.impulse_start_s) ?
-        excitation.trim_revolutions * revolutionPeriod : excitation.impulse_start_s
+        excitation.trim_revolutions * 2pi / abs(chang_rotor_angular_speed((; propeller,simulation)))
     end
-    excitation = merge(excitation,(;
-        impulse_start_s=environment_number(Float64,"CHANG_IMPULSE_START_S",start; env),
-    ))
+    excitation = typed_settings(merge(excitation,(; impulse_start_s=start)),(; impulse_start_s=Float64))
     if isolated_wing
-        excitation = merge(
-            excitation,
-            (;
-                trim_average_duration_s=environment_number(
-                    Float64,"CHANG_TRIM_AVERAGE_DURATION_S",excitation.trim_average_duration_s; env
-                ),
-            )
-        )
+        excitation = typed_settings(excitation,(; trim_average_duration_s=Float64))
     end
-    integration = environment_overrides(defaults.integration,
-        (
-            time_integrator=(Symbol,"CHANG_TIME_INTEGRATOR"),
-            newmark_alpha=(Float64,"CHANG_NEWMARK_ALPHA"),
-            rho_inf=(Float64,"CHANG_GA_RHO_INF"),
-            state_norm_limit=(Float64,"CHANG_STATE_ABORT_NORM"),
-            propeller_angle_limit_deg=(Float64,"CHANG_PROP_ANGLE_ABORT_DEG")
-        ),env)
-    coupling = environment_overrides(defaults.coupling,
-        (
-            scheme=(Symbol,"CHANG_COUPLING_SCHEME"),
-            maximum_iterations=(Int,"CHANG_COUPLING_MAX_ITER"),
-            state_tolerance=(Float64,"CHANG_COUPLING_TOL_U"),
-            load_tolerance=(Float64,"CHANG_COUPLING_TOL_F"),
-            equilibrium_tolerance=(Float64,"CHANG_COUPLING_TOL_EQ"),
-            coupled_equilibrium_tolerance=(Float64,"CHANG_COUPLING_TOL_COUPLED_EQ"),
-            relaxation=(Float64,"CHANG_COUPLING_RELAXATION"),
-            verbose=(Bool,"CHANG_COUPLING_VERBOSE")
-        ),env)
+    integration = typed_settings(settings.integration,(; time_integrator=Symbol,
+        newmark_alpha=Float64,rho_inf=Float64,state_norm_limit=Float64,
+        propeller_angle_limit_deg=Float64))
+    coupling = typed_settings(settings.coupling,(; scheme=Symbol,maximum_iterations=Int,
+        state_tolerance=Float64,load_tolerance=Float64,equilibrium_tolerance=Float64,
+        coupled_equilibrium_tolerance=Float64,relaxation=Float64,verbose=Bool))
     directory =
-        isabspath(defaults.output.directory) ? defaults.output.directory :
-        joinpath(@__DIR__,"..",defaults.output.directory)
+        isabspath(settings.output.directory) ? settings.output.directory :
+        joinpath(@__DIR__,"..",settings.output.directory)
     label =
-        isnothing(defaults.output.label) ?
-        "chang_linear_$(simulation.near_field_force_model)_uvlm" : defaults.output.label
-    output = environment_overrides(merge(defaults.output,(; directory,label)),
-        (
-            directory=(String,"CHANG_OUTPUT_DIR"),
-            label=(String,"CHANG_OUTPUT_LABEL"),
-            plot_results=(Bool,"CHANG_PLOT_RESULTS"),
-            plot_time_limit_s=(Float64,"CHANG_PLOT_END_TIME_S"),
-            animate_wake=(Bool,"CHANG_ANIMATE_WAKE"),
-            animation_stride=(Int,"CHANG_ANIMATION_STRIDE"),
-            animation_fps=(Int,"CHANG_ANIMATION_FPS")
-        ),env)
+        isnothing(settings.output.label) ?
+        "chang_linear_$(simulation.near_field_force_model)_uvlm" : settings.output.label
+    output = typed_settings(merge(settings.output,(; directory,label)),(; directory=String,
+        label=String,plot_results=Bool,plot_time_limit_s=Float64,animate_wake=Bool,
+        animation_stride=Int,animation_fps=Int))
     output = merge(output,(; directory=abspath(output.directory)))
     referenceFrequency =
-        isnothing(defaults.structural.damping_reference_frequency_hz) ?
-        defaults.structural.pitch_frequency_hz : defaults.structural.damping_reference_frequency_hz
-    structural = merge(defaults.structural,(; damping_reference_frequency_hz=referenceFrequency))
+        isnothing(settings.structural.damping_reference_frequency_hz) ?
+        settings.structural.pitch_frequency_hz : settings.structural.damping_reference_frequency_hz
+    structural = merge(settings.structural,(; damping_reference_frequency_hz=referenceFrequency))
     config = (; wing,propeller,simulation,aerodynamic,wake,excitation,
         integration,coupling,output,structural)
     validate_configuration(config)

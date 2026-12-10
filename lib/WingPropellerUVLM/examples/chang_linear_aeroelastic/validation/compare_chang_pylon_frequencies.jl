@@ -184,7 +184,7 @@ function main()
     settings = (("current_defaults",defaults),("reference_aligned_30",aligned))
     rows,spectra,metadata = NamedTuple[],NamedTuple[],NamedTuple[]
     for (setting,caseDefaults) in settings
-        config = load_chang_configuration(caseDefaults; env=Dict{String,String}())
+        config = load_chang_configuration(caseDefaults)
         p = ChangAeroelastic.build_chang_model_parameters(config)
         p = merge(p,(; Ω=0.0,ξ_prop=0.0,stiffness_damping_ratio=0.0))
         assumed = assemble_structural_model(p)

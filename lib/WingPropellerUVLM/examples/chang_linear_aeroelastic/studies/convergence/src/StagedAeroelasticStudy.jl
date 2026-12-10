@@ -134,7 +134,7 @@ function staged_case(c,s,selection,directory,fingerprint,deadline,timings)
     p = selection.physical
     defaults = Convergence.model_defaults(p,selection.core_mode,c,s,directory)
     C = Convergence.Model.ChangAeroelastic
-    config = C.load_chang_configuration(defaults; env=Dict{String,String}())
+    config = C.load_chang_configuration(defaults)
     identity = Convergence.digest((; fingerprint,backend="exact_threaded_wake",
         config=Base.structdiff(config,(; output=nothing))))
     folder = joinpath(directory,"cases",identity[1:20])

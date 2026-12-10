@@ -17,14 +17,37 @@ using Plots
 const SWEEP_STUDY_DIR = @__DIR__
 const SWEEP_EXAMPLE_DIR = normpath(joinpath(SWEEP_STUDY_DIR,".."))
 const SWEEP_PACKAGE_DIR = normpath(joinpath(SWEEP_EXAMPLE_DIR,"..",".."))
-const SWEEP_CASE_RUNNER = joinpath(SWEEP_EXAMPLE_DIR,"run_chang_linear_aeroelastic.jl")
 
-sweep_float(name,default) = parse(Float64,get(ENV,name,string(default)))
+
+# Sweep
+firstSpeed = 80.0 # m/s
+lastSpeed = 84.0 # m/s
+speedStep = 1.0 # m/s
+requestedEndTime = 3.0 # s
+outputDirectory = joinpath(SWEEP_EXAMPLE_DIR,"output","speed_sweep_80_84")
+
+# Divergence criteria
+fitStart = 0.7 # s, start of the envelope fit
+growthThreshold = 0.1 # 1/s
+envelopeRatioThreshold = 1.05
+minimumFitRSquared = 0.5
+hardAngle = 15.0 # deg, propeller pitch/yaw limit that stops a case
+
+# Case: changes to chang_case.jl applied to every speed
+placement = nothing # nothing: the case-file placement
+caseChanges = (;
+    wing=(; spanwise_panels=30,chordwise_panels=5),
+    propeller=(; radial_panels=10,chordwise_panels=10,rotation_rpm=1217.6962,trim_speed_mps=65.0),
+    simulation=(; angle_of_attack_deg=0.0,azimuth_step_deg=2.5,interaction_on=false,
+        near_field_force_model=:legacy_imperial_segments,
+        propeller_moment_projection=:exact_virtual_work),
+    aerodynamic=(; hub_load_arm_factor=0.5,segment_core_factor=0.025,chord_core_factor=0.01),
+    wake=(; maximum_rows_wing=50,maximum_rows_propeller=72))
 
 function speed_values(firstSpeed,lastSpeed,speed_step)
-    speed_step > 0 || error("CHANG_SWEEP_SPEED_STEP_MPS must be positive")
+    speed_step > 0 || error("speedStep must be positive")
     lastSpeed >= firstSpeed || error(
-        "CHANG_SWEEP_SPEED_STOP_MPS must not be less than CHANG_SWEEP_SPEED_START_MPS"
+        "lastSpeed must not be less than firstSpeed"
     )
     count = floor(Int,(lastSpeed - firstSpeed) / speed_step + 1.0e-10)
     values = [firstSpeed + index * speed_step for index = 0:count]
@@ -267,64 +290,22 @@ function speed_token(speed)
     return replace(@sprintf("%.3f",speed),"-" => "m","." => "p")
 end
 
-function child_environment(speed,output_directory,output_label,endTime,hardAngle)
-    environment = copy(ENV)
-    environment["CHANG_SPEED_MPS"] = string(speed)
-    environment["CHANG_END_TIME_S"] = string(endTime)
-    environment["CHANG_WING_SPAN_PANELS"] = get(
-        ENV,"CHANG_SWEEP_WING_SPAN_PANELS","30"
-    )
-    environment["CHANG_WING_CHORD_PANELS"] = get(
-        ENV,"CHANG_SWEEP_WING_CHORD_PANELS","5"
-    )
-    environment["CHANG_PROP_RADIAL_PANELS"] = get(
-        ENV,"CHANG_SWEEP_PROP_RADIAL_PANELS","10"
-    )
-    environment["CHANG_PROP_CHORD_PANELS"] = get(
-        ENV,"CHANG_SWEEP_PROP_CHORD_PANELS","10"
-    )
-    environment["CHANG_ROTATION_RPM"] = get(
-        ENV,"CHANG_SWEEP_ROTATION_RPM","1217.6962"
-    )
-    environment["CHANG_TRIM_SPEED_MPS"] = get(
-        ENV,"CHANG_SWEEP_TRIM_SPEED_MPS","65.0"
-    )
-    environment["CHANG_AOA_DEG"] = get(ENV,"CHANG_SWEEP_AOA_DEG","0.0")
-    environment["CHANG_AZIMUTH_STEP_DEG"] = get(
-        ENV,"CHANG_SWEEP_AZIMUTH_STEP_DEG","2.5"
-    )
-    environment["CHANG_INTERACTION"] = get(
-        ENV,"CHANG_SWEEP_INTERACTION","false"
-    )
-    environment["CHANG_NEAR_FIELD_FORCE_MODEL"] = get(
-        ENV,"CHANG_SWEEP_BASE_FORCE_MODEL","legacy_imperial_segments"
-    )
-    environment["CHANG_PROP_MOMENT_PROJECTION"] = get(
-        ENV,"CHANG_SWEEP_PROP_MOMENT_PROJECTION","exact_virtual_work"
-    )
-    environment["CHANG_WAKE_ROWS_WING"] = get(
-        ENV,"CHANG_SWEEP_WAKE_ROWS_WING","50"
-    )
-    environment["CHANG_WAKE_ROWS_PROPELLER"] = get(
-        ENV,"CHANG_SWEEP_WAKE_ROWS_PROPELLER","72"
-    )
-    environment["CHANG_HUB_LOAD_ARM_FACTOR"] = get(
-        ENV,"CHANG_SWEEP_HUB_LOAD_ARM_FACTOR","0.5"
-    )
-    # Preserve this study's factor defaults unless a fixed radius is requested.
-    environment["CHANG_CORE_RADIUS_M"] = get(ENV,"CHANG_SWEEP_CORE_RADIUS_M","nothing")
-    environment["CHANG_FCORE_SEGMENT_FACTOR"] = get(
-        ENV,"CHANG_SWEEP_FCORE_SEGMENT_FACTOR","0.025"
-    )
-    environment["CHANG_FCORE_CHORD_FACTOR"] = get(
-        ENV,"CHANG_SWEEP_FCORE_CHORD_FACTOR","0.01"
-    )
-    environment["CHANG_PLOT_RESULTS"] = "false"
-    environment["CHANG_ANIMATE_WAKE"] = "false"
-    environment["CHANG_OUTPUT_DIR"] = output_directory
-    environment["CHANG_OUTPUT_LABEL"] = output_label
-    environment["CHANG_PROP_ANGLE_ABORT_DEG"] = string(hardAngle)
-    return environment
+"""Script run by the child Julia process of one speed."""
+function case_script(speed,output_directory,output_label,endTime,hardAngle)
+    module_path = joinpath(SWEEP_EXAMPLE_DIR,"src","ChangAeroelastic.jl")
+    defaults = isnothing(placement) ? "chang_case_defaults()" :
+               "chang_case_defaults(; placement=$(repr(placement)))"
+    return """
+    include($(repr(module_path)))
+    using .ChangAeroelastic
+    settings = override_settings($defaults; $(repr(caseChanges))...)
+    settings = override_settings(settings;
+        simulation=(; freestream_speed_mps=$(repr(speed)),end_time_s=$(repr(endTime))),
+        integration=(; propeller_angle_limit_deg=$(repr(hardAngle))),
+        output=(; plot_results=false,animate_wake=false,
+            directory=$(repr(output_directory)),label=$(repr(output_label))))
+    solve!(create_ChangProblem(load_chang_configuration(settings)))
+    """
 end
 
 function run_speed_case(
@@ -341,19 +322,13 @@ function run_speed_case(
     output_label = "chang_speed_$(token)"
     history_path = joinpath(output_directory,output_label * "_history.csv")
     log_path = joinpath(output_directory,output_label * ".log")
-    command = `$(Base.julia_cmd()) --project=$(SWEEP_PACKAGE_DIR) $(SWEEP_CASE_RUNNER)`
-    environment = child_environment(
-        speed,
-        output_directory,
-        output_label,
-        requested_end_time,
-        hard_angle_deg
-    )
+    script = case_script(speed,output_directory,output_label,requested_end_time,hard_angle_deg)
+    command = `$(Base.julia_cmd()) --project=$(SWEEP_PACKAGE_DIR) -e $script`
 
     println("\n[sweep] Running $(speed) m/s; full output -> $log_path")
     processSucceeded = open(log_path,"w") do stream
         process = run(
-            pipeline(setenv(command,environment),stdout=stream,stderr=stream);
+            pipeline(command,stdout=stream,stderr=stream);
             wait=false
         )
         wait(process)
@@ -474,27 +449,19 @@ function print_case_result(result)
 end
 
 function main()
-    firstSpeed = sweep_float("CHANG_SWEEP_SPEED_START_MPS",80.0)
-    lastSpeed = sweep_float("CHANG_SWEEP_SPEED_STOP_MPS",84.0)
-    speed_step = sweep_float("CHANG_SWEEP_SPEED_STEP_MPS",1.0)
-    requested_end_time = sweep_float("CHANG_SWEEP_END_TIME_S",3.0)
-    fit_start_s = sweep_float("CHANG_SWEEP_FIT_START_S",0.7)
-    growth_threshold = sweep_float("CHANG_SWEEP_DIVERGENCE_RATE_PER_S",0.1)
-    envelope_ratio_threshold = sweep_float("CHANG_SWEEP_ENVELOPE_RATIO",1.05)
-    minimum_fit_r_squared = sweep_float("CHANG_SWEEP_MIN_FIT_R2",0.5)
-    hard_angle_deg = sweep_float("CHANG_SWEEP_ABORT_ANGLE_DEG",15.0)
-    output_directory = abspath(get(
-        ENV,
-        "CHANG_SWEEP_OUTPUT_DIR",
-        joinpath(SWEEP_EXAMPLE_DIR,"output","speed_sweep_80_84")
-    ))
+    speed_step = speedStep
+    requested_end_time = requestedEndTime
+    fit_start_s = fitStart
+    growth_threshold = growthThreshold
+    envelope_ratio_threshold = envelopeRatioThreshold
+    minimum_fit_r_squared = minimumFitRSquared
+    hard_angle_deg = hardAngle
+    output_directory = abspath(outputDirectory)
 
-    requested_end_time > fit_start_s || error(
-        "CHANG_SWEEP_END_TIME_S must be greater than CHANG_SWEEP_FIT_START_S"
-    )
-    envelope_ratio_threshold > 1 || error("CHANG_SWEEP_ENVELOPE_RATIO must exceed 1")
-    0 <= minimum_fit_r_squared <= 1 || error("CHANG_SWEEP_MIN_FIT_R2 must be in [0, 1]")
-    hard_angle_deg > 0 || error("CHANG_SWEEP_ABORT_ANGLE_DEG must be positive")
+    requested_end_time > fit_start_s || error("requestedEndTime must be greater than fitStart")
+    envelope_ratio_threshold > 1 || error("envelopeRatioThreshold must exceed 1")
+    0 <= minimum_fit_r_squared <= 1 || error("minimumFitRSquared must be in [0, 1]")
+    hard_angle_deg > 0 || error("hardAngle must be positive")
     mkpath(output_directory)
     summary_path = joinpath(output_directory,"speed_sweep_summary.csv")
     speeds = speed_values(firstSpeed,lastSpeed,speed_step)

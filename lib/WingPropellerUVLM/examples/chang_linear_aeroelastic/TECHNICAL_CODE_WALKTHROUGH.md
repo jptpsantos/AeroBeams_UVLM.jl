@@ -20,7 +20,7 @@ The main path is:
 chang_case.jl: editable defaults
         |
         v
-load_chang_configuration(): defaults + CHANG_* overrides + derived settings
+load_chang_configuration(): settings + derived settings
         |
         v
 build_chang_model()
@@ -157,7 +157,7 @@ after successful loose/implicit solution:
 | [`run_chang_linear_aeroelastic.jl`](run_chang_linear_aeroelastic.jl) | User entry point; `run_chang_example()` activates the package and starts one case. | Loads `ChangAeroelastic`; calls configuration and run functions. | Analysis control |
 | [`chang_case.jl`](chang_case.jl) | `chang_case_defaults()` returns the editable nested `NamedTuple`: wing, propeller, flow, wake, excitation, integration, coupling, output, and structural data. | Read only by `chang_case_defaults()` in the module. | Input |
 | [`src/ChangAeroelastic.jl`](src/ChangAeroelastic.jl) | Defines module `ChangAeroelastic`, immutable `ChangModel`, `build_chang_model`, `ChangProblem`, `create_ChangProblem`, and `solve!`; includes the active example helpers. | Top-level script and studies. Depends on exported package routines and all files below. | Architecture/control |
-| [`src/chang_configuration.jl`](src/chang_configuration.jl) | Parses typed `CHANG_*` overrides, resolves automatic wake rows/output paths/impulse start, computes the fixed-advance-ratio rotor speed, validates settings. | `run_chang_example`, studies, `build_chang_model`. | Input/configuration |
+| [`src/chang_configuration.jl`](src/chang_configuration.jl) | Converts setting types, resolves automatic wake rows/output paths/impulse start, computes the fixed-advance-ratio rotor speed, validates settings. | `run_chang_example`, studies, `build_chang_model`. | Input/configuration |
 | [`src/chang_model_parameters.jl`](src/chang_model_parameters.jl) | Converts Chang tables to SI; builds structural/aero geometry, conservative spatial-inertia remap, distributed stiffness data, pylon/rotor properties, attachment weights, reference quantities, `Omega`, `dt`, and `t`. | `build_chang_model`. Uses package interpolation, blade data, `Freestream`, `Reference`. | Physical model/data |
 | [`src/chang_structural_matrices.jl`](src/chang_structural_matrices.jl) | Beam strain matrix and stiffness integration; nodal spatial masses; propeller/pylon modal, inertial and gyroscopic blocks; global `M`, `C`, `K`; clamped-root reduction. | Included by `chang_structural_model`. | Structural model |
 | [`src/chang_structural_model.jl`](src/chang_structural_model.jl) | Passes parameter data to the matrix assembler; provides isolated-wing modal analysis and matrix diagnostics. | `build_chang_model`, run diagnostics, validation scripts. | Structural model/verification |
@@ -210,7 +210,7 @@ Backend files for VSP import, nonlinear lifting-line analysis, far-field drag, s
 | `environment_value`, `environment_flag`, `environment_number`, `environment_optional_number`, `environment_symbol` | Setting name/default and environment dictionary; return typed value. | None. | Strict parsing of overrides. |
 | `environment_overrides` | One settings group plus binding table. | None. | Applies only declared overrides. |
 | `chang_rotor_angular_speed` | Resolved propeller and simulation settings. | None. | Preserves the trim inflow ratio when airspeed changes. |
-| `load_chang_configuration` | Defaults and optionally an environment dictionary. | Deep-copies defaults; does not retain `ENV`. | Resolves wake rows, impulse time, output path, damping reference, then validates. |
+| `load_chang_configuration` | Case settings (after `override_settings`). | Deep-copies the settings. | Resolves wake rows, impulse time, output path, damping reference, then validates. |
 | `validate_configuration` | Complete configuration. | None. Throws on invalid input. | Guards geometry, meshes, force-model names, pulse, integrator and coupling options. |
 | `build_chang_model_parameters` | Resolved configuration. | Prints diagnostics only. | Produces a large read-only named tuple used by structural and aerodynamic builders. |
 | `build_chang_model` | Configuration. | Deep-copies it. | Creates `ChangModel(config, parameters, structural, aerodynamic_options, force_function)`. |

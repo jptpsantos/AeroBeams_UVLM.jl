@@ -17,7 +17,7 @@ function small_chang_configuration(attachmentEta)
         wake=merge(defaults.wake,(; maximum_rows_wing=10,maximum_rows_propeller=10)),
         excitation=merge(defaults.excitation,(; trim_revolutions=0.25,trim_average_revolutions=0.25,impulse_start_s=0.015,impulse_duration_s=0.01)),
         output=merge(defaults.output,(; directory=mktempdir(),label="regression",plot_results=false,animate_wake=false))))
-    return load_chang_configuration(smallDefaults; env=Dict{String,String}())
+    return load_chang_configuration(smallDefaults)
 end
 
 # Accepted displacement states (one row per time step) and coupling iterations

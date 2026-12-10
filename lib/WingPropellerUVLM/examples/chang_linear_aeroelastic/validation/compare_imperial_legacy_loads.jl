@@ -2,16 +2,17 @@
 # implementation at exactly the same final aeroelastic state.
 
 const EXAMPLE_DIR = normpath(joinpath(@__DIR__,".."))
-get!(ENV,"CHANG_PLOT_RESULTS","false")
-get!(ENV,"CHANG_ANIMATE_WAKE","false")
-get!(ENV,"CHANG_END_TIME_S","0.01")
-get!(ENV,"CHANG_WING_SPAN_PANELS","4")
-get!(ENV,"CHANG_WING_CHORD_PANELS","2")
-get!(ENV,"CHANG_PROP_RADIAL_PANELS","2")
-get!(ENV,"CHANG_PROP_CHORD_PANELS","2")
-get!(ENV,"CHANG_NEAR_FIELD_FORCE_MODEL","imperial")
-get!(ENV,"CHANG_OUTPUT_DIR",joinpath(EXAMPLE_DIR,"output","validation","force_comparison"))
-include(joinpath(EXAMPLE_DIR,"run_chang_linear_aeroelastic.jl"))
+include(joinpath(EXAMPLE_DIR,"src","ChangAeroelastic.jl"))
+using .ChangAeroelastic
+
+# Short, coarse case
+settings = override_settings(chang_case_defaults();
+    wing=(; spanwise_panels=4,chordwise_panels=2),
+    propeller=(; radial_panels=2,chordwise_panels=2),
+    simulation=(; end_time_s=0.01,near_field_force_model=:imperial),
+    output=(; plot_results=false,animate_wake=false,
+        directory=joinpath(EXAMPLE_DIR,"output","validation","force_comparison")))
+chang_run = solve!(create_ChangProblem(load_chang_configuration(settings)))
 
 using LinearAlgebra
 using StaticArrays

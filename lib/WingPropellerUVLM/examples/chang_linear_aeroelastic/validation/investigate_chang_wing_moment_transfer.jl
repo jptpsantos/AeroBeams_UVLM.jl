@@ -7,19 +7,17 @@
 const INVESTIGATION_DIR = joinpath(@__DIR__,"..","output","wing_moment_investigation")
 mkpath(INVESTIGATION_DIR)
 pushfirst!(DEPOT_PATH,abspath(joinpath(INVESTIGATION_DIR,"depot")))
-for (key,value) in (
-    "CHANG_SPEED_MPS" => "84.0","CHANG_INTERACTION" => "true",
-    "CHANG_CORE_RADIUS_M" => "nothing",
-    "CHANG_FCORE_SEGMENT_FACTOR" => "0.025","CHANG_FCORE_CHORD_FACTOR" => "0.025",
-    "CHANG_PROP_MOMENT_PROJECTION" => "exact_virtual_work",
-    "CHANG_AUDIT_PROP_PITCH_DEG" => "4.0","CHANG_AUDIT_PROP_YAW_DEG" => "3.0",
-    "CHANG_PLOT_RESULTS" => "false","CHANG_ANIMATE_WAKE" => "false",
-    "CHANG_END_TIME_S" => "0.01","CHANG_WING_SPAN_PANELS" => "4",
-    "CHANG_WING_CHORD_PANELS" => "2","CHANG_PROP_RADIAL_PANELS" => "2",
-    "CHANG_PROP_CHORD_PANELS" => "2","CHANG_OUTPUT_DIR" => abspath(INVESTIGATION_DIR)
-)
-    ENV[key] = value
-end
+include(joinpath(@__DIR__,"..","src","ChangAeroelastic.jl"))
+using .ChangAeroelastic
+auditSettings = override_settings(chang_case_defaults();
+    simulation=(; freestream_speed_mps=84.0,interaction_on=true,end_time_s=0.01,
+        propeller_moment_projection=:exact_virtual_work),
+    aerodynamic=(; segment_core_factor=0.025,chord_core_factor=0.025),
+    wing=(; spanwise_panels=4,chordwise_panels=2),
+    propeller=(; radial_panels=2,chordwise_panels=2),
+    output=(; plot_results=false,animate_wake=false,directory=abspath(INVESTIGATION_DIR)))
+auditPropellerPitch = 4.0
+auditPropellerYaw = 3.0
 include(joinpath(@__DIR__,"audit_chang_virtual_work.jl"))
 using Test
 

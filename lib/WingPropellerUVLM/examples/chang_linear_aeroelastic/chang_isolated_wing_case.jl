@@ -2,7 +2,7 @@
 # Units: metres, seconds, degrees, and N m. chang_case.jl is left unchanged.
 # Shared numerical defaults are inherited from that case; the settings below
 # configure the bare wing. No propeller or pylon is assembled or discretized.
-# Existing CHANG_* environment overrides still apply; CHANG_TIME_STEP_S controls dt.
+# simulation.time_step_s controls dt; scripts change values with override_settings.
 
 function chang_isolated_wing_case_defaults(base)
     wing = (

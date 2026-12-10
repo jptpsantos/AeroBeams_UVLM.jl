@@ -14,21 +14,16 @@ BLAS.set_num_threads(1)
     @test isempty(defaults.propeller.attachment_eta)
     @test isempty(defaults.simulation.impulse_propeller_indices)
 
-    env = Dict(
-        "CHANG_WING_SPAN_PANELS" => "2",
-        "CHANG_WING_CHORD_PANELS" => "1",
-        "CHANG_TIME_STEP_S" => "0.001",
-        "CHANG_END_TIME_S" => "0.012",
-        "CHANG_WAKE_ROWS_WING" => "32",
-        "CHANG_IMPULSE_START_S" => "0.003",
-        "CHANG_TRIM_AVERAGE_DURATION_S" => "0.002",
-        "CHANG_IMPULSE_DURATION_S" => "0.004",
-        "CHANG_IMPULSE_MAGNITUDE" => "0.1",
-        "CHANG_PLOT_RESULTS" => "false",
-        "CHANG_ANIMATE_WAKE" => "false",
-        "CHANG_COUPLING_MAX_ITER" => "50"
-    )
-    config = load_chang_isolated_wing_configuration(defaults; env)
+    # Small mesh and short run, applied to any case settings
+    small(settings; changes...) = override_settings(override_settings(settings;
+        wing=(; spanwise_panels=2,chordwise_panels=1),
+        simulation=(; time_step_s=0.001,end_time_s=0.012),
+        wake=(; maximum_rows_wing=32),
+        excitation=(; impulse_start_s=0.003,trim_average_duration_s=0.002,
+            impulse_duration_s=0.004,impulse_magnitude_nm=0.1),
+        output=(; plot_results=false,animate_wake=false),
+        coupling=(; maximum_iterations=50)); changes...)
+    config = load_chang_isolated_wing_configuration(small(defaults))
     model = build_chang_model(config)
     structural = model.structural
     @test model.parameters.Npropellers == 0
@@ -63,7 +58,7 @@ BLAS.set_num_threads(1)
             )
         )
     )
-    other = build_chang_model(load_chang_isolated_wing_configuration(changed; env))
+    other = build_chang_model(load_chang_isolated_wing_configuration(small(changed)))
     @test other.structural.M == structural.M
     @test other.structural.K == structural.K
     @test other.structural.C == structural.C
@@ -88,15 +83,9 @@ BLAS.set_num_threads(1)
         scheme in (:loose_explicit,:implicit_predictor_corrector)
 
         mktempdir() do directory
-            activeEnv = merge(
-                env,
-                Dict(
-                    "CHANG_TIME_INTEGRATOR" => string(integrator),
-                    "CHANG_COUPLING_SCHEME" => string(scheme),
-                    "CHANG_OUTPUT_DIR" => directory
-                )
-            )
-            run = solve!(create_ChangProblem(load_chang_isolated_wing_configuration(defaults; env=activeEnv)))
+            active = small(defaults; integration=(; time_integrator=integrator),
+                coupling=(; scheme),output=(; directory))
+            run = solve!(create_ChangProblem(load_chang_isolated_wing_configuration(active)))
             solution = run.solution
             @test run.results.validation_passed
             @test solution.last_step == length(run.model.parameters.dt)
@@ -118,14 +107,14 @@ BLAS.set_num_threads(1)
         variant = merge(defaults,(; excitation=merge(defaults.excitation,(;
             wing_impulse_dof=dof,wing_impulse_eta=0.5
         ))))
-        active = load_chang_isolated_wing_configuration(variant; env)
+        active = load_chang_isolated_wing_configuration(small(variant))
         @test ChangAeroelastic.chang_excitation_options(active,model.parameters).dof_indices == [dof]
     end
-    for dt in ("0","-0.001","NaN","Inf","1")
-        @test_throws ErrorException load_chang_isolated_wing_configuration(defaults;
-            env=merge(env,Dict("CHANG_TIME_STEP_S" => dt)))
+    for dt in (0,-0.001,NaN,Inf,1)
+        @test_throws ErrorException load_chang_isolated_wing_configuration(
+            small(defaults; simulation=(; time_step_s=dt)))
     end
-    @test_throws ErrorException load_chang_isolated_wing_configuration(original; env)
+    @test_throws ErrorException load_chang_isolated_wing_configuration(small(original))
     limit = ChangAeroelastic.chang_state_limit_status(zeros(structural.ndof_free),
         structural.ndof_wing_free; state_norm_limit=1.0,propeller_angle_limit_deg=Inf)
     @test !limit.exceeded

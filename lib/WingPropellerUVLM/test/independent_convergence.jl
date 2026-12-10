@@ -240,7 +240,7 @@ end
     defaults = C.model_defaults(s.physical,:chord,c,e,mktempdir())
     # Failing default loader proves the adapter does not fall back to chang_case.
     @eval C.Model.ChangAeroelastic chang_case_defaults() = error("Interactive case must not be read")
-    config = C.Model.ChangAeroelastic.load_chang_configuration(defaults; env=Dict{String,String}())
+    config = C.Model.ChangAeroelastic.load_chang_configuration(defaults)
     @test config.wing.spanwise_panels == 2
     @test config.wing.symmetric == s.physical.wing_symmetric
     @test isnothing(config.aerodynamic.core_radius_m)
@@ -255,7 +255,7 @@ end
     @test E.operating_selection(selection,merge(e,(; speed_mps=nothing))) == selection
     fast = E.operating_selection(selection,merge(e,(; speed_mps=85.0)))
     fast_defaults = C.model_defaults(fast.physical,:fixed,c,e,mktempdir())
-    fast_config = C.Model.ChangAeroelastic.load_chang_configuration(fast_defaults; env=Dict{String,String}())
+    fast_config = C.Model.ChangAeroelastic.load_chang_configuration(fast_defaults)
     @test fast_config.simulation.freestream_speed_mps == 85.0
     @test fast_config.propeller.trim_speed_mps == 85.0
     @test fast_config.propeller.rotation_rpm ≈ s.physical.rpm * 85 / 65
@@ -330,7 +330,7 @@ end
         # Confirm that the span sweep reaches the production structural model.
         for c in filter(c -> c.family == :wing_span,result.cases)
             defaults = C.model_defaults(s.physical,s.core_mode,c,settings,directory)
-            config = C.Model.ChangAeroelastic.load_chang_configuration(defaults; env=Dict{String,String}())
+            config = C.Model.ChangAeroelastic.load_chang_configuration(defaults)
             model = C.Model.ChangAeroelastic.build_chang_model(config)
             @test model.parameters.Ne == c.wing_span
         end

@@ -10,71 +10,48 @@ include(joinpath(EXAMPLE,"src","chang_propeller_trim.jl"))
 
 @testset "Chang fixed-core configuration and propagation" begin
     defaults = chang_case_defaults()
-    empty_env = Dict{String,String}()
-    config = load_chang_configuration(defaults; env=empty_env)
+    config = load_chang_configuration(defaults)
     @test config.aerodynamic.core_radius_m == defaults.aerodynamic.core_radius_m
     @test config.wing.symmetric == defaults.wing.symmetric
-    @test_throws ErrorException load_chang_configuration(defaults;
-        env=Dict("CHANG_WING_SYMMETRIC" => "invalid"))
+    @test_throws MethodError load_chang_configuration(override_settings(defaults;
+        wing=(; symmetric="invalid")))
 
-    # Fixed radius takes precedence even when both old factors are zero.
-    environment = Dict(
-        "CHANG_CORE_RADIUS_M" => "0.002",
-        "CHANG_FCORE_SEGMENT_FACTOR" => "0",
-        "CHANG_FCORE_CHORD_FACTOR" => "0",
-        "CHANG_WING_SPAN_PANELS" => "4","CHANG_WING_CHORD_PANELS" => "2",
-        "CHANG_PROP_RADIAL_PANELS" => "2","CHANG_PROP_CHORD_PANELS" => "2",
-        "CHANG_WAKE_ROWS_WING" => "2","CHANG_WAKE_ROWS_PROPELLER" => "2",
-        "CHANG_END_TIME_S" => "0.001","CHANG_PLOT_RESULTS" => "false",
-        "CHANG_ANIMATE_WAKE" => "false"
-    )
-    fixed = load_chang_configuration(defaults; env=environment)
+    # Fixed radius takes precedence even when both factors are zero.
+    small = override_settings(defaults;
+        aerodynamic=(; core_radius_m=0.002,segment_core_factor=0,chord_core_factor=0),
+        wing=(; spanwise_panels=4,chordwise_panels=2),
+        propeller=(; radial_panels=2,chordwise_panels=2),
+        wake=(; maximum_rows_wing=2,maximum_rows_propeller=2),
+        simulation=(; end_time_s=0.001),
+        output=(; plot_results=false,animate_wake=false))
+    fixed = load_chang_configuration(small)
     radius = 0.002
     law = ChangAeroelastic.chang_aerodynamic_options(fixed).finite_core
     @test law(1.8,0.375) == radius
     @test law(0.197,0.01) == radius
     @test (@inferred law(0.197,0.01)) == radius
-    withenv("CHANG_CORE_RADIUS_M" => "0.9") do
-        @test ChangAeroelastic.chang_aerodynamic_options(fixed).finite_core(2.0,1.0) == radius
-    end
 
-    for value in ("0","-0.1","NaN","Inf","bad")
-        @test_throws ErrorException load_chang_configuration(defaults;
-            env=merge(environment,Dict("CHANG_CORE_RADIUS_M" => value)))
+    for value in (0,-0.1,NaN,Inf)
+        @test_throws ErrorException load_chang_configuration(override_settings(small;
+            aerodynamic=(; core_radius_m=value)))
     end
-    @test_throws ErrorException load_chang_configuration(defaults;
-        env=merge(environment,Dict("CHANG_CORE_RADIUS_M" => "nothing")))
-    scaled = load_chang_configuration(
-        defaults;
-        env=merge(
-            environment,
-            Dict(
-                "CHANG_CORE_RADIUS_M" => "nothing","CHANG_FCORE_SEGMENT_FACTOR" => "0.1",
-                "CHANG_FCORE_CHORD_FACTOR" => "0.02"
-            )
-        )
-    )
+    # No fixed radius and both factors zero: no finite core
+    noCore = merge(small,(; aerodynamic=merge(small.aerodynamic,(; core_radius_m=nothing))))
+    @test_throws ErrorException load_chang_configuration(noCore)
+    scaled = load_chang_configuration(override_settings(small;
+        aerodynamic=(; segment_core_factor=0.1,chord_core_factor=0.02)))
     scaled_law = ChangAeroelastic.chang_aerodynamic_options(scaled).finite_core
     @test isnothing(scaled.aerodynamic.core_radius_m)
     @test scaled_law(2.0,0.1) == 0.04
     @test scaled_law(0.2,1.0) == 0.1
-    fixed_defaults = merge(defaults,(; aerodynamic=merge(defaults.aerodynamic,
-        (; core_radius_m=0.003))))
-    @test load_chang_configuration(fixed_defaults; env=empty_env).aerodynamic.core_radius_m == 0.003
+    fixed_defaults = override_settings(defaults; aerodynamic=(; core_radius_m=0.003))
+    @test load_chang_configuration(fixed_defaults).aerodynamic.core_radius_m == 0.003
 
     # Exercise the actual Chang initialization and moving-geometry adapter.
     for ns in (2,4)
-        refined = load_chang_configuration(
-            defaults;
-            env=merge(
-                environment,
-                Dict(
-                    "CHANG_PROP_RADIAL_PANELS" => string(ns),
-                    "CHANG_WING_SPAN_PANELS" => string(2ns),
-                    "CHANG_WING_SYMMETRIC" => string(ns == 2)
-                )
-            )
-        )
+        refined = load_chang_configuration(override_settings(small;
+            propeller=(; radial_panels=ns),
+            wing=(; spanwise_panels=2ns,symmetric=(ns == 2))))
         model = build_chang_model(refined)
         workspace = build_chang_workspace(model)
         @test model.parameters.symmetric_wing == (ns == 2)
@@ -137,16 +114,11 @@ end
 
 @testset "Direct propeller attachment to a single wing node" begin
     defaults = chang_case_defaults()
-    env = Dict(
-        "CHANG_WING_SPAN_PANELS" => "8",
-        "CHANG_WING_CHORD_PANELS" => "3",
-        "CHANG_PROP_RADIAL_PANELS" => "4",
-        "CHANG_PROP_CHORD_PANELS" => "2",
-        "CHANG_END_TIME_S" => "0.001",
-        "CHANG_PLOT_RESULTS" => "false",
-        "CHANG_ANIMATE_WAKE" => "false"
-    )
-    config = load_chang_configuration(defaults; env=env)
+    config = load_chang_configuration(override_settings(defaults;
+        wing=(; spanwise_panels=8,chordwise_panels=3),
+        propeller=(; radial_panels=4,chordwise_panels=2),
+        simulation=(; end_time_s=0.001),
+        output=(; plot_results=false,animate_wake=false)))
     model = build_chang_model(config)
     structural = ChangAeroelastic.assemble_structural_model(model.parameters)
 
