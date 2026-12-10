@@ -13,7 +13,7 @@ const COUPLED_ENVIRONMENT = normpath(joinpath(@__DIR__,"..","..",".."))
 COUPLED_ENVIRONMENT in LOAD_PATH || pushfirst!(LOAD_PATH,COUPLED_ENVIRONMENT)
 
 import WingPropellerUVLM as UVLM
-include(joinpath(@__DIR__,"..","src","reference","ChangReference.jl"))
+include(joinpath(@__DIR__,"..","src","ChangReference.jl"))
 const Chang = ChangReference
 include(joinpath(@__DIR__,"..","src","AerodynamicInterface.jl"))
 end

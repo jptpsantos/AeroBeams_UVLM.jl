@@ -130,15 +130,4 @@ function nonlinear_analysis!(system)
     return system
 end
 
-function get_coefficient_distribution(sections)
-    α = zeros(length(sections))
-    cl = zeros(length(sections))
-    cd = zeros(length(sections))
-    for i in eachindex(sections)
-        α[i] = sections[i].α[1]
-        cl[i] = sections[i].cl[1]
-        cd[i] = sections[i].cd[1]
-    end
-    return α,cl,cd
-end
 

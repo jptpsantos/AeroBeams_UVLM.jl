@@ -388,7 +388,6 @@ aeroelastic runner.
 | Powered thrust trim | `studies/run_chang_thrusting_trim.jl` |
 | Airspeed stability sweep | `studies/run_chang_speed_sweep.jl` |
 | UVLM and damping convergence | [`studies/convergence/README.md`](studies/convergence/README.md) |
-| Fixed core radius, mesh, time-step and wake studies | [`studies/convergence/archive/CORE_CONVERGENCE.md`](studies/convergence/archive/CORE_CONVERGENCE.md) |
 
 For example:
 
@@ -399,8 +398,9 @@ julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/examples/chang_linea
 The independent convergence workflow uses two entry files under
 `studies/convergence/`: `chang_convergence_aerodynamic.jl` defines its own
 inputs and checks CT/CQ; `chang_convergence_aeroelastic.jl` reads its verified
-selection and checks damping. Neither reads `chang_case.jl`. Older convergence
-scripts and reference notes are preserved under `studies/convergence/archive/`.
+selection and checks damping. Neither reads `chang_case.jl`. The older
+convergence scripts and notes (`studies/convergence/archive/`) were removed;
+they remain available in git at tag `pre-cleanup-2026-12-10`.
 
 ## Validation
 

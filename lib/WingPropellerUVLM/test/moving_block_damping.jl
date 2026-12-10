@@ -1,9 +1,6 @@
 module MovingBlockDampingTests
 using Test,FFTW,Statistics,LinearAlgebra
-include(
-    joinpath(@__DIR__,"..","examples","chang_linear_aeroelastic",
-        "studies","convergence","MovingBlockDamping.jl")
-)
+include(joinpath(@__DIR__,"..","studies","src","MovingBlockDamping.jl"))
 using .MovingBlockDamping
 
 # Independent full-FFT transcription of moving_block_2.jl's numerical steps.

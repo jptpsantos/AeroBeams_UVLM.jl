@@ -229,33 +229,6 @@ function RotationMatrix(angle,axis::Int)
     end
 end
 
-
-#function RotationMatrix(angle, axis::Int)
-#    st, ct = sincos(angle)
-#    if axis == 1
-#        return [1 0 0; 0 ct st; 0 -st ct]
-#    elseif axis == 2
-#        return [ct 0 -st; 0 1 0; st 0 ct]
-#    elseif axis == 3
-#        return [ct st 0; -st ct 0; 0 0 1]
-#    else
-#        error("Invalid axis")
-#    end
-#end
-
-function MirrorGrid!(grid::Array{Float64,3},axis::Int)
-    if axis == 1
-        grid[1,:,:] = -grid[1,:,:]
-    elseif axis == 2
-        grid[2,:,:] = -grid[2,:,:]
-    elseif axis == 3
-        grid[3,:,:] = -grid[3,:,:]
-    else
-        error("Invalid axis")
-    end
-    return grid
-end
-
 function redo_airfoils(airfoils,contours,surface)
     nc,ns = size(surface)
     newAirfoils = Vector{CCBlade.AlphaAF{Float64,String,Akima{Vector{Float64},Vector{Float64},Float64}}}(undef,ns)

@@ -2,7 +2,7 @@
 # Run: julia --project=. lib/WingPropellerUVLM/examples/chang_aerobeams_coupled/test_reduced_rotor.jl
 using Test,LinearAlgebra,ForwardDiff
 push!(LOAD_PATH,normpath(joinpath(@__DIR__,"..","..")))
-include(joinpath(@__DIR__,"src","reference","ChangReference.jl"))
+include(joinpath(@__DIR__,"src","ChangReference.jl"))
 using .ChangReference
 include(joinpath(@__DIR__,"src","ReducedRotor.jl"))
 
