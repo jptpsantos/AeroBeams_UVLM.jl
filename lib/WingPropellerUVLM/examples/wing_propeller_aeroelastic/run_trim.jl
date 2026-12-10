@@ -1,7 +1,9 @@
 # Isolated rigid-rotor shaft trim using the wing-propeller case definitions.
 # Run with: julia --project=lib/WingPropellerUVLM <this file> <case> [thrust N] [speed m/s]
 
-include(joinpath(@__DIR__,"run_case.jl"))
+include(joinpath(@__DIR__,"src","WingPropellerAeroelastic.jl"))
+using .WingPropellerAeroelastic
+using WingPropellerUVLM: propeller_angular_speed
 include(joinpath(@__DIR__,"..","chang_linear_aeroelastic","src","chang_propeller_trim.jl"))
 
 """Xu's flat-blade windmilling benchmark, with 12 radial and 5 chordwise panels."""
@@ -134,7 +136,7 @@ end
 
 if abspath(PROGRAM_FILE) == abspath(@__FILE__)
     1 <= length(ARGS) <= 3 || error("Usage: run_trim.jl bohnisch|xu|chang [target_thrust_N] [speed_m/s]")
-    constructors = (; bohnisch=create_Bohnisch,xu=xu_trim_case,chang=create_Chang)
+    constructors = (; bohnisch=() -> create_Bohnisch(; trim_condition=nothing,tractor=false),xu=xu_trim_case,chang=create_Chang)
     name = Symbol(ARGS[1])
     hasproperty(constructors,name) || error("Select bohnisch, xu, or chang")
     case = getproperty(constructors,name)()

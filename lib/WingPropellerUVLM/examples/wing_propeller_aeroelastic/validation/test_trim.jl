@@ -6,7 +6,10 @@ include(joinpath(@__DIR__,"..","run_trim.jl"))
         torque_tolerance_nm=2.0,thrust_tolerance_n=3.0)
     for constructor in (create_Bohnisch,create_Xu,create_Chang)
         mesh = (; propeller_radial_panels=3,propeller_chordwise_panels=2)
-        case = constructor == create_Xu ? create_Xu(; mesh...,propeller_flat_pitch=true) : constructor(; mesh...)
+        # Fixed-pitch Bohnisch, the flat-blade Xu benchmark and a single Chang propeller
+        case = constructor == create_Xu ? create_Xu(; mesh...,propeller_flat_pitch=true) :
+               constructor == create_Bohnisch ? create_Bohnisch(; mesh...,trim_condition=nothing,tractor=false) :
+               create_Chang(; mesh...,propeller_attachment_eta=0.83)
         rotor = only(case.propellers)
         windmilling = trim_propeller(case; condition=:windmilling,controls...)
         thrusting = trim_propeller(case; condition=:thrusting,target_thrust_n=300.0,controls...)

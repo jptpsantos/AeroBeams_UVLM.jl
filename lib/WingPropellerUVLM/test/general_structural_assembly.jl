@@ -55,7 +55,7 @@ using .WingPropellerAeroelastic
 end
 
 @testset "Direct-node structural attachment and speed laws" begin
-    case = create_Bohnisch(inactive_stiffness_multiplier=1.0e3,propeller_attachment_eta=1.0)
+    case = create_Bohnisch(inactive_stiffness_multiplier=1.0e3,propeller_attachment_eta=1.0,trim_condition=nothing,tractor=false)
     second_propeller = merge(
         case.propellers[1],
         (;
@@ -85,6 +85,8 @@ end
           pi * case.operating_condition.freestream_speed / (1.8 * 0.7)
 
     pitched = create_Bohnisch(
+        trim_condition=nothing,
+        tractor=false,
         propeller_radial_panels=4,
         propeller_rpm=2100.0,
         propeller_beta75_deg=12.0
@@ -229,6 +231,8 @@ end
     @test_throws ArgumentError attachment_node_from_span_fraction(10,1.1)
 
     bohnisch_remeshed = create_Bohnisch(
+        trim_condition=nothing,
+        tractor=false,
         element_count=12,
         wing_spanwise_panels=8,
         propeller_attachment_eta=0.5
@@ -239,7 +243,7 @@ end
 end
 
 @testset "Common integrators and coupling schemes" begin
-    base = create_Bohnisch()
+    base = create_Bohnisch(; trim_condition=nothing,tractor=false)
     for integrator in (:newmark_beta,:generalized_alpha)
         for coupling in (:loose_explicit,:implicit_predictor_corrector)
             case = merge(base,(;
@@ -293,7 +297,7 @@ end
 end
 
 @testset "Common full UVLM time-domain path" begin
-    base = create_Bohnisch()
+    base = create_Bohnisch(; trim_condition=nothing,tractor=false)
     propeller = merge(
         only(base.propellers),
         (;

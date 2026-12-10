@@ -5,9 +5,33 @@ using StaticArrays
 using WingPropellerUVLM
 import WingPropellerUVLM: solve!
 
-export create_Chang,create_Xu,create_Bohnisch,bohnisch_case_defaults,case_at_airspeed
+export chang_case_defaults,xu_case_defaults,bohnisch_case_defaults
+export create_Chang,create_Xu,create_Bohnisch,case_at_airspeed
+export reference_parameters,set_parameters,create_case
 export build_structural_model,build_uvlm_system,make_uvlm_aerodynamic_coupling
 export run_time_domain_analysis,WingPropellerProblem,create_WingPropellerProblem,solve!
+
+"""Flow condition of a case, from the simulation section of its settings."""
+operating_condition_from(parameters) = (;
+    freestream_speed=parameters.simulation.freestream_speed_mps,
+    air_density=parameters.simulation.air_density_kgpm3,
+    angle_of_attack=deg2rad(parameters.simulation.angle_of_attack_deg),
+    sideslip=deg2rad(parameters.simulation.sideslip_deg)
+)
+
+"""Structural integration and coupling options of a case, from its settings."""
+solver_options_from(parameters) = (;
+    time_integrator=parameters.integration.time_integrator,
+    newmark_alpha=parameters.integration.newmark_alpha,
+    generalized_alpha_rho_infinity=parameters.integration.generalized_alpha_rho_infinity,
+    coupling_scheme=parameters.coupling.scheme,
+    coupling_maximum_iterations=parameters.coupling.maximum_iterations,
+    coupling_state_tolerance=parameters.coupling.state_tolerance,
+    coupling_load_tolerance=parameters.coupling.load_tolerance,
+    coupling_equilibrium_tolerance=parameters.coupling.equilibrium_tolerance,
+    coupling_coupled_equilibrium_tolerance=parameters.coupling.coupled_equilibrium_tolerance,
+    coupling_relaxation=parameters.coupling.relaxation
+)
 
 include(joinpath(@__DIR__,"..","cases","chang_case.jl"))
 include(joinpath(@__DIR__,"..","cases","xu_case.jl"))
@@ -317,6 +341,122 @@ function create_WingPropellerProblem(
     )
     return WingPropellerProblem(case,time,time_steps,structural,uvlm,aerodynamic,
         (; kwargs...),nothing)
+end
+
+"""
+    create_WingPropellerProblem(case,parameters)
+
+Build the problem of a case from the settings it was created with
+(`xu_case_defaults()`, `bohnisch_case_defaults()` or `chang_case_defaults()`):
+the time grid, aerodynamic finite core, wake length and interaction.
+"""
+function create_WingPropellerProblem(case,parameters::NamedTuple)
+    simulation = parameters.simulation
+    # Time step: the fastest rotor turns azimuth_step_deg per step
+    maximumAngularSpeed = maximum(
+        rotor -> abs(WingPropellerUVLM.propeller_angular_speed(rotor,case.operating_condition)),
+        case.propellers)
+    Δt = deg2rad(Float64(simulation.azimuth_step_deg)) / maximumAngularSpeed
+    endTime = Float64(simulation.end_time_s)
+    isfinite(Δt) && Δt > 0 && endTime > 0 ||
+        throw(ArgumentError("azimuth_step_deg and end_time_s must be positive"))
+    time = collect(0:floor(Int,endTime / Δt)) .* Δt
+    if length(time) == 1 || last(time) < endTime - 10eps(endTime)
+        push!(time,endTime)
+    else
+        time[end] = endTime
+    end
+
+    # Finite core radius: fixed, or from the local segment length and chord
+    (; core_radius_m,segment_core_factor,chord_core_factor) = parameters.aerodynamic
+    finite_core = isnothing(core_radius_m) ?
+        (chord,segment) -> max(segment_core_factor * segment,chord_core_factor * chord) :
+        (chord,segment) -> Float64(core_radius_m)
+
+    # Wake length, one row per time step: wing_chords mean wing chords convected
+    # at the freestream speed, and propeller_revolutions of the fastest rotor
+    geometry = case.wing.geometry
+    meanChord = (geometry.root_chord + geometry.tip_chord) / 2
+    maximum_wake_rows_wing = max(1,ceil(Int,
+        parameters.wake.wing_chords * meanChord / (case.operating_condition.freestream_speed * Δt)))
+    maximum_wake_rows_propeller = max(1,ceil(Int,
+        parameters.wake.propeller_revolutions * 360 / simulation.azimuth_step_deg))
+
+    return create_WingPropellerProblem(case;
+        time,
+        time_steps=diff(time),
+        interaction=simulation.interaction_on,
+        finite_core,
+        maximum_wake_rows_wing,
+        maximum_wake_rows_propeller)
+end
+
+"""Settings that were given, without the ones left as `nothing`."""
+given(settings) = (; (key => value for (key,value) in pairs(settings) if !isnothing(value))...)
+
+"""Reference settings of case `name` (`:xu`, `:bohnisch` or `:chang`), from its case file."""
+function reference_parameters(name::Symbol)
+    name == :xu && return xu_case_defaults()
+    name == :bohnisch && return bohnisch_case_defaults()
+    name == :chang && return chang_case_defaults()
+    throw(ArgumentError("case must be :xu, :bohnisch or :chang"))
+end
+
+"""
+    set_parameters(parameters; simulation, aerodynamic, wake, integration, coupling)
+
+Replace the settings of `parameters` given in each section; `nothing` keeps the
+reference value. A given finite-core factor selects the factor law.
+"""
+function set_parameters(parameters;
+    simulation=(;),aerodynamic=(;),wake=(;),integration=(;),coupling=(;))
+    aerodynamic = given(aerodynamic)
+    if !haskey(aerodynamic,:core_radius_m) &&
+       (haskey(aerodynamic,:segment_core_factor) || haskey(aerodynamic,:chord_core_factor))
+        aerodynamic = merge(aerodynamic,(; core_radius_m=nothing))
+    end
+    return merge(parameters,(;
+        simulation=merge(parameters.simulation,given(simulation)),
+        aerodynamic=merge(parameters.aerodynamic,aerodynamic),
+        wake=merge(parameters.wake,given(wake)),
+        integration=merge(parameters.integration,given(integration)),
+        coupling=merge(parameters.coupling,given(coupling))))
+end
+
+"""
+    create_case(name, parameters; mesh, attachment and rotor keywords...)
+
+Build case `name` from `parameters`. Keywords left as `nothing` keep the
+reference values. The rotor keyword must match the speed law of the case:
+`propeller_rpm` (Bohnisch, fixed RPM) or `propeller_advance_ratio` (Xu and
+Chang, constant advance ratio). `operating_condition` (`:windmilling` or
+`:thrusting`) selects the Bohnisch trim pitch or the Chang trim RPM; Xu has
+only the windmilling law. A given Bohnisch `propeller_beta75_deg` runs at that
+fixed pitch unless an `operating_condition` is also given.
+"""
+function create_case(name::Symbol,parameters; keywords...)
+    keywords = given(keywords)
+    rotorKeywords = (; xu=(:propeller_advance_ratio,:propeller_beta75_deg),
+        bohnisch=(:propeller_rpm,:propeller_beta75_deg,:operating_condition),
+        chang=(:propeller_advance_ratio,:operating_condition))
+    if name == :xu && get(keywords,:operating_condition,:windmilling) == :windmilling
+        keywords = Base.structdiff(keywords,(; operating_condition=0))
+    end
+    for key in (:propeller_rpm,:propeller_advance_ratio,:propeller_beta75_deg,:operating_condition)
+        haskey(keywords,key) && !(key in getproperty(rotorKeywords,name)) && throw(ArgumentError(
+            "$key = $(keywords[key]) does not apply to the $name case; use $(getproperty(rotorKeywords,name))"))
+    end
+    if name == :bohnisch
+        # Trimmed pitch of the operating condition, or the fixed pitch given
+        haskey(keywords,:operating_condition) && haskey(keywords,:propeller_beta75_deg) &&
+            throw(ArgumentError("Bohnisch: give either operating_condition (trimmed pitch) or propeller_beta75_deg (fixed pitch)"))
+        trim_condition = get(keywords,:operating_condition,
+            haskey(keywords,:propeller_beta75_deg) ? nothing : parameters.propeller.trim_condition)
+        keywords = merge(Base.structdiff(keywords,(; operating_condition=0)),(; trim_condition))
+        return create_Bohnisch(parameters; keywords...)
+    end
+    name == :xu && return create_Xu(parameters; keywords...)
+    return create_Chang(parameters; keywords...)
 end
 
 """March the coupled response of `problem`; returns the problem."""

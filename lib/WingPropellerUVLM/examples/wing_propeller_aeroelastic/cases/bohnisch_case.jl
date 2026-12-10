@@ -1,11 +1,11 @@
-# Edit bohnisch_case_defaults() to configure the Bohnisch aeroelastic runner.
-# Scheduled pitch uses the installed tractor trim at 2,500 rpm and 100-150 m/s.
+# Bohnisch wing–propeller case: edit the run settings in this file.
+# Lengths in metres, time in seconds, angles in degrees.
+# The trimmed blade pitch comes from data/bohnisch_tractor_trim.csv (installed
+# tractor rotor at 2,500 rpm, 100-150 m/s, from run_bohnisch_tractor_trim.jl).
 
+# Return a fresh set of editable settings for one Bohnisch case.
 function bohnisch_case_defaults()
-    # 1. Reference configuration
-    configuration = :bohnisch
-
-    # 2. Wing structural and aerodynamic discretization
+    # 1. Wing geometry, mesh and discretization
     wing = (;
         semispan_m=5.7,
         chord_m=1.25,
@@ -17,61 +17,59 @@ function bohnisch_case_defaults()
         inactive_stiffness_multiplier=1.0e3
     )
 
-    # 3. Propeller discretization, installation, and operating parameter
+    # 2. Propeller geometry, mesh, installation and speed
     propeller = (;
         radius_m=0.9,
         blade_count=4,
         blade_chord_m=0.27,
-        tractor=true, # Apply the forward pylon and rotor-hub offsets.
+        tractor=true,# Apply the forward pylon and rotor-hub offsets.
         radial_panels=5,
         chordwise_panels=5,
-        # Root=0 and tip=1. `nothing` retains the reference station.
-        # Direct attachment node = round(eta*structural_elements)+1.
-        attachment_eta=nothing,
+        # Root=0 and tip=1. Attachment node = round(eta*structural_elements)+1.
+        attachment_eta=0.5,
+        # Rotor speed: fixed RPM.
         rpm=2500.0,
-        beta75_deg=nothing, # Enter a value to run at fixed pitch.
-        # The schedule was computed for the default installed geometry.
-        trim_condition=:windmilling # or :thrusting. Use nothing for fixed pitch.
+        # Blade pitch: :windmilling or :thrusting takes beta75 from the trim
+        # table at the freestream speed (tractor, 2500 rpm, 100-150 m/s only).
+        # nothing runs at the fixed beta75_deg below.
+        trim_condition=:windmilling,
+        beta75_deg=40.0 # Blade angle at 0.75R, used only when trim_condition = nothing.
     )
 
-    # 4. Flow condition and simulation time
+    # 3. Flow condition and simulation time
     simulation = (;
-        # `nothing` retains the corresponding reference-case value.
         freestream_speed_mps=130.0,
         air_density_kgpm3=1.225,
         angle_of_attack_deg=0.0,
         sideslip_deg=0.0,
-        # Unless time_step_s is provided, dt follows the fastest rotor.
-        azimuth_step_deg=5.0,
-        time_step_s=nothing,
+        azimuth_step_deg=5.0,# Rotor angle advanced per time step.
         end_time_s=0.001,# Short smoke run; increase for response studies.
-        interaction_on=true
+        interaction_on=true # Wing–propeller aerodynamic interaction.
     )
 
-    # 5. Aerodynamic finite core
+    # 4. Aerodynamic finite core
     aerodynamic = (;
-        # A numeric value selects a fixed radius in metres. `nothing` uses
-        # max(segment_core_factor*segment_length, chord_core_factor*chord).
+        # A number selects a fixed radius in metres. nothing uses
+        # max(segment_core_factor * segment length, chord_core_factor * chord).
         core_radius_m=nothing,
-        segment_core_factor=nothing, # 0.5 for scheduled trim, 0.05 for fixed pitch.
+        segment_core_factor=0.5,# Value of the trim table; fixed-pitch runs used 0.05.
         chord_core_factor=0.02
     )
 
-    # 6. Retained wake length
+    # 5. Retained wake length (one row is shed per time step)
     wake = (;
-        retained_revolutions=1.0,
-        maximum_rows_wing=nothing, # Scheduled default is five rows per wing chordwise panel.
-        maximum_rows_propeller=nothing # Scheduled default is 36 rows.
+        wing_chords=0.85,# Wake length in mean wing chords (25 rows at 130 m/s, as in the trim table).
+        propeller_revolutions=0.5 # Wake length in rotor revolutions (36 rows, as in the trim table).
     )
 
-    # 7. Structural time integration
+    # 6. Structural time integration
     integration = (;
         time_integrator=:newmark_beta,# or :generalized_alpha
         newmark_alpha=0.05,
         generalized_alpha_rho_infinity=1.0
     )
 
-    # 8. Partitioned aeroelastic coupling
+    # 7. Partitioned aeroelastic coupling
     coupling = (;
         scheme=:loose_explicit,# or :implicit_predictor_corrector
         maximum_iterations=10,
@@ -82,7 +80,7 @@ function bohnisch_case_defaults()
         relaxation=0.5
     )
 
-    # 9. Wing and rotor structural properties (SI units)
+    # 8. Wing and rotor structural properties (SI units)
     structural = (;
         wing_mass_per_length=18.0,
         wing_torsional_inertia_per_length=4.5,
@@ -101,21 +99,10 @@ function bohnisch_case_defaults()
         motor_cg_from_pivot_m=-0.3
     )
 
-    return (;
-        configuration,
-        wing,
-        propeller,
-        simulation,
-        aerodynamic,
-        wake,
-        integration,
-        coupling,
-        structural
-    )
+    return (; wing,propeller,simulation,aerodynamic,wake,integration,coupling,structural)
 end
 
-const BOHNISCH_TRIM_CSV = joinpath(@__DIR__,"..","output","bohnisch_tractor_trim_100_150",
-    "bohnisch_tractor_trim.csv")
+const BOHNISCH_TRIM_CSV = joinpath(@__DIR__,"data","bohnisch_tractor_trim.csv")
 
 function load_bohnisch_trim(condition)
     condition in (:windmilling,:thrusting) ||
@@ -156,23 +143,25 @@ function case_at_airspeed(case,speed)
     return merge(case,(; propellers=[merge(rotor,(; beta75_deg=pitch,blade_twists))]))
 end
 
-create_Bohnisch(; trim_condition=nothing,tractor=!isnothing(trim_condition),kwargs...) =
-    create_Bohnisch(bohnisch_case_defaults(); trim_condition,tractor,kwargs...)
+"""
+    create_Bohnisch(parameters=bohnisch_case_defaults(); keywords...)
 
-"""Build the Bohnisch case from editable settings or explicit keyword overrides."""
-function create_Bohnisch(defaults;
-    inactive_stiffness_multiplier::Real=something(defaults.wing.inactive_stiffness_multiplier,1.0e3),
-    element_count::Integer=defaults.wing.structural_elements,
+Build the Bohnisch case from its settings. The keywords override the mesh,
+attachment and rotor settings of `parameters`. With a `trim_condition`, beta75
+comes from the trim table at the freestream speed.
+"""
+function create_Bohnisch(parameters=bohnisch_case_defaults();
+    inactive_stiffness_multiplier::Real=parameters.wing.inactive_stiffness_multiplier,
+    element_count::Integer=parameters.wing.structural_elements,
     wing_spanwise_panels::Integer=element_count,
-    wing_chordwise_panels::Integer=defaults.wing.chordwise_panels,
-    propeller_radial_panels::Integer=defaults.propeller.radial_panels,
-    propeller_chordwise_panels::Integer=defaults.propeller.chordwise_panels,
-    propeller_attachment_eta::Real=something(defaults.propeller.attachment_eta,0.5),
-    propeller_rpm::Real=something(defaults.propeller.rpm,2500.0),
-    propeller_beta75_deg::Real=something(defaults.propeller.beta75_deg,40.0),
-    trim_condition::Union{Nothing,Symbol}=isnothing(defaults.propeller.beta75_deg) ?
-        defaults.propeller.trim_condition : nothing,
-    tractor::Bool=defaults.propeller.tractor
+    wing_chordwise_panels::Integer=parameters.wing.chordwise_panels,
+    propeller_radial_panels::Integer=parameters.propeller.radial_panels,
+    propeller_chordwise_panels::Integer=parameters.propeller.chordwise_panels,
+    propeller_attachment_eta::Real=parameters.propeller.attachment_eta,
+    propeller_rpm::Real=parameters.propeller.rpm,
+    propeller_beta75_deg::Real=parameters.propeller.beta75_deg,
+    trim_condition::Union{Nothing,Symbol}=parameters.propeller.trim_condition,
+    tractor::Bool=parameters.propeller.tractor
 )
     inactive_stiffness_multiplier >= 1 || throw(ArgumentError(
         "inactive_stiffness_multiplier must be at least one"
@@ -198,15 +187,15 @@ function create_Bohnisch(defaults;
         "propeller_beta75_deg must be finite"
     ))
 
-    structural = defaults.structural
-    root_chord = tip_chord = defaults.wing.chord_m
-    span = defaults.wing.semispan_m
+    structural = parameters.structural
+    root_chord = tip_chord = parameters.wing.chord_m
+    span = parameters.wing.semispan_m
     isfinite(root_chord) && root_chord > 0 && isfinite(span) && span > 0 ||
         throw(ArgumentError("Bohnisch wing chord and semispan must be finite and positive"))
     span_nodes = collect(range(0.0,span; length=element_count + 1))
     semichord = root_chord / 2
-    elasticAxis = 2 * (defaults.wing.elastic_axis_fraction - 0.5)
-    center_of_mass = 2 * (defaults.wing.center_of_mass_fraction - 0.5)
+    elasticAxis = 2 * (parameters.wing.elastic_axis_fraction - 0.5)
+    center_of_mass = 2 * (parameters.wing.center_of_mass_fraction - 0.5)
     cg_offset_chord = (center_of_mass - elasticAxis) * semichord
     EI = structural.wing_out_of_plane_EI
     GJ = structural.wing_GJ
@@ -239,13 +228,13 @@ function create_Bohnisch(defaults;
             tip_chord,
             xle_root=0.0,
             xle_tip=0.0,
-            elastic_axis_fraction=defaults.wing.elastic_axis_fraction
+            elastic_axis_fraction=parameters.wing.elastic_axis_fraction
         )
     )
 
-    radius = defaults.propeller.radius_m
-    isfinite(radius) && radius > 0 && isfinite(defaults.propeller.blade_chord_m) &&
-        defaults.propeller.blade_chord_m > 0 && defaults.propeller.blade_count > 0 ||
+    radius = parameters.propeller.radius_m
+    isfinite(radius) && radius > 0 && isfinite(parameters.propeller.blade_chord_m) &&
+        parameters.propeller.blade_chord_m > 0 && parameters.propeller.blade_count > 0 ||
         throw(ArgumentError("Bohnisch rotor radius, blade chord, and blade count must be positive"))
     spin_inertia = structural.spin_inertia_kgm2
     transverse_inertia = structural.transverse_inertia_kgm2
@@ -277,8 +266,8 @@ function create_Bohnisch(defaults;
             propeller_attachment_eta
         ),
         radius,
-        blades=defaults.propeller.blade_count,
-        blade_chord=defaults.propeller.blade_chord_m,
+        blades=parameters.propeller.blade_count,
+        blade_chord=parameters.propeller.blade_chord_m,
         radial_panels,
         chordwise_panels=propeller_chordwise_panels,
         blade_twists,
@@ -302,22 +291,14 @@ function create_Bohnisch(defaults;
         rpm=Float64(propeller_rpm)
     )]
 
-    operating_condition = (;
-        freestream_speed=something(defaults.simulation.freestream_speed_mps,130.0),
-        air_density=something(defaults.simulation.air_density_kgpm3,1.225),
-        angle_of_attack=deg2rad(something(defaults.simulation.angle_of_attack_deg,0.0)),
-        sideslip=deg2rad(something(defaults.simulation.sideslip_deg,0.0))
-    )
+    operating_condition = operating_condition_from(parameters)
     aerodynamic = (;
         spanwise_panels=wing_spanwise_panels,
         chordwise_panels=wing_chordwise_panels,
         mirror=false,
         symmetric=false
     )
-    solver_options = (;
-        time_integrator=:newmark_beta,
-        coupling_scheme=:implicit_predictor_corrector
-    )
+    solver_options = solver_options_from(parameters)
     if tractor
         aerodynamic = merge(aerodynamic,(;
             pivot_offset=SVector(propellerToEaOffset,0.0,0.0),

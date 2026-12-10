@@ -356,16 +356,14 @@ examples/wing_propeller_aeroelastic/cases/xu_case.jl
 examples/wing_propeller_aeroelastic/cases/bohnisch_case.jl
 ```
 
-Routine run controls are centralized at the top of
-`examples/wing_propeller_aeroelastic/run_case.jl`. The editable `settings`
-tuple selects the reference case and overrides structural elements, independent
-wing aerodynamic panels, propeller panels, attachment span fraction(s),
-azimuth step or explicit time step, total duration, operating condition,
-propeller speed law, time integrator, coupling scheme, interaction, finite-core
-law, wake capacity, and inactive stiffness multiplier. The same block also
-exposes the Newmark damping parameter, generalized-alpha spectral radius, and
-the implicit-coupling iteration limit, tolerances, and relaxation. No reference
-case file needs to be opened for these changes.
+Each case file holds every run setting of its case in `<case>_case_defaults()`:
+geometry, mesh, attachment span fraction(s), propeller speed law and pitch (Bohnisch
+trim condition from `cases/data/bohnisch_tractor_trim.csv`), operating
+condition, azimuth step, duration, interaction, finite-core law, wake capacity,
+time integrator and coupling options. `create_<Case>(parameters)` builds the
+case and `create_WingPropellerProblem(case,parameters)` the problem. The run
+script `run_case.jl` selects the case and sets the main parameters at its top;
+a parameter left as `nothing` keeps the case file value.
 
 For a uniform `Ne`-element station definition, direct attachment is calculated
 as `round(Int, eta*Ne)+1`. Xu additionally anchors that calculated node at the

@@ -1,17 +1,22 @@
 using Test
-include(joinpath(@__DIR__,"..","run_case.jl"))
+include(joinpath(@__DIR__,"..","src","WingPropellerAeroelastic.jl"))
+using .WingPropellerAeroelastic
+
+# Settings of each case with a short simulation
+short_run(parameters) = merge(parameters,(; simulation=merge(parameters.simulation,(; end_time_s=0.001))))
 
 @testset "Wing-propeller reference cases" begin
-    config = wing_propeller_case_defaults()
-    changReference = create_Chang(; element_count=config.wing.structural_elements)
-    for (name,reference) in ((:bohnisch,create_Bohnisch()),(:xu,create_Xu()),(:chang,changReference))
+    for (name,parameters,create_case) in ((:bohnisch,bohnisch_case_defaults(),create_Bohnisch),
+        (:xu,xu_case_defaults(),create_Xu),(:chang,chang_case_defaults(),create_Chang))
         @testset "$name" begin
-            run = run_wing_propeller_case(merge(config,(; configuration=name)))
+            parameters = short_run(parameters)
+            run = solve!(create_WingPropellerProblem(create_case(parameters),parameters))
+            reference = create_case()
             @test run.case.operating_condition == reference.operating_condition
             @test getproperty.(run.case.propellers,:attachment_node) ==
                   getproperty.(reference.propellers,:attachment_node)
             @test first(run.time) == 0
-            @test last(run.time) == config.simulation.end_time_s
+            @test last(run.time) == parameters.simulation.end_time_s
             @test all(>(0),run.time_steps)
             for history in (run.results.displacement_history,run.results.velocity_history,
                 run.results.acceleration_history)
@@ -33,6 +38,9 @@ include(joinpath(@__DIR__,"..","run_case.jl"))
                 @test rotor.beta75_deg == 35
                 @test grid[2,1,1] ≈ 0.125
                 @test grid[2,1,end] ≈ rotor.radius
+            elseif name == :chang
+                @test getproperty.(run.case.propellers,:attachment_node) == [14,26]
+                @test run.case.solver_options.coupling_scheme == :implicit_predictor_corrector
             end
         end
     end
@@ -42,7 +50,7 @@ end
     defaults = bohnisch_case_defaults()
     config = merge(defaults,(;
         wing=merge(defaults.wing,(; chord_m=1.4,semispan_m=6.0)),
-        propeller=merge(defaults.propeller,(; rpm=2300.0,beta75_deg=42.0,radius_m=0.95)),
+        propeller=merge(defaults.propeller,(; rpm=2300.0,trim_condition=nothing,beta75_deg=42.0,radius_m=0.95)),
         simulation=merge(defaults.simulation,(; freestream_speed_mps=95.0)),
         structural=merge(defaults.structural,(; pitch_stiffness_nm_per_rad=40000.0))))
     case = create_Bohnisch(config)

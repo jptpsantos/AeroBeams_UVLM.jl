@@ -1,43 +1,132 @@
+# Xu wing–propeller case: edit the run settings in this file.
+# Reference: V. Q. Liu Xu, *Propeller-Wing Whirl Flutter* (TU Delft, 2020),
+# Tables 9.1, 9.3 and 9.4. Lengths in metres, time in seconds, angles in degrees.
+
+# Return a fresh set of editable settings for one Xu case.
+function xu_case_defaults()
+    # 1. Wing geometry, structure and mesh (Table 9.1)
+    wing = (;
+        semispan_m=11.4 / 2,
+        root_chord_m=1.25,
+        tip_chord_m=0.8,
+        elastic_axis_fraction=0.5,# Chord fraction from the leading edge.
+        mass_per_length_kgpm=25.0,
+        gyration_radius_chord_fraction=0.25,# Torsional inertia = m * (0.25 c)^2.
+        EI_out_of_plane_nm2=7.0e5,
+        GJ_nm2=2.0e5,
+        # In-plane bending and axial stiffness = multiplier * EI (suppressed DOFs).
+        inactive_stiffness_multiplier=1.0e4,
+        structural_elements=20,
+        spanwise_panels=20,
+        chordwise_panels=5
+    )
+
+    # 2. Propeller geometry, mesh, installation and speed (Tables 9.3 and 9.4)
+    propeller = (;
+        radius_m=1.524 / 2,
+        root_radius_m=0.125,
+        blades=3,
+        blade_chord_m=0.094,
+        radial_panels=5,
+        chordwise_panels=5,
+        # Root=0 and tip=1. Attachment node = round(eta*structural_elements)+1.
+        attachment_eta=1.6 / (11.4 / 2),
+        # Rotor speed: constant advance ratio J = pi*V/(Omega*R) (windmilling law).
+        advance_ratio=1.96,
+        beta75_deg=35.0,# Blade angle at 0.75R.
+        flat_pitch=false # true: the same blade angle at every radius.
+    )
+
+    # 3. Nacelle structural properties (Table 9.4)
+    structural = (;
+        mass_kg=43.0,
+        spin_inertia_kgm2=1.55,
+        pitch_yaw_inertia_kgm2=36.65,
+        pitch_yaw_first_moment_kgm=-39.38,
+        mounting_frequency_hz=7.0,# Pitch and yaw stiffness = I * (2 pi f)^2.
+        damping_ratio=0.005
+    )
+
+    # 4. Flow condition and simulation time
+    simulation = (;
+        freestream_speed_mps=77.0,
+        air_density_kgpm3=0.962870,
+        angle_of_attack_deg=0.0,
+        sideslip_deg=0.0,
+        azimuth_step_deg=5.0,# Rotor angle advanced per time step.
+        end_time_s=0.001,# Short smoke run; increase for response studies.
+        interaction_on=true # Wing–propeller aerodynamic interaction.
+    )
+
+    # 5. Aerodynamic finite core
+    aerodynamic = (;
+        # A number selects a fixed radius in metres. nothing uses
+        # max(segment_core_factor * segment length, chord_core_factor * chord).
+        core_radius_m=nothing,
+        segment_core_factor=0.05,
+        chord_core_factor=0.02
+    )
+
+    # 6. Retained wake length (one row is shed per time step)
+    wake = (;
+        wing_chords=2.9,# Wake length in mean wing chords (72 rows at 77 m/s).
+        propeller_revolutions=1.0 # Wake length in rotor revolutions.
+    )
+
+    # 7. Structural time integration
+    integration = (;
+        time_integrator=:newmark_beta,# or :generalized_alpha
+        newmark_alpha=0.05,
+        generalized_alpha_rho_infinity=1.0
+    )
+
+    # 8. Partitioned aeroelastic coupling
+    coupling = (;
+        scheme=:loose_explicit,# or :implicit_predictor_corrector
+        maximum_iterations=10,
+        state_tolerance=1.0e-5,
+        load_tolerance=1.0e-2,
+        equilibrium_tolerance=1.0e-10,
+        coupled_equilibrium_tolerance=1.0e-5,
+        relaxation=0.5
+    )
+
+    return (; wing,propeller,structural,simulation,aerodynamic,wake,integration,coupling)
+end
+
 """
-Return the baseline physical model from V. Q. Liu Xu, *Propeller-Wing
-Whirl Flutter* (TU Delft, 2020), Tables 9.1, 9.3, and 9.4.
+    create_Xu(parameters=xu_case_defaults(); keywords...)
+
+Build the Xu case from its settings. The keywords override the mesh,
+attachment and rotor settings of `parameters`.
 """
-function create_Xu(;
-    inactive_stiffness_multiplier::Real=1.0e4,
-    element_count::Integer=20,
+function create_Xu(parameters=xu_case_defaults();
+    inactive_stiffness_multiplier::Real=parameters.wing.inactive_stiffness_multiplier,
+    element_count::Integer=parameters.wing.structural_elements,
     wing_spanwise_panels::Integer=element_count,
-    wing_chordwise_panels::Integer=5,
-    propeller_radial_panels::Integer=5,
-    propeller_chordwise_panels::Integer=5,
-    propeller_attachment_eta::Real=1.6 / (11.4 / 2),
-    propeller_advance_ratio::Real=1.96,
-    propeller_beta75_deg::Real=35.0,
-    propeller_flat_pitch::Bool=false
+    wing_chordwise_panels::Integer=parameters.wing.chordwise_panels,
+    propeller_radial_panels::Integer=parameters.propeller.radial_panels,
+    propeller_chordwise_panels::Integer=parameters.propeller.chordwise_panels,
+    propeller_attachment_eta::Real=parameters.propeller.attachment_eta,
+    propeller_advance_ratio::Real=parameters.propeller.advance_ratio,
+    propeller_beta75_deg::Real=parameters.propeller.beta75_deg,
+    propeller_flat_pitch::Bool=parameters.propeller.flat_pitch
 )
     inactive_stiffness_multiplier >= 1 || throw(ArgumentError(
         "inactive_stiffness_multiplier must be at least one"
     ))
-
-    element_count > 0 || throw(ArgumentError("element_count must be positive"))
-    wing_spanwise_panels > 0 || throw(ArgumentError(
-        "wing_spanwise_panels must be positive"
-    ))
-    wing_chordwise_panels > 0 || throw(ArgumentError(
-        "wing_chordwise_panels must be positive"
-    ))
-    propeller_radial_panels > 0 || throw(ArgumentError(
-        "propeller_radial_panels must be positive"
-    ))
-    propeller_chordwise_panels > 0 || throw(ArgumentError(
-        "propeller_chordwise_panels must be positive"
-    ))
+    element_count > 0 && wing_spanwise_panels > 0 && wing_chordwise_panels > 0 ||
+        throw(ArgumentError("wing element and panel counts must be positive"))
+    propeller_radial_panels > 0 && propeller_chordwise_panels > 0 ||
+        throw(ArgumentError("propeller panel counts must be positive"))
     isfinite(propeller_advance_ratio) && propeller_advance_ratio != 0 ||
         throw(ArgumentError("propeller_advance_ratio must be finite and nonzero"))
     isfinite(propeller_beta75_deg) || throw(ArgumentError(
         "propeller_beta75_deg must be finite"
     ))
 
-    semispan = 11.4 / 2
+    # ### Wing
+    semispan = parameters.wing.semispan_m
     attachment_node = attachment_node_from_span_fraction(
         element_count,
         propeller_attachment_eta
@@ -60,13 +149,13 @@ function create_Xu(;
             ))[2:end]
         )
     end
-    root_chord = 1.25
-    tip_chord = 0.8
+    root_chord = parameters.wing.root_chord_m
+    tip_chord = parameters.wing.tip_chord_m
     chordAtNodes = root_chord .+
                    (tip_chord - root_chord) .* (span_nodes ./ semispan)
-    mass_per_length = 25.0
-    EI = 7.0e5
-    GJ = 2.0e5
+    mass_per_length = parameters.wing.mass_per_length_kgpm
+    EI = parameters.wing.EI_out_of_plane_nm2
+    GJ = parameters.wing.GJ_nm2
 
     wing = (;
         span_nodes,
@@ -80,9 +169,8 @@ function create_Xu(;
         mass_model=:consistent_distributed,
         inertia=(;
             mass_per_length,
-            # Xu specifies a sectional radius of gyration of 25% local chord.
             torsional_inertia_per_length=
-            mass_per_length .* (0.25 .* chordAtNodes) .^ 2,
+            mass_per_length .* (parameters.wing.gyration_radius_chord_fraction .* chordAtNodes) .^ 2,
             cg_offset_chord=0.0
         ),
         damping=(; stiffness_coefficient=0.0),
@@ -95,18 +183,19 @@ function create_Xu(;
             tip_chord,
             xle_root=0.0,
             xle_tip=(root_chord - tip_chord) / 2,
-            elastic_axis_fraction=0.5
+            elastic_axis_fraction=parameters.wing.elastic_axis_fraction
         )
     )
 
-    pitchYawInertia = 36.65
-    mountingFrequency = 7.0
-    mountingStiffness = pitchYawInertia * (2pi * mountingFrequency)^2
-    firstMoment = -39.38
+    # ### Propeller
+    nacelle = parameters.structural
+    pitchYawInertia = nacelle.pitch_yaw_inertia_kgm2
+    mountingStiffness = pitchYawInertia * (2pi * nacelle.mounting_frequency_hz)^2
+    firstMoment = nacelle.pitch_yaw_first_moment_kgm
     radial_panels = propeller_radial_panels
     pitch_at_75_percent_radius = deg2rad(propeller_beta75_deg)
-    radius = 1.524 / 2
-    root_radius = 0.125
+    radius = parameters.propeller.radius_m
+    root_radius = parameters.propeller.root_radius_m
     radialFraction = range(root_radius / radius,1.0; length=radial_panels + 1)
     # Xu specifies a fixed-pitch propeller and its blade angle at 0.75R. A
     # constant geometric pitch therefore gives tan(beta) * r = constant.
@@ -118,19 +207,19 @@ function create_Xu(;
         attachment_node,
         radius,
         root_radius,
-        blades=3,
-        blade_chord=0.094,
+        blades=parameters.propeller.blades,
+        blade_chord=parameters.propeller.blade_chord_m,
         radial_panels,
         chordwise_panels=propeller_chordwise_panels,
         blade_twists,
         beta75_deg=Float64(propeller_beta75_deg),
-        mass=43.0,
-        spin_inertia=1.55,
+        mass=nacelle.mass_kg,
+        spin_inertia=nacelle.spin_inertia_kgm2,
         pitch_inertia=pitchYawInertia,
         yaw_inertia=pitchYawInertia,
         pitch_stiffness=mountingStiffness,
         yaw_stiffness=mountingStiffness,
-        damping_ratio=0.005,
+        damping_ratio=nacelle.damping_ratio,
         pitch_first_moment=firstMoment,
         yaw_first_moment=firstMoment,
         pitch_cross_inertia=pitchYawInertia,
@@ -146,21 +235,12 @@ function create_Xu(;
         advance_ratio=Float64(propeller_advance_ratio)
     )]
 
-    operating_condition = (;
-        freestream_speed=77.0,
-        air_density=0.962870,
-        angle_of_attack=0.0,
-        sideslip=0.0
-    )
     aerodynamic = (;
         spanwise_panels=wing_spanwise_panels,
         chordwise_panels=wing_chordwise_panels,
         mirror=false,
         symmetric=false
     )
-    solver_options = (;
-        time_integrator=:newmark_beta,
-        coupling_scheme=:implicit_predictor_corrector
-    )
-    return (; wing,propellers,operating_condition,aerodynamic,solver_options)
+    return (; wing,propellers,operating_condition=operating_condition_from(parameters),
+        aerodynamic,solver_options=solver_options_from(parameters))
 end
