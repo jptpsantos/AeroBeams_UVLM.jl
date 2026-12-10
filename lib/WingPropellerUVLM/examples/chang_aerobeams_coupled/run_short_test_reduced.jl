@@ -15,5 +15,5 @@ config = merge(base,(
     solver=merge(base.solver,(support=:reduced,speed_policy=:fixed_advance_ratio,progress_frequency=20)),
     output=merge(base.output,(directory=outputDirectory,label="chang_aerobeams_reduced_eta083_82mps",
         plot_results=false))))
-@time coupled = run_chang_aerobeams(config)
+@time coupled = solve!(create_ChangAeroBeamsProblem(config))
 println("history: ",coupled.results[:paths].history)

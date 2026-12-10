@@ -2,7 +2,7 @@
 Return the baseline physical model from V. Q. Liu Xu, *Propeller-Wing
 Whirl Flutter* (TU Delft, 2020), Tables 9.1, 9.3, and 9.4.
 """
-function xu_case(;
+function create_Xu(;
     inactive_stiffness_multiplier::Real=1.0e4,
     element_count::Integer=20,
     wing_spanwise_panels::Integer=element_count,

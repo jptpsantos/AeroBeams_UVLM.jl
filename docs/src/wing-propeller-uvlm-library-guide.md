@@ -515,7 +515,7 @@ reassembling these arrays in an input file.
 | `examples/rectangular_wing_free_wake.jl` | Rigid unsteady wing, accepted-state stepping, VTK series, lift history, and mean spanwise lift. |
 | `examples/README.md` | Rigid-case inputs, outputs, regression values, and environment overrides. |
 | `examples/chang_linear_aeroelastic/chang_case.jl` | All editable primary-case defaults, returned by `chang_case_defaults()`. |
-| `examples/chang_linear_aeroelastic/run_chang_linear_aeroelastic.jl` | Load one configuration and call `run_chang(config)`. |
+| `examples/chang_linear_aeroelastic/run_chang_linear_aeroelastic.jl` | Load one configuration and call `solve!(create_ChangProblem(config))`. |
 | `examples/chang_linear_aeroelastic/src/ChangAeroelastic.jl` | Example API: build a model/workspace, solve, and return the run objects and results. |
 | `examples/chang_linear_aeroelastic/src/chang_configuration.jl` | Resolve all environment overrides and automatic settings into one validated configuration. |
 | `examples/chang_linear_aeroelastic/src/chang_workspaces.jl` | Allocate mutable geometry, loads, and wake storage for one model. |

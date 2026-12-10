@@ -25,7 +25,7 @@ check_regression_data("pazy_static",(
     "applied_nodal_loads" => static.applied_nodal_loads))
 
 # Dynamic: same startup ramp and tip pulse as the "--dynamic" check of test/test_coupling.jl
-dynamic = run_pazy_wing_uvlm(;
+dynamic = solve!(create_PazyUVLMProblem(;
     airspeed=40.0,density=1.225,angle_of_attack=deg2rad(3.0),sideslip=0.0,
     initial_airspeed_fraction=0.05,airspeed_ramp_duration=0.01,
     duration=0.06,settling_time=0.04,
@@ -35,7 +35,7 @@ dynamic = run_pazy_wing_uvlm(;
     newton_maximum_iterations=50,newton_absolute_tolerance=1e-8,
     newton_relative_tolerance=1e-8,newton_display_iterations=false,
     newton_always_update_jacobian=false,perturbation_amplitude=0.05,
-    perturbation_duration=0.01,animation_frames=7,progress_frequency=100)
+    perturbation_duration=0.01,animation_frames=7,progress_frequency=100)).results
 dynamic.aerodynamic_problem.results.completed || error("Pazy dynamic regression run did not complete")
 check_regression_data("pazy_dynamic",(
     "time" => dynamic.time,

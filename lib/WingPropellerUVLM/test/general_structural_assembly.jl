@@ -55,7 +55,7 @@ using .WingPropellerAeroelastic
 end
 
 @testset "Direct-node structural attachment and speed laws" begin
-    case = bohnisch_case(inactive_stiffness_multiplier=1.0e3,propeller_attachment_eta=1.0)
+    case = create_Bohnisch(inactive_stiffness_multiplier=1.0e3,propeller_attachment_eta=1.0)
     second_propeller = merge(
         case.propellers[1],
         (;
@@ -84,7 +84,7 @@ end
     @test structural.angular_speeds[2] ≈
           pi * case.operating_condition.freestream_speed / (1.8 * 0.7)
 
-    pitched = bohnisch_case(
+    pitched = create_Bohnisch(
         propeller_radial_panels=4,
         propeller_rpm=2100.0,
         propeller_beta75_deg=12.0
@@ -163,7 +163,7 @@ end
 end
 
 @testset "Chang structural regression through general interface" begin
-    case = chang_case()
+    case = create_Chang()
     generalized = build_structural_model(case)
     legacy = WingPropellerAeroelastic.ChangAeroelastic.assemble_structural_model(
         case.legacy_parameters
@@ -176,7 +176,7 @@ end
     @test structural_natural_frequencies(generalized) ==
           structural_natural_frequencies(legacy)
 
-    remeshed = chang_case(;
+    remeshed = create_Chang(;
         element_count=10,
         wing_spanwise_panels=7,
         wing_chordwise_panels=3,
@@ -192,7 +192,7 @@ end
 end
 
 @testset "Xu reference structural frequencies" begin
-    case = xu_case()
+    case = create_Xu()
     wing = assemble_wing_propeller_structure(
         case.wing,
         NamedTuple[],
@@ -206,7 +206,7 @@ end
           reference_coupled atol = 0.04
     @test case.wing.span_nodes[case.propellers[1].attachment_node] ≈ 1.6
 
-    remeshed = xu_case(
+    remeshed = create_Xu(
         element_count=12,
         wing_spanwise_panels=9,
         wing_chordwise_panels=3,
@@ -228,7 +228,7 @@ end
     @test_throws ArgumentError attachment_node_from_span_fraction(0,0.5)
     @test_throws ArgumentError attachment_node_from_span_fraction(10,1.1)
 
-    bohnisch_remeshed = bohnisch_case(
+    bohnisch_remeshed = create_Bohnisch(
         element_count=12,
         wing_spanwise_panels=8,
         propeller_attachment_eta=0.5
@@ -239,7 +239,7 @@ end
 end
 
 @testset "Common integrators and coupling schemes" begin
-    base = bohnisch_case()
+    base = create_Bohnisch()
     for integrator in (:newmark_beta,:generalized_alpha)
         for coupling in (:loose_explicit,:implicit_predictor_corrector)
             case = merge(base,(;
@@ -293,7 +293,7 @@ end
 end
 
 @testset "Common full UVLM time-domain path" begin
-    base = bohnisch_case()
+    base = create_Bohnisch()
     propeller = merge(
         only(base.propellers),
         (;
@@ -319,13 +319,13 @@ end
             )
         )
     )
-    result = run_uvlm_time_domain_analysis(
+    result = solve!(create_WingPropellerProblem(
         case;
         time=[0.0,1.0e-3],
         time_steps=[1.0e-3],
         maximum_wake_rows_wing=1,
         maximum_wake_rows_propeller=1
-    )
+    )).results
     @test all(isfinite,result.displacement_history[end])
     @test result.uvlm.iwake == result.uvlm.nwake
     accepted_hub = only(result.aerodynamic.last_kinematics[].hubs)
@@ -340,13 +340,13 @@ end
     @test accepted_hub == direct_hub
 
     # A per-propeller capacity must follow the same path as the shared scalar.
-    vector_result = run_uvlm_time_domain_analysis(
+    vector_result = solve!(create_WingPropellerProblem(
         case;
         time=[0.0,1.0e-3],
         time_steps=[1.0e-3],
         maximum_wake_rows_wing=1,
         maximum_wake_rows_propeller=[1]
-    )
+    )).results
     @test vector_result.uvlm.nwake == result.uvlm.nwake
     @test vector_result.displacement_history == result.displacement_history
 end

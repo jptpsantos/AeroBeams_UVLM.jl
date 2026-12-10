@@ -36,8 +36,8 @@ function simulate_wing_propeller_speed(speed,baseCase,options)
     isfinite(nominal_dt) && nominal_dt > 0 || throw(ArgumentError("Invalid physical timestep"))
     steps = max(2,ceil(Int,options.simulation_time / nominal_dt))
     time = collect(0:steps) .* (options.simulation_time / steps)
-    result = run_uvlm_time_domain_analysis(case; time,time_steps=diff(time),
-        options.solver_options...)
+    result = solve!(create_WingPropellerProblem(case; time,time_steps=diff(time),
+        options.solver_options...)).results
     names = keys(response_definitions(case))
     responses = NamedTuple{names}(Tuple(zeros(length(time)) for _ in names))
     for (j,q) in enumerate(result.displacement_history)

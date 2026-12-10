@@ -20,7 +20,7 @@ const AUDIT_START = time()
 # omitted to keep the failure checkpoints small. Those saves do not drive motion.
 source_path = joinpath(@__DIR__,"PazyWingUVLMCoupling.jl")
 source = read(source_path,String)
-source = replace(source,"function run_pazy_wing_uvlm(" => "function audit_run(")
+source = replace(source,"function solve!(problem::PazyUVLMProblem)" => "function audit_march!(problem::PazyUVLMProblem)")
 source = replace(
     source,
     "        AeroBeams.update_equivalent_states_rates!(structure)" => "        audit_begin!(structure, aerodynamic, grid, previous_grid, vortex_offsets, previous_offsets, weights, i)\n        AeroBeams.update_equivalent_states_rates!(structure)"
@@ -141,7 +141,7 @@ function main()
         println(io,"Julia ",VERSION,"; threads=",Threads.nthreads(),"; BLAS threads=",BLAS.get_num_threads())
     end
     try
-        result = audit_run(; settings...)
+        result = audit_march!(create_PazyUVLMProblem(; settings...)).results
         serialize(joinpath(AUDIT_DIR,"result.jls"),result)
         println("AUDIT completed: ",AUDIT_DIR)
     catch err

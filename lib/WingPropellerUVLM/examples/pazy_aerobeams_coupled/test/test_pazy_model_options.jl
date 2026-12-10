@@ -93,7 +93,7 @@ if "--dynamic" in ARGS
         lastResult = nothing
         for pazyOptions in ((;useAePW3Matrices=true),(;withWingtipRod=false,mesh=:refined),
             (;sweepAngle=deg2rad(20)),(;sweepAngle=deg2rad(10),beamWingtipRod=true,tipMassConfig=:LE))
-            result = run_pazy_wing_uvlm(; options...,pazyOptions...)
+            result = solve!(create_PazyUVLMProblem(; options...,pazyOptions...)).results
             @test result.aerodynamic_problem.results.completed
             @test all(isfinite,result.tip_out_of_plane)
             @test all(isfinite,result.tip_twist_degrees)
@@ -126,15 +126,15 @@ if "--dynamic" in ARGS
             @test equilibrium.converged
             @test norm(equilibrium.tip_displacement_A) < 1e-10
             originalState = copy(equilibrium.structural_problem.systemArrays.x)
-            seeded = run_pazy_wing_uvlm(; options...,pazyOptions...,angle_of_attack=0.0,
-                perturbation_amplitude=0.0,initial_equilibrium=equilibrium)
+            seeded = solve!(create_PazyUVLMProblem(; options...,pazyOptions...,angle_of_attack=0.0,
+                perturbation_amplitude=0.0,initial_equilibrium=equilibrium)).results
             @test seeded.initial_equilibrium_state.structural_state == originalState
             @test equilibrium.structural_problem.systemArrays.x == originalState
             @test maximum(abs,seeded.tip_out_of_plane) < 1e-10
             @test seeded.pazy_parameters == equilibrium.pazy_parameters
-            @test_throws AssertionError run_pazy_wing_uvlm(; options...,pazyOptions...,
+            @test_throws AssertionError solve!(create_PazyUVLMProblem(; options...,pazyOptions...,
                 initial_equilibrium=equilibrium,
-                mesh=(get(pazyOptions,:mesh,:nominal) == :refined ? :nominal : :refined))
+                mesh=(get(pazyOptions,:mesh,:nominal) == :refined ? :nominal : :refined))).results
         end
         if "--animations" in ARGS
             include(joinpath(@__DIR__,"..","PazyWingUVLMVisualization.jl"))

@@ -136,7 +136,7 @@ function state_space_modes(structural)
 end
 
 println("\n=== Chang regression ===")
-chang = chang_case()
+chang = create_Chang()
 chang_general = build_structural_model(chang)
 chang_legacy = WingPropellerAeroelastic.ChangAeroelastic.assemble_structural_model(
     chang.legacy_parameters
@@ -151,7 +151,7 @@ end
 println("coupled frequencies [Hz]: ",structural_natural_frequencies(chang_general))
 
 println("\n=== Xu reference validation ===")
-xu = xu_case()
+xu = create_Xu()
 xu_wing = assemble_wing_propeller_structure(
     xu.wing,
     NamedTuple[],
@@ -166,7 +166,7 @@ println("coupled frequencies at zero RPM [Hz]: ",xu_coupled_frequencies)
 @assert maximum(abs.(xu_coupled_frequencies .- [2.85,5.48,7.00,17.75,19.48,49.25,51.37])) <= 0.04
 
 println("\n=== Bohnisch active-subspace validation ===")
-bohnisch = bohnisch_case()
+bohnisch = create_Bohnisch()
 bohnisch_general = build_structural_model(bohnisch)
 bohnisch_reference = reference_bohnisch_matrices(bohnisch)
 active_full_dofs = reduce(vcat,(
@@ -191,7 +191,7 @@ println("\n=== Bohnisch inactive-stiffness convergence ===")
 multipliers = (1.0e2,1.0e3,1.0e4,1.0e5)
 rows = NamedTuple[]
 for multiplier in multipliers
-    case = bohnisch_case(inactive_stiffness_multiplier=multiplier)
+    case = create_Bohnisch(inactive_stiffness_multiplier=multiplier)
     structural = build_structural_model(case)
     frequencies,vectors = state_space_modes(structural)
     n = structural.ndof_free

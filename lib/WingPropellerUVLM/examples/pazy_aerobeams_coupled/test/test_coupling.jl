@@ -59,7 +59,7 @@ end
 # This compressed startup is a numerical test, not a flutter benchmark.
 if "--dynamic" in ARGS
     @testset "Pazy coupled startup and pulse" begin
-        result = run_pazy_wing_uvlm(;
+        result = solve!(create_PazyUVLMProblem(;
             airspeed=40.0,density=1.225,angle_of_attack=deg2rad(3.0),sideslip=0.0,
             initial_airspeed_fraction=0.05,airspeed_ramp_duration=0.01,
             duration=0.06,settling_time=0.04,
@@ -69,7 +69,7 @@ if "--dynamic" in ARGS
             newton_maximum_iterations=50,newton_absolute_tolerance=1e-8,
             newton_relative_tolerance=1e-8,newton_display_iterations=false,
             newton_always_update_jacobian=false,perturbation_amplitude=0.05,
-            perturbation_duration=0.01,animation_frames=7,progress_frequency=100)
+            perturbation_duration=0.01,animation_frames=7,progress_frequency=100)).results
         @test result.aerodynamic_problem.results.completed
         @test all(isfinite,result.tip_out_of_plane)
         @test all(isfinite,result.tip_twist_degrees)

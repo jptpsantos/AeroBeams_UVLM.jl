@@ -13,11 +13,12 @@ using WingPropellerUVLM:
     structural_integration_parameters,PartitionedCouplingOptions,
     loose_explicit_aeroelastic_step,partitioned_aeroelastic_step,smooth_hann_pulse_load
 using WingPropellerUVLM: add_direct_node_wrench!,assemble_wing_propeller_structure,beam_constitutive_matrix
+import WingPropellerUVLM: solve!
 import WingPropellerUVLM as W
 
 export chang_case_defaults,load_chang_configuration,ChangModel,
     chang_isolated_wing_case_defaults,load_chang_isolated_wing_configuration,
-    build_chang_model,build_chang_workspace,run_chang,
+    build_chang_model,build_chang_workspace,ChangProblem,create_ChangProblem,solve!,
     assemble_structural_model,update_aero_geometry_for_state!,
     assemble_structural_aero_load!,aero_load_for_state!
 
@@ -105,21 +106,33 @@ function load_chang_visualization(output)
     return nothing
 end
 
-"""
-    run_chang(config=load_chang_configuration())
-
-Build a fresh model/workspace, solve the response, and save the requested output.
-Return (; config, model, workspace, solution, results) for inspection or audits.
-The supplied configuration is copied so separate runs own their settings.
-"""
-function run_chang(config=load_chang_configuration())
-    load_chang_visualization(config.output)
-    # Optional plotting methods may have been defined during this call.
-    return Base.invokelatest(run_chang_case,config)
+"""One Chang case: built by `create_ChangProblem`, filled by `solve!`."""
+mutable struct ChangProblem
+    config
+    model
+    workspace
+    wake
+    animation
+    excitation
+    integration
+    solution
+    results
 end
 
-function run_chang_case(config; model=build_chang_model(config))
-    # 1. Build and check the physical and aerodynamic models.
+"""
+    create_ChangProblem(config=load_chang_configuration(); model=build_chang_model(config))
+
+Build the model, a fresh aerodynamic workspace, and the solver options of one
+Chang case. Call `solve!(problem)` to march it; afterwards `problem.solution`
+holds the accepted response and `problem.results` the extracted output.
+"""
+function create_ChangProblem(config=load_chang_configuration(); model=build_chang_model(config))
+    # Optional plotting/animation methods are defined during this call.
+    load_chang_visualization(model.config.output)
+    return Base.invokelatest(new_chang_problem,model)
+end
+
+function new_chang_problem(model)
     config = model.config
     parameters,structural = model.parameters,model.structural
     println("Aeroelastic near-field force model: $(config.simulation.near_field_force_model)")
@@ -144,29 +157,45 @@ function run_chang_case(config; model=build_chang_model(config))
     excitation = chang_excitation_options(config,parameters)
     integration = chang_integration_options(config,structural,parameters)
     report_chang_solver_options(excitation,integration)
-    output_directory,output_label = chang_output_paths(config.output)
+    return ChangProblem(config,model,workspace,wake,animation,excitation,integration,
+        nothing,nothing)
+end
 
-    # 2. Converge each structural/aerodynamic step, then advance its wake once.
+"""
+    solve!(problem::ChangProblem)
+
+Converge each structural/aerodynamic step, advance its wake once, then write
+the selected output. Returns the problem.
+"""
+function solve!(problem::ChangProblem)
+    load_chang_visualization(problem.config.output)
+    return Base.invokelatest(solve_chang_problem!,problem)
+end
+
+function solve_chang_problem!(problem)
+    (; config,model,workspace) = problem
+    parameters = model.parameters
+    output_directory,output_label = chang_output_paths(config.output)
     aerodynamic_load = (snapshot,state,step) ->
         aero_load_for_state!(model,workspace,snapshot,state,step)
-    solution = solve_chang_aeroelastic!(
-        workspace.system,structural;
+    problem.solution = solve_chang_aeroelastic!(
+        workspace.system,model.structural;
         time=parameters.t,
         time_steps=parameters.dt,
         freestream_history=workspace.fs_vec,
-        aerodynamic_load,wake,excitation,integration,animation
+        aerodynamic_load,
+        wake=problem.wake,excitation=problem.excitation,
+        integration=problem.integration,animation=problem.animation
     )
-
-    # 3. Extract the accepted response and write the selected output.
-    results = write_chang_results(
-        solution;
+    problem.results = write_chang_results(
+        problem.solution;
         wing=config.wing,propeller=config.propeller,simulation=config.simulation,
         time=parameters.t,time_steps=parameters.dt,
         wing_node_count=parameters.nnodes,dofs_per_node=parameters.ndof,
         density=parameters.ref.rho,visualization=config.output,
         output_directory,output_label
     )
-    return (; config,model,workspace,solution,results)
+    return problem
 end
 
 end # module

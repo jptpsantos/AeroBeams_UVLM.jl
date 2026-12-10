@@ -18,7 +18,7 @@ config = merge(defaults,(;
     solver=merge(defaults.solver,(; support=:reduced,maximum_coupling_iterations=40,coupling_relaxation=0.7,progress_frequency=1000)),
     output=merge(defaults.output,(; write_results=false,plot_results=false))))
 
-coupled = run_chang_aerobeams(config)
+coupled = solve!(create_ChangAeroBeamsProblem(config))
 coupled.completed || error("Chang nonlinear regression run did not complete")
 # Node displacements from the initial positions (3 x nodes x steps, flattened), so small deflections are not hidden by the span
 nodePositions = coupled.results[:node_positions]

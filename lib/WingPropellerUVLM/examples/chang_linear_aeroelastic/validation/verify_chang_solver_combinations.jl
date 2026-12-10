@@ -85,7 +85,7 @@ end
                 time_integrator,coupling_scheme,label
             )
             config = load_chang_configuration(defaults; env=Dict{String,String}())
-            run = run_chang(config)
+            run = solve!(create_ChangProblem(config))
             runs[(time_integrator,coupling_scheme)] = run
             solution = run.solution
             active_steps = 1:solution.last_step
@@ -121,7 +121,7 @@ end
             :newmark_beta,coupling_scheme,label; azimuth_step_deg=45.0
         )
         config = load_chang_configuration(defaults; env=Dict{String,String}())
-        refined_runs[coupling_scheme] = run_chang(config)
+        refined_runs[coupling_scheme] = solve!(create_ChangProblem(config))
     end
     coarse_explicit = runs[(:newmark_beta,:loose_explicit)].solution
     coarse_implicit = runs[(:newmark_beta,:implicit_predictor_corrector)].solution

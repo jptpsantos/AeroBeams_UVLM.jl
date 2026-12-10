@@ -20,7 +20,7 @@ function small_config(; duration=0.002,impulse=0.0,initial_eta=nothing,interacti
 end
 
 @testset "Augmented beam/rotor Jacobian" begin
-    cp = build_chang_aerobeams(small_config())
+    cp = create_ChangAeroBeamsProblem(small_config())
     p = cp.wing.problem
     CA.AB.update_time_state!(p,2)
     CA.AB.update_equivalent_states_rates!(p)
@@ -45,7 +45,7 @@ end
 end
 
 @testset "Interacting nonlinear Chang response" begin
-    cp = run_chang_aerobeams(small_config())
+    cp = solve!(create_ChangAeroBeamsProblem(small_config()))
     @test cp.completed
     @test all(isfinite,cp.results[:node_positions])
     @test maximum(cp.results[:geometry_residual]) <= cp.config.solver.geometry_tolerance
@@ -70,11 +70,11 @@ end
 @testset "Failed step leaves accepted clocks and state" begin
     c = small_config()
     c = merge(c,(solver=merge(c.solver,(maximum_coupling_iterations=1,)),))
-    cp = build_chang_aerobeams(c)
+    cp = create_ChangAeroBeamsProblem(c)
     accepted_x = copy(cp.wing.problem.systemArrays.x)
     accepted_clock = cp.wing.problem.time.state.timeNow
     checkpoint = CA.structural_checkpoint(cp.wing.problem)
-    @test_throws ErrorException solve_chang_aerobeams!(cp)
+    @test_throws ErrorException solve!(cp)
     @test cp.wing.problem.systemArrays.x == accepted_x
     @test cp.wing.problem.time.state.timeNow == accepted_clock
     @test cp.wing.problem.systemArrays.residual == checkpoint.systemArrays.residual
@@ -90,8 +90,8 @@ end
     @test !cp.aerodynamic.workspace.stepOpen
     # Retry the rejected physical step and compare against a fresh accepted run.
     cp.config = small_config()
-    solve_chang_aerobeams!(cp)
-    fresh = run_chang_aerobeams(small_config())
+    solve!(cp)
+    fresh = solve!(create_ChangAeroBeamsProblem(small_config()))
     @test cp.wing.problem.systemArrays.x ≈ fresh.wing.problem.systemArrays.x rtol=1e-10 atol=1e-12
     @test cp.results[:eta] ≈ fresh.results[:eta] rtol=1e-10 atol=1e-12
 end

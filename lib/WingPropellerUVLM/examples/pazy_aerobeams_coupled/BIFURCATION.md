@@ -33,7 +33,7 @@ println(result.summary_path)
 ## Initialization and existing solver
 
 `PazyBifurcation.jl` calls `run_pazy_wing_uvlm_static` and
-`run_pazy_wing_uvlm` at each prescribed speed. It reuses the geometrically
+`solve!(create_PazyUVLMProblem(; ...))` at each prescribed speed. It reuses the geometrically
 nonlinear beam, time integration, strong/loose coupling, UVLM, and free wake.
 No equations or algorithms in those solvers were changed for this analysis.
 
@@ -277,7 +277,7 @@ For the existing general wing–propeller cases, use the supplied adapter:
 ```julia
 include("lib/WingPropellerUVLM/examples/wing_propeller_aeroelastic/WingPropellerBifurcation.jl")
 using .WingPropellerBifurcation: run_wing_propeller_bifurcation
-case = WingPropellerBifurcation.WingPropellerAeroelastic.xu_case()
+case = WingPropellerBifurcation.WingPropellerAeroelastic.create_Xu()
 propeller_result = run_wing_propeller_bifurcation(case;
     U_min=60.0, U_max=110.0, dU=1.0,
     simulation_time=10.0, transient_time=8.0,

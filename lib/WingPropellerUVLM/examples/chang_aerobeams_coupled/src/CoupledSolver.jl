@@ -40,8 +40,13 @@ function _node_history(problem)
         uddot=copy(z),pddot=copy(z))
 end
 
-"""Build new structural/aerodynamic storage without running a response."""
-function build_chang_aerobeams(config=chang_aerobeams_defaults())
+"""
+    create_ChangAeroBeamsProblem(config=chang_aerobeams_defaults())
+
+Build new structural/aerodynamic storage without running a response.
+Call `solve!(problem)` to march it and write the requested output.
+"""
+function create_ChangAeroBeamsProblem(config=chang_aerobeams_defaults())
     config = deepcopy(config)
     defaults = _reference_groups(config)
     settings = config.solver
@@ -520,7 +525,7 @@ function _record!(coupled,index,mapped,iterations,geometryError,load_error,mecha
 end
 
 """Strongly partitioned nonlinear wing/2DOF-rotor/UVLM integration."""
-function solve_chang_aerobeams!(coupled)
+function march_chang_aerobeams!(coupled)
     coupled.completed && throw(ArgumentError("Build a fresh problem for another response"))
     coupled.aerodynamic.state.stepIndex == 1 || throw(ArgumentError(
         "A partial response cannot be restarted at t=0; build a fresh problem"))
@@ -760,9 +765,14 @@ function save_chang_aerobeams(coupled)
     return (; history=prefix * "_history.csv",settings=prefix * "_settings.txt")
 end
 
-function run_chang_aerobeams(config=chang_aerobeams_defaults())
-    coupled = build_chang_aerobeams(config)
-    solve_chang_aerobeams!(coupled)
-    config.output.write_results && (coupled.results[:paths] = save_chang_aerobeams(coupled))
+"""
+    solve!(problem::ChangAeroBeamsProblem)
+
+Initialize (if requested), march the coupled response, and write the output
+selected in `config.output`. Returns the problem.
+"""
+function AB.solve!(coupled::ChangAeroBeamsProblem)
+    march_chang_aerobeams!(coupled)
+    coupled.config.output.write_results && (coupled.results[:paths] = save_chang_aerobeams(coupled))
     return coupled
 end

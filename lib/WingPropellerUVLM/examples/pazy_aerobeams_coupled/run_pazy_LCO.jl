@@ -60,7 +60,7 @@ function run_pazy_LCO(;
     println("$(length(speeds)) plateaus, $duration_per_speed s each; total $duration s")
     println("One startup only; no state reset or repeated pulse at speed changes.")
     mkpath(output_directory)
-    result = run_pazy_wing_uvlm(;
+    result = solve!(create_PazyUVLMProblem(;
         airspeed=maximum(speeds),airspeed_profile,density,angle_of_attack,sideslip,
         initial_airspeed_fraction=1.0,airspeed_ramp_duration=0.0,
         duration,settling_time,perturbation_amplitude,perturbation_duration,
@@ -75,7 +75,7 @@ function run_pazy_LCO(;
         coupling_geometry_tolerance,coupling_load_tolerance,
         coupling_display_iterations=false,animation_frames=2,
         save_animation_history=false,save_structural_history=false,
-        save_aerodynamic_load_history=false,progress_frequency)
+        save_aerodynamic_load_history=false,progress_frequency)).results
 
     wingtip_aoa_degrees = rad2deg(angle_of_attack) .+ result.tip_twist_degrees
     response = hcat(result.time,result.airspeed_history,

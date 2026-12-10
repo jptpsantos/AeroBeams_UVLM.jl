@@ -6,6 +6,7 @@ const UVLM_ROOT = rstrip(normpath(joinpath(@__DIR__,"..","..")),('/','\\'))
 const COUPLED_ENVIRONMENT = rstrip(normpath(joinpath(@__DIR__,"..")),('/','\\'))
 COUPLED_ENVIRONMENT in LOAD_PATH || pushfirst!(LOAD_PATH,COUPLED_ENVIRONMENT)
 import AeroBeams
+import AeroBeams: solve!
 import WingPropellerUVLM as UVLM
 include(joinpath(@__DIR__,"..","AeroBeamsCoupling.jl"))
 using .AeroBeamsCoupling
@@ -73,7 +74,14 @@ function create_pazy_uvlm_structure(model,n_elements,span,chord,sparFraction; pa
     return (; model,n_elements,span,chord,sparFraction,beamNodes,parameters)
 end
 
-"""Run the Pazy coupling, retaining scalar responses at every accepted step.
+"""One dynamic Pazy UVLM run: built by `create_PazyUVLMProblem`, filled by `solve!`."""
+mutable struct PazyUVLMProblem
+    setup::NamedTuple
+    results::Any
+end
+
+"""Build a dynamic Pazy coupling run; `solve!(problem)` marches it and stores
+the scalar responses of every accepted step in `problem.results`.
 
 `save_structural_history` and `save_aerodynamic_load_history` default to true.
 Disable them for response-only sweeps; their result arrays are then empty.
@@ -112,7 +120,7 @@ Pazy structural keywords match `AeroBeams.create_Pazy`: `mesh`, `sweepAngle`
 Both static and dynamic runs return these as `pazy_parameters`; equilibrium
 initialization requires the same parameters.
 """
-function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
+function create_PazyUVLMProblem(; airspeed,density,angle_of_attack,sideslip,
     initial_airspeed_fraction,airspeed_ramp_duration,
     duration,settling_time,chordwise_panels,spanwise_panels,symmetric_wing,
     maximum_wake_rows,core_radius,wake_shedding_fraction,aerodynamic_interaction,
@@ -365,6 +373,45 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
         println("Animation frame capture disabled")
     end
 
+    # Everything the time loop in solve! reads.
+    setup = (; acceptedWrench,actualAnimationTimeStep,aerodynamic,aerodynamic_loads,
+        aerodynamic_nodal_load_history,airspeed_history,angleHistory,animation_frames,
+        animation_stride,animation_time,candidateOffsets,candidate_grid,chord,
+        chordwise_panels,couplingGeometryResidualHistory,couplingIterationsHistory,
+        couplingLoadResidualHistory,coupling_geometry_tolerance,coupling_load_tolerance,
+        coupling_maximum_iterations,coupling_relaxation,coupling_scheme,density,dt,
+        finalAerodynamicLoads,geometryWorkspace,grid,gridGuess,hasStructuralStage,
+        initial_equilibrium_state,integration,nSteps,nodal_loads,offsetsGuess,pazy,
+        perturbation_amplitude,perturbation_duration,previousAerodynamicLoads,
+        previous_grid,previous_offsets,progress_frequency,projectedSpan,
+        root_axial_strain,root_curvature_2,root_curvature_3,
+        save_aerodynamic_load_history,save_animation_history,save_structural_history,
+        settling_time,sideslip,spanMap,sparFraction,stageFraction,stageState,structure,
+        surface_history,sweepAngle,time,time_step_chords,tip_out_of_plane,
+        tip_twist_degrees,vortex_offsets,wake_history,accepted_step_callback,
+        coupling_display_iterations,weights)
+    return PazyUVLMProblem(setup,nothing)
+end
+
+"""March a `PazyUVLMProblem`; returns it with `problem.results` filled."""
+function solve!(problem::PazyUVLMProblem)
+    (; acceptedWrench,actualAnimationTimeStep,aerodynamic,aerodynamic_loads,
+        aerodynamic_nodal_load_history,airspeed_history,angleHistory,animation_frames,
+        animation_stride,animation_time,candidateOffsets,candidate_grid,chord,
+        chordwise_panels,couplingGeometryResidualHistory,couplingIterationsHistory,
+        couplingLoadResidualHistory,coupling_geometry_tolerance,coupling_load_tolerance,
+        coupling_maximum_iterations,coupling_relaxation,coupling_scheme,density,dt,
+        finalAerodynamicLoads,geometryWorkspace,grid,gridGuess,hasStructuralStage,
+        initial_equilibrium_state,integration,nSteps,nodal_loads,offsetsGuess,pazy,
+        perturbation_amplitude,perturbation_duration,previousAerodynamicLoads,
+        previous_grid,previous_offsets,progress_frequency,projectedSpan,
+        root_axial_strain,root_curvature_2,root_curvature_3,
+        save_aerodynamic_load_history,save_animation_history,save_structural_history,
+        settling_time,sideslip,spanMap,sparFraction,stageFraction,stageState,structure,
+        surface_history,sweepAngle,time,time_step_chords,tip_out_of_plane,
+        tip_twist_degrees,vortex_offsets,wake_history,accepted_step_callback,
+        coupling_display_iterations,weights) = problem.setup
+
     # 4. Partitioned coupling loop. Strong coupling iterates UVLM and
     # AeroBeams to a common interface state. Loose coupling evaluates UVLM once
     # on the extrapolated n+1 geometry and advances after one structural solve.
@@ -572,7 +619,7 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
         end
     end
 
-    return (structural_problem=structure,aerodynamic_problem=aerodynamic,
+    problem.results = (structural_problem=structure,aerodynamic_problem=aerodynamic,
         pazy_parameters=pazy.parameters,
         initial_equilibrium_state=initial_equilibrium_state,
         coupling_scheme=coupling_scheme,
@@ -593,6 +640,7 @@ function run_pazy_wing_uvlm(; airspeed,density,angle_of_attack,sideslip,
         animation_time=animation_time,animation_frames=animation_frames,
         animation_stride=animation_stride,
         animation_time_step=actualAnimationTimeStep)
+    return problem
 end
 
 # Restore stage rate coefficients after recovering an endpoint trial geometry.

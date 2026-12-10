@@ -4,7 +4,7 @@ using .WingPropellerBifurcation
 const WPA = WingPropellerBifurcation.WingPropellerAeroelastic
 
 @testset "Wing-propeller bifurcation adapter" begin
-    case = WPA.xu_case(; element_count=2,wing_spanwise_panels=2,
+    case = WPA.create_Xu(; element_count=2,wing_spanwise_panels=2,
         wing_chordwise_panels=1,propeller_radial_panels=2,propeller_chordwise_panels=1)
     base_speed = case.operating_condition.freestream_speed
     options = (; simulation_time=0.0003,time_step_s=0.0001,azimuth_step_deg=5.0,

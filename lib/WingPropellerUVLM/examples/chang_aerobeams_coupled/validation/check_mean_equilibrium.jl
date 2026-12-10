@@ -17,7 +17,7 @@ c = merge(
         output=merge(c.output,(label="verification_mean_equilibrium",write_results=true,plot_results=true)))
 )
 @testset "Mean-loaded nonlinear equilibrium and developed-wake response" begin
-    cp = run_chang_aerobeams(c)
+    cp = solve!(create_ChangAeroBeamsProblem(c))
     @test cp.completed
     @test haskey(cp.results,:mean_equilibrium)
     @test cp.phase_time_offset > 0

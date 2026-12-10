@@ -5,7 +5,7 @@ using WingPropellerUVLM: initialize_wing_propeller_uvlm_system, Uniform,
 
 function bohnisch_tractor_loads(freestreamSpeed,beta75; revolutions=4)
     revolutions >= 2 || throw(ArgumentError("At least two revolutions are required to check wake drift"))
-    case = bohnisch_case(; propeller_beta75_deg=beta75)
+    case = create_Bohnisch(; propeller_beta75_deg=beta75)
     rotor = only(case.propellers)
     geometry = case.wing.geometry
     spanNodes = case.wing.span_nodes

@@ -438,14 +438,14 @@ function run_loaded(; U_min,U_max,dU,airspeeds,plateau_time,transient_time,sweep
         end
         profile(t) = plan.plateaus[plateau_at_step(plan,round(Int,t / plan.dt))].airspeed_mps
         referenceSpeed = last(plan.grid)
-        result = B.run_pazy_wing_uvlm(; dynamic_options...,common...,
+        result = B.solve!(B.create_PazyUVLMProblem(; dynamic_options...,common...,
             airspeed=referenceSpeed,airspeed_profile=profile,initial_equilibrium=equilibrium,
             time_step_chords=plan.dt * referenceSpeed / chord,duration=plan.total_time,sideslip=0.0,
             initial_airspeed_fraction=1.0,airspeed_ramp_duration=0.0,
             settling_time=pulse_start,perturbation_amplitude=pulse_amplitude,perturbation_duration=pulse_duration,
             accepted_step_callback=observe,save_uvlm_history=false,uvlm_save_frequency=1,
             animation_frames=2,save_animation_history=false,save_structural_history=false,
-            save_aerodynamic_load_history=false)
+            save_aerodynamic_load_history=false)).results
         length(boundaries) == length(plan.plateaus) || error("Integration did not complete every plateau")
         open(joinpath(directory,"settings.txt"),"a") do io
             println(

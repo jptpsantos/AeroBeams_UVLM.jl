@@ -5,7 +5,7 @@ if !isdefined(@__MODULE__,:ChangAeroelastic)
 end
 
 """Map the validated Chang tables into the common physical case interface."""
-function chang_case(
+function create_Chang(
     defaults=ChangAeroelastic.chang_case_defaults();
     env=Dict{String,String}(),
     element_count::Integer=defaults.wing.spanwise_panels,

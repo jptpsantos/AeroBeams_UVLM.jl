@@ -96,7 +96,7 @@ BLAS.set_num_threads(1)
                     "CHANG_OUTPUT_DIR" => directory
                 )
             )
-            run = run_chang(load_chang_isolated_wing_configuration(defaults; env=activeEnv))
+            run = solve!(create_ChangProblem(load_chang_isolated_wing_configuration(defaults; env=activeEnv)))
             solution = run.solution
             @test run.results.validation_passed
             @test solution.last_step == length(run.model.parameters.dt)

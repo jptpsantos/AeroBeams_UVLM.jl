@@ -156,11 +156,11 @@ function case_at_airspeed(case,speed)
     return merge(case,(; propellers=[merge(rotor,(; beta75_deg=pitch,blade_twists))]))
 end
 
-bohnisch_case(; trim_condition=nothing,tractor=!isnothing(trim_condition),kwargs...) =
-    bohnisch_case(bohnisch_case_defaults(); trim_condition,tractor,kwargs...)
+create_Bohnisch(; trim_condition=nothing,tractor=!isnothing(trim_condition),kwargs...) =
+    create_Bohnisch(bohnisch_case_defaults(); trim_condition,tractor,kwargs...)
 
 """Build the Bohnisch case from editable settings or explicit keyword overrides."""
-function bohnisch_case(defaults;
+function create_Bohnisch(defaults;
     inactive_stiffness_multiplier::Real=something(defaults.wing.inactive_stiffness_multiplier,1.0e3),
     element_count::Integer=defaults.wing.structural_elements,
     wing_spanwise_panels::Integer=element_count,

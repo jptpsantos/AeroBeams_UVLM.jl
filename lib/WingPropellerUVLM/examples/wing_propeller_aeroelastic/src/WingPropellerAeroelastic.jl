@@ -3,10 +3,11 @@ module WingPropellerAeroelastic
 using LinearAlgebra
 using StaticArrays
 using WingPropellerUVLM
+import WingPropellerUVLM: solve!
 
-export chang_case,xu_case,bohnisch_case,bohnisch_case_defaults,case_at_airspeed
+export create_Chang,create_Xu,create_Bohnisch,bohnisch_case_defaults,case_at_airspeed
 export build_structural_model,build_uvlm_system,make_uvlm_aerodynamic_coupling
-export run_time_domain_analysis,run_uvlm_time_domain_analysis
+export run_time_domain_analysis,WingPropellerProblem,create_WingPropellerProblem,solve!
 
 include(joinpath(@__DIR__,"..","cases","chang_case.jl"))
 include(joinpath(@__DIR__,"..","cases","xu_case.jl"))
@@ -263,8 +264,28 @@ function run_time_domain_analysis(
     )
 end
 
-"""Run the common structural/coupling algorithm with the general UVLM adapter."""
-function run_uvlm_time_domain_analysis(
+"""One wing-propeller case with its UVLM coupling: built by `create_WingPropellerProblem`, filled by `solve!`."""
+mutable struct WingPropellerProblem
+    case
+    time
+    time_steps
+    structural
+    uvlm
+    aerodynamic
+    options
+    results
+end
+
+"""
+    create_WingPropellerProblem(case; time, time_steps, interaction=true,
+        finite_core, maximum_wake_rows_wing, maximum_wake_rows_propeller, kwargs...)
+
+Build the structural model, the UVLM system and the aerodynamic coupling of a
+case from `create_Xu`, `create_Bohnisch` or `create_Chang`. Remaining keywords
+(initial state, external load) are passed to the time integration. Call
+`solve!(problem)`; afterwards `problem.results` holds the response histories.
+"""
+function create_WingPropellerProblem(
     case;
     time,
     time_steps,
@@ -294,16 +315,23 @@ function run_uvlm_time_domain_analysis(
         interaction,
         finite_core
     )
+    return WingPropellerProblem(case,time,time_steps,structural,uvlm,aerodynamic,
+        (; kwargs...),nothing)
+end
+
+"""March the coupled response of `problem`; returns the problem."""
+function solve!(problem::WingPropellerProblem)
     results = run_time_domain_analysis(
-        case;
-        aerodynamic_load=aerodynamic.load,
-        begin_step=aerodynamic.begin_step,
-        commit_step=aerodynamic.commit_step,
-        time,
-        time_steps,
-        kwargs...
+        problem.case;
+        aerodynamic_load=problem.aerodynamic.load,
+        begin_step=problem.aerodynamic.begin_step,
+        commit_step=problem.aerodynamic.commit_step,
+        time=problem.time,
+        time_steps=problem.time_steps,
+        problem.options...
     )
-    return merge(results,(; uvlm,aerodynamic))
+    problem.results = merge(results,(; uvlm=problem.uvlm,aerodynamic=problem.aerodynamic))
+    return problem
 end
 
 end

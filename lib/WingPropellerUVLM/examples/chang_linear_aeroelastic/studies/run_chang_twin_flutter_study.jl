@@ -305,7 +305,7 @@ function main(args=ARGS)
         for case in cases
             config = case_configuration(case,directory)
             println("Running ",config.output.label)
-            run = run_chang(config)
+            run = solve!(create_ChangProblem(config))
             export_chang_organized_history(run; history_label=run.config.output.label * "_history")
             (; time,propeller_pitch,propeller_yaw) = run.results
             angles = hcat(propeller_pitch[1],propeller_yaw[1],propeller_pitch[2],propeller_yaw[2])

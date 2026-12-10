@@ -1,6 +1,6 @@
 # Nonlinear STATIC beam balance with time-marched UVLM aerodynamics.
 # Reuse the verified coordinate, geometry, and load-transfer functions.
-if !isdefined(@__MODULE__,:run_pazy_wing_uvlm)
+if !isdefined(@__MODULE__,:create_PazyUVLMProblem)
     include(joinpath(@__DIR__,"PazyWingUVLMCoupling.jl"))
 end
 

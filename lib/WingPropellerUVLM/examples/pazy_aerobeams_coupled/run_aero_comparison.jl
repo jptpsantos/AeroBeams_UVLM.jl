@@ -171,7 +171,7 @@ function run_aero_comparison()
     @assert maximum_wake_rows > 0 && progress_frequency > 0
 
     println("\n=== 1/2: UVLM + nonlinear AeroBeams structure ===")
-    uvlm = run_pazy_wing_uvlm(;
+    uvlm = solve!(create_PazyUVLMProblem(;
         airspeed,density,angle_of_attack,sideslip,
         initial_airspeed_fraction,airspeed_ramp_duration,
         duration,settling_time,
@@ -189,7 +189,7 @@ function run_aero_comparison()
         coupling_geometry_tolerance,
         coupling_load_tolerance,
         coupling_display_iterations
-    )
+    )).results
 
     println("\n=== 2/2: AeroBeams Indicial strip aerodynamics ===")
     strip = run_strip_comparison(uvlm.time)

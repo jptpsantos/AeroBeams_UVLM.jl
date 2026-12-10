@@ -305,11 +305,11 @@ end
             save_aerodynamic_load_history=false,coupling_scheme=:strong,
             coupling_maximum_iterations=20,coupling_relaxation=0.5,
             coupling_geometry_tolerance=1e-4,coupling_load_tolerance=1e-4)
-        constant = run_pazy_wing_uvlm(; base_options...,airspeed=30.0)
+        constant = solve!(create_PazyUVLMProblem(; base_options...,airspeed=30.0)).results
         @test constant.tip_twist_degrees ≈ result.tip_twist_degrees[1:n+1] rtol = 1e-9 atol = 1e-11
         @test constant.tip_out_of_plane ≈ result.tip_out_of_plane[1:n+1] rtol = 1e-9 atol = 1e-11
-        prescribed = run_pazy_wing_uvlm(; base_options...,airspeed=30.0,
-            airspeed_profile=t -> 30.0)
+        prescribed = solve!(create_PazyUVLMProblem(; base_options...,airspeed=30.0,
+            airspeed_profile=t -> 30.0)).results
         @test prescribed.structural_problem.systemArrays.x ≈ constant.structural_problem.systemArrays.x rtol = 1e-10 atol = 1e-12
         @test prescribed.tip_twist_degrees ≈ constant.tip_twist_degrees rtol = 1e-10 atol = 1e-12
 
@@ -330,7 +330,7 @@ end
             end
             println("Short validation outputs (not a settled LCO): $previewDirectory")
         end
-        @test_throws AssertionError run_pazy_wing_uvlm(; base_options...,airspeed=30.0,
-            airspeed_profile=t -> NaN)
+        @test_throws AssertionError solve!(create_PazyUVLMProblem(; base_options...,airspeed=30.0,
+            airspeed_profile=t -> NaN)).results
     end
 end

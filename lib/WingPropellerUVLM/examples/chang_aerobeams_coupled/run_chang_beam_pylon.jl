@@ -10,4 +10,4 @@ base = chang_aerobeams_defaults()
 configuration = merge(base,(
     solver=merge(base.solver,(support=:beam_pylon,)),
     output=merge(base.output,(label="chang_aerobeams_beam_pylon",))))
-chang_beam_pylon = run_chang_aerobeams(configuration)
+chang_beam_pylon = solve!(create_ChangAeroBeamsProblem(configuration))

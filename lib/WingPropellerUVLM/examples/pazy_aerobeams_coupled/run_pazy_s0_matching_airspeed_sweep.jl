@@ -287,7 +287,7 @@ function run_pazy_s0_matching_airspeed_sweep(;
     mkpath(directory)
     header = permutedims(collect(S0_SWEEP_CHANNELS))
     try
-        run_pazy_wing_uvlm(; rod...,aero...,newton...,airspeed=peakSpeed,
+        solve!(create_PazyUVLMProblem(; rod...,aero...,newton...,airspeed=peakSpeed,
             angle_of_attack=pitch(t0),angle_of_attack_profile=t->pitch(t0+t),
             airspeed_profile=t->speed(t0+t),initial_equilibrium=trim,accepted_step_callback=observe,
             sideslip=0.0,duration,time_step_chords=dt*peakSpeed/chord,settling_time=0.0,
@@ -296,7 +296,7 @@ function run_pazy_s0_matching_airspeed_sweep(;
             perturbation_amplitude=0.0,perturbation_duration=0.1,save_uvlm_history=false,
             uvlm_save_frequency=1,animation_frames=2,save_animation_history=false,
             save_structural_history=false,save_aerodynamic_load_history=false,
-            coupling_maximum_iterations)
+            coupling_maximum_iterations)).results
         lastAccepted[] == size(uvlm,1) &&
             isapprox(uvlm[end,1],tEnd;atol=dt/100,rtol=0) || error("UVLM did not finish the selected record")
     catch

@@ -5,7 +5,7 @@ include(joinpath(@__DIR__,"run_case.jl"))
 include(joinpath(@__DIR__,"..","chang_linear_aeroelastic","src","chang_propeller_trim.jl"))
 
 """Xu's flat-blade windmilling benchmark, with 12 radial and 5 chordwise panels."""
-xu_trim_case() = xu_case(; propeller_flat_pitch=true,propeller_radial_panels=12,
+xu_trim_case() = create_Xu(; propeller_flat_pitch=true,propeller_radial_panels=12,
     propeller_chordwise_panels=5)
 
 """
@@ -134,7 +134,7 @@ end
 
 if abspath(PROGRAM_FILE) == abspath(@__FILE__)
     1 <= length(ARGS) <= 3 || error("Usage: run_trim.jl bohnisch|xu|chang [target_thrust_N] [speed_m/s]")
-    constructors = (; bohnisch=bohnisch_case,xu=xu_trim_case,chang=chang_case)
+    constructors = (; bohnisch=create_Bohnisch,xu=xu_trim_case,chang=create_Chang)
     name = Symbol(ARGS[1])
     hasproperty(constructors,name) || error("Select bohnisch, xu, or chang")
     case = getproperty(constructors,name)()

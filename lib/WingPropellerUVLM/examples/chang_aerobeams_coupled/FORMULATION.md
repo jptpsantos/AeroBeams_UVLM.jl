@@ -894,7 +894,7 @@ where:
 
 ### 10.2 Solution procedure
 
-The solution is partitioned and strong (`solve_chang_aerobeams!`).
+The solution is partitioned and strong (`solve!(::ChangAeroBeamsProblem)`).
 
 1. Predict $z^{(0)}$ from nodal and $\eta$ histories, and open one UVLM transaction.
 2. **Aerodynamic trial** at $\mathcal G(z^{(k)})$, without advancing the wake. Map the loads.

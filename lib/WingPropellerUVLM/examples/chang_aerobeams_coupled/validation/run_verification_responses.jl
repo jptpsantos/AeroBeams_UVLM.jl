@@ -23,7 +23,7 @@ summaries = Any[]
                 initialization=merge(c.initialization,(mode=:unloaded,)),
                 output=merge(c.output,(label="verification_" * String(support),)))
         )
-        cp = run_chang_aerobeams(c)
+        cp = solve!(create_ChangAeroBeamsProblem(c))
         r = cp.results
         @test cp.completed
         @test maximum(r[:geometry_residual]) <= c.solver.geometry_tolerance
