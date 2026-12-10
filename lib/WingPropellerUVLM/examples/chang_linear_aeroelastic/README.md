@@ -217,6 +217,14 @@ The default case uses a 30-by-10 wing grid, a 10-by-10 grid per propeller blade,
 a text summary, and (by default) a PNG under `output/`. Wake animation is off
 by default because retained geometry and GIF files can be large.
 
+With more than one Julia thread (`--threads=4` or `--threads=auto`) the wake
+convection after each accepted step runs in parallel
+(`src/chang_threaded_wake.jl`). Each wake vertex keeps the serial order of its
+source contributions, so the results are bit-identical to `--threads=1`.
+`test/chang_threaded_wake.jl` and `validation/benchmark_chang_threaded_wake.jl`
+check this. The earlier separate fast runner (`run_chang_linear_aeroelastic_fast.jl`)
+was folded into this path; its version is available at tag `pre-cleanup-2026-12-10`.
+
 `export_chang_organized_history(chang_run)` optionally writes the one- or
 two-propeller CSV/text layout under `<configured output directory>/multi_prop/`.
 It uses plain file output and requires no CSV/DataFrames packages. The returned

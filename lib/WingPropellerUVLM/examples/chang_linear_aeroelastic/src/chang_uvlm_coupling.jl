@@ -25,9 +25,7 @@ function chang_wake_context(uvlm; interaction_on::Bool)
         maximum_rows=uvlm.nwake,
         active_rows=uvlm.iwake,
         interaction_ids=uvlm.surface_interaction_id,
-        interaction_on,
-        saved_steps=uvlm.save,
-        surface_history=uvlm.surface_history
+        interaction_on
     )
 end
 

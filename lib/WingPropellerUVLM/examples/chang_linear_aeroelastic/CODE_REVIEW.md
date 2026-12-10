@@ -1,5 +1,11 @@
 # Chang implementation review — 2026-11-10
 
+> Note (2026-12-10): the fast runner reviewed here was folded into the main
+> Chang path. `ChangRuntimeOptimizations.jl` became `src/chang_threaded_wake.jl`,
+> the runtime test became `test/chang_threaded_wake.jl`, and the benchmark became
+> `validation/benchmark_chang_threaded_wake.jl`. The original files are at tag
+> `pre-cleanup-2026-12-10`.
+
 The follow-up [notation pass](../../CODE_STYLE.md) covers the whole custom
 package, including the backend, studies, Pazy and nonlinear Chang coupling.
 See [its validation report](../../NOTATION_VALIDATION.md). The line references

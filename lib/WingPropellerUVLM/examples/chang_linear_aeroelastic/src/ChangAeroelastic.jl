@@ -13,6 +13,7 @@ using WingPropellerUVLM:
     structural_integration_parameters,PartitionedCouplingOptions,
     loose_explicit_aeroelastic_step,partitioned_aeroelastic_step,smooth_hann_pulse_load
 using WingPropellerUVLM: add_direct_node_wrench!,assemble_wing_propeller_structure,beam_constitutive_matrix
+import WingPropellerUVLM as W
 
 export chang_case_defaults,load_chang_configuration,ChangModel,
     chang_isolated_wing_case_defaults,load_chang_isolated_wing_configuration,
@@ -50,6 +51,7 @@ include("chang_model_parameters.jl")
 include("chang_structural_model.jl")
 include("chang_uvlm_coupling.jl")
 include("chang_workspaces.jl")
+include("chang_threaded_wake.jl")
 include("chang_simulation.jl")
 include("chang_postprocessing.jl")
 
