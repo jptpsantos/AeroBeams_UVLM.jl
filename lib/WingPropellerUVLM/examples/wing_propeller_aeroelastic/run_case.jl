@@ -10,11 +10,11 @@ include(joinpath(@__DIR__,"src","WingPropellerAeroelastic.jl"))
 using .WingPropellerAeroelastic
 
 # Reference case
-caseName = :chang # :xu, :bohnisch or :chang
+caseName = :bohnisch # :xu, :bohnisch or :chang
 
 # Wing discretization
-structuralElements = 20
-wingSpanwisePanels = 30 # Default: the number of structural elements.
+structuralElements = nothing
+wingSpanwisePanels = nothing # Default: the number of structural elements.
 wingChordwisePanels = nothing
 
 # Propeller discretization and installation
