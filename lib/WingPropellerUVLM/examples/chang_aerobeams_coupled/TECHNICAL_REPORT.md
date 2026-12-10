@@ -94,7 +94,7 @@ The legacy `reference.integration`, `reference.coupling`, `reference.excitation`
 
 | File | Responsibility |
 |---|---|
-| [chang_aerobeams_case.jl](chang_aerobeams_case.jl) | Constructs the editable case settings; does not execute a response |
+| [chang_aerobeams_case.jl](chang_aerobeams_case.jl) | Defines `chang_aerobeams_case_defaults()`, the single source of editable settings; does not execute a response |
 | [run_chang_aerobeams.jl](run_chang_aerobeams.jl) | Runs the nonlinear-wing/reduced-support case |
 | [run_chang_beam_pylon.jl](run_chang_beam_pylon.jl) | Runs the same case with beam pylons and a distinct output label |
 | [run_speed_sweep.jl](run_speed_sweep.jl) | Sets a longer duration and runs paired trajectories at several speeds |
@@ -122,9 +122,9 @@ This is a local example-level extension. It does not install a package, edit an 
 ```text
 run_chang_aerobeams.jl / run_chang_beam_pylon.jl
   include src/ChangAeroBeams.jl
-  include chang_aerobeams_case.jl
-  run_chang_aerobeams(case)
-    build_chang_aerobeams(case)
+  chang_aerobeams_defaults()  (reads chang_aerobeams_case.jl)
+  run_chang_aerobeams(configuration)
+    build_chang_aerobeams(configuration)
       copy and resolve Chang reference data
       build nonlinear wing [and connected pylon beams]
       construct ReducedRotor [or TipRotor] components
@@ -239,17 +239,16 @@ Interface wrenches are `[Fx,Fy,Fz,Mx,My,Mz]` in `U`, with force in N and moment 
 
 ### 5.1 Data read from the original implementation
 
-The new builder calls the existing `Chang.load_chang_configuration` and `Chang.build_chang_model`. These supply the geometry, tabulated structural distributions, blade geometry/twist, support coefficients, operating point and aerodynamic settings. The original Chang time-response solver is not called.
+*Updated 2026-12-09:* the nonlinear project no longer loads `chang_linear_aeroelastic`. The builder calls its own `ChangReference.resolve_chang_reference` and `build_chang_reference`. These supply the geometry, tabulated structural distributions, blade geometry/twist, support coefficients, operating point and aerodynamic settings.
 
-The principal reused definitions are in:
+The definitions are project-owned copies in [src/reference](src/reference):
 
-- [chang_case.jl](../chang_linear_aeroelastic/chang_case.jl): reference values and editable groups.
-- [chang_configuration.jl](../chang_linear_aeroelastic/src/chang_configuration.jl): resolution and validation of those groups.
-- [chang_model_parameters.jl](../chang_linear_aeroelastic/src/chang_model_parameters.jl): physical and derived parameters.
-- [chang_structural_matrices.jl](../chang_linear_aeroelastic/src/chang_structural_matrices.jl): original reduced installed mass and gyro blocks.
-- [ChangAeroelastic.jl](../chang_linear_aeroelastic/src/ChangAeroelastic.jl): original module entry point.
+- Reference values (single propeller at 65% span, values of the 2026-11-10 verification) are the `wing`, `propeller`, `simulation`, `aerodynamic`, `wake` and `structural` groups of [chang_aerobeams_case.jl](chang_aerobeams_case.jl).
+- [ChangReference.jl](src/reference/ChangReference.jl): resolution, validation and aerodynamic options; no `CHANG_*` environment overrides are read.
+- [chang_model_parameters.jl](src/reference/chang_model_parameters.jl): physical and derived parameters (frozen copy).
+- [chang_structural_matrices.jl](src/reference/chang_structural_matrices.jl): reference reduced installed mass and gyro blocks (frozen copy).
 
-The resolver is called with an empty environment dictionary. The new example therefore uses the explicit supplied settings rather than silently taking legacy `CHANG_*` environment overrides.
+The derivation of the coupling terms is in [FORMULATION.md](FORMULATION.md).
 
 ### 5.2 Important derived support quantities
 
@@ -863,24 +862,25 @@ A mean-loaded starting configuration avoids applying the entire mean aerodynamic
 
 ### 14.1 Where to edit settings
 
-The intended user-facing configuration is [chang_aerobeams_case.jl](chang_aerobeams_case.jl). It merges selected overrides into `chang_aerobeams_defaults()`. Julia named tuples are merged at each nested level; replacing an entire group with only one field would drop its other required fields.
+*Updated 2026-12-09:* all settings are edited in [chang_aerobeams_case.jl](chang_aerobeams_case.jl), laid out like `chang_linear_aeroelastic/chang_case.jl`. `chang_aerobeams_case_defaults()` returns flat groups, and `chang_aerobeams_defaults()` re-reads the file on every call. To override programmatically, merge inside a group (`merge(cfg,(solver=merge(cfg.solver,(support=:beam_pylon,)),))`); replacing a group with one field would drop its other required fields.
 
 | Group | Controls |
 |---|---|
-| `reference.wing` | Wing planform, aerodynamic panel counts, symmetry and inherited structural discretization |
-| `reference.propeller` | Radius, chord, blades, blade mesh, RPM, requested attachment fractions and collective offset |
-| `reference.structural` | Calibrated reduced-support inputs, pylon/blade mass data and damping ratios |
-| `reference.simulation` | Air density, speed, incidence, sideslip, azimuth step, duration and aerodynamic interaction |
-| `reference.aerodynamic` | Fixed core radius, elastic-axis fraction and reduced modal arm |
-| `reference.wake` | Wing/blade wake capacities |
-| `solver` | Support choice, time step, speed policy, Newton/FSI controls, initial relative state and pulse |
+| `wing` | Wing planform, aerodynamic panel counts, symmetry and inherited structural discretization |
+| `propeller` | Radius, chord, blades, blade mesh, RPM, requested attachment fractions and collective offset |
+| `structural` | Calibrated reduced-support inputs, pylon/blade mass data and damping ratios |
+| `simulation` | Air density, speed, incidence, sideslip, azimuth step, duration and aerodynamic interaction |
+| `aerodynamic` | Fixed core radius, elastic-axis fraction and reduced modal arm |
+| `wake` | Wing/blade wake capacities |
+| `excitation` | Pitch-moment pulse (start, duration, magnitude, rotor) and initial relative support state |
+| `solver` | Support choice, time step, speed policy, Newton/FSI controls |
 | `initialization` | Unloaded or mean-loaded start and settling/convergence controls |
 | `pylon` | Beam-pylon sections and rotor-only tip properties |
 | `output` | New example output path, label, plotting and native history storage |
 
-The main builder currently uses the inherited wing element count, normally set by `reference.wing.spanwise_panels`. Lower-level wing/interface helpers support independent span meshes, and verification exercises them, but the public case does not yet expose a separate structural wing-count field.
+The main builder currently uses the inherited wing element count, normally set by `wing.spanwise_panels`. Lower-level wing/interface helpers support independent span meshes, and verification exercises them, but the public case does not yet expose a separate structural wing-count field.
 
-The tabulated Chang wing mass and stiffness distributions come from the inherited model helpers linked in Section 5. They are not editable arrays exposed through `reference.structural` in this case interface.
+The tabulated Chang wing mass and stiffness distributions come from the inherited model helpers linked in Section 5. They are not editable arrays exposed through `structural` in this case interface.
 
 ### 14.2 Principal new defaults
 
@@ -1225,7 +1225,7 @@ The following locations identify the main implementation blocks in the source re
 | `_ca_build_aerodynamic` | [AerodynamicInterface.jl](src/AerodynamicInterface.jl#L240) | UVLM objects, local symmetry/ID compatibility handling |
 | `pylon_coupled_grids` | [AerodynamicInterface.jl](src/AerodynamicInterface.jl#L293) | Actual beam-tip blade geometry |
 | `pylon_aerodynamic_loads` | [AerodynamicInterface.jl](src/AerodynamicInterface.jl#L335) | Physical hub loads once at each pylon tip |
-| `chang_aerobeams_defaults` | [CoupledSolver.jl](src/CoupledSolver.jl#L7) | New configuration groups and shared defaults |
+| `chang_aerobeams_defaults` | [CoupledSolver.jl](src/CoupledSolver.jl) | Reads `chang_aerobeams_case.jl` and returns its flat configuration groups |
 | `build_chang_aerobeams` | [CoupledSolver.jl](src/CoupledSolver.jl#L61) | Copies/resolves inputs and constructs all subsystems |
 | `_component_residual` | [CoupledSolver.jl](src/CoupledSolver.jl#L204) | Adds installed support/rotor mechanics at mapped nodes |
 | `coupled_mechanical_arrays!` | [CoupledSolver.jl](src/CoupledSolver.jl#L242) | Native residual/Jacobian plus small component correction |

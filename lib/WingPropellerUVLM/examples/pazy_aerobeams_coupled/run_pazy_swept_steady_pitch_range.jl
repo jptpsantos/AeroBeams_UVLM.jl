@@ -7,34 +7,62 @@ REPOSITORY_ROOT in LOAD_PATH || push!(LOAD_PATH,REPOSITORY_ROOT)
 import JLD2
 import Plots
 
+# ---------------------------------------------------------------------------
+# Analysis parameters (same names and roles as dev/Pazy/S10 and S20 scripts)
+# ---------------------------------------------------------------------------
+
+# Root pitch angles [deg]; S20 cases add 0.5 deg, as in dev/Pazy/S20
 const SWEPT_PITCH_RANGE = (0,1,3,5,7,10)
+
+# Sweep angles [deg] (Pazy swept wings: 10 and 20)
 const SWEPT_ANGLES_DEG = (10,20)
+
+# Airspeed range [m/s]
 const SWEPT_AIRSPEEDS = [1e-3; collect(1.0:70.0)]
+
+# Output directory
 const SWEPT_STUDY_DIRECTORY = joinpath(@__DIR__,"output","swept_steady_benchmark")
+
+# Pazy structural model (native AeroBeams and AeroBeams + UVLM share it).
+# The TE strain gauge below (element 12) assumes the :refined mesh.
+const SWEPT_PAZY_OPTIONS = (;
+    mesh=:refined,              # Mesh: :nominal or :refined
+    tipMassConfig=:TE,          # Tip-mass configuration
+    beamWingtipRod=true,        # Wingtip rod as a beam (true) or as inertia only (false)
+    nElementsWingtipRod=16,     # Elements of the wingtip-rod beam
+    tipRodInertiaCorrection=false)
+
+# Native AeroBeams aerodynamic solver
+const SWEPT_NATIVE_AERO_SOLVER = AeroBeams.Indicial()
+
+# AeroBeams + UVLM steady solve
 const SWEPT_UVLM_OPTIONS = (;
+    # UVLM mesh and wake
     chordwise_panels=4,spanwise_panels=15,symmetric_wing=true,maximum_wake_rows=40,
     core_radius=1e-6,wake_shedding_fraction=0.1,aerodynamic_interaction=true,
+    # Steady aerodynamic convergence (pseudo-time marching of the frozen geometry)
     aerodynamic_force_tolerance=1e-4,aerodynamic_circulation_tolerance=1e-4,
+    # Fluid-structure fixed point
     maximum_static_iterations=100,static_relaxation=1.0,geometry_tolerance=1e-5,
     load_tolerance=1e-4,load_residual_force_floor=1e-6,
-    consecutive_equilibrium_iterations=2,newton_maximum_iterations=50,
-    newton_absolute_tolerance=1e-8,newton_relative_tolerance=1e-8,
-    newton_display_iterations=false,progress_frequency=1000,
-    relaxation_mode=:anderson,anderson_depth=4,geometry_cap_chords=2.0,wake_reuse=true)
+    consecutive_equilibrium_iterations=2,
+    relaxation_mode=:anderson,anderson_depth=4,geometry_cap_chords=2.0,wake_reuse=true,
+    # AeroBeams structural Newton solver
+    newton_maximum_iterations=50,newton_absolute_tolerance=1e-8,newton_relative_tolerance=1e-8,
+    newton_display_iterations=false,progress_frequency=1000)
+
+# ---------------------------------------------------------------------------
 
 function create_swept_pazy_model(airspeed,pitch_angle,sweep_angle; hasTipCorrection=true)
-    return AeroBeams.create_Pazy(; mesh=:refined,sweepAngle=sweep_angle,
+    return AeroBeams.create_Pazy(; SWEPT_PAZY_OPTIONS...,sweepAngle=sweep_angle,
         upright=true,pitchAngle=pitch_angle,airspeed,withWingtipRod=true,
-        beamWingtipRod=true,nElementsWingtipRod=16,tipMassConfig=:TE,
-        tipRodInertiaCorrection=false,hasTipCorrection,
-        aeroSolver=AeroBeams.Indicial())
+        hasTipCorrection,aeroSolver=SWEPT_NATIVE_AERO_SOLVER)
 end
 
 function create_swept_pazy_uvlm_structure(sweep_angle)
     return create_pazy_uvlm_structure(
         create_swept_pazy_model(0.0,0.0,sweep_angle; hasTipCorrection=false)...;
-        parameters=(; mesh=:refined,sweepAngle=sweep_angle,tipMassConfig=:TE,
-            beamWingtipRod=true,nElementsWingtipRod=16,tipRodInertiaCorrection=false))
+        parameters=(; SWEPT_PAZY_OPTIONS...,sweepAngle=sweep_angle))
 end
 
 function swept_te_strain(model)
@@ -94,7 +122,7 @@ function run_pazy_swept_steady_pitch_range(; outputDirectory=SWEPT_STUDY_DIRECTO
         flush(io)
         for sweep_angle in sweepAngles
             sweep_deg = rad2deg(sweep_angle)
-            _,span,chord,_,_ = AeroBeams.geometrical_properties_Pazy(; mesh=:refined,
+            _,span,chord,_,_ = AeroBeams.geometrical_properties_Pazy(; mesh=SWEPT_PAZY_OPTIONS.mesh,
                 Λ=sweep_angle)
             for pitch in pitches
                 angle = deg2rad(pitch + (sweep_deg ≈ 20 ? 0.5 : 0.0))

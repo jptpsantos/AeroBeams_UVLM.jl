@@ -436,6 +436,13 @@ scenarios at three finite-difference step sizes; the
 derivation. `validation/conservative_lumped_modal/` retains the evidence for
 the spatial-inertia remap used by the production model.
 
+The wing DOF `theta_chord` is the physical right-hand rotation about the chord
+axis. With `w` pointing down this gives `dw/dy = -theta_chord`. Before 2026-12-09
+the beam element used `+dw/dy`, which bent the wing the wrong way under moments
+about the chord axis such as the shaft torque. [THETA_CHORD_SIGN_FIX.md](THETA_CHORD_SIGN_FIX.md)
+documents the fix, the legacy copies, and a before/after comparison
+(`validation/compare_theta_chord_fix.jl`).
+
 `VALIDATION_PASSED=true` means a requested time march completed with finite
 states and converged partitioned steps. It is a runtime integrity check, not by
 itself proof of grid convergence or agreement with a flutter boundary.

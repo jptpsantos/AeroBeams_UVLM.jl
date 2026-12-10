@@ -3,17 +3,14 @@ include(joinpath(@__DIR__,"..","src","ChangAeroBeams.jl"))
 using .ChangAeroBeams
 const CA = ChangAeroBeams
 c = chang_aerobeams_defaults()
-ref = merge(
-    c.reference,
-    (
-        wing=merge(c.reference.wing,(spanwise_panels=4,chordwise_panels=2)),
-        propeller=merge(c.reference.propeller,(attachment_eta=[0.5],radial_panels=2,chordwise_panels=2)),
-        simulation=merge(c.reference.simulation,(end_time_s=0.002,azimuth_step_deg=5.0)),
-        wake=merge(c.reference.wake,(maximum_rows_wing=8,maximum_rows_propeller=8)))
-)
 c = merge(
     c,
-    (reference=ref,solver=merge(c.solver,(support=:beam_pylon,impulse_magnitude_nm=0.0)),
+    (wing=merge(c.wing,(spanwise_panels=4,chordwise_panels=2)),
+        propeller=merge(c.propeller,(attachment_eta=[0.5],radial_panels=2,chordwise_panels=2)),
+        simulation=merge(c.simulation,(end_time_s=0.002,azimuth_step_deg=5.0)),
+        wake=merge(c.wake,(maximum_rows_wing=8,maximum_rows_propeller=8)),
+        solver=merge(c.solver,(support=:beam_pylon,)),
+        excitation=merge(c.excitation,(impulse_magnitude_nm=0.0,)),
         pylon=merge(c.pylon,(elements=2,)),initialization=merge(c.initialization,(mode=:unloaded,)),
         output=merge(c.output,(write_results=false,plot_results=false)))
 )
