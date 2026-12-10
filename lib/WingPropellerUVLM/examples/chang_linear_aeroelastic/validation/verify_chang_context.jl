@@ -38,7 +38,10 @@ BLAS.set_num_threads(1)
     alias_environment = copy(environment)
     delete!(alias_environment,"CHANG_SPEED_MPS")
     @test load_chang_configuration(defaults; env=alias_environment).simulation.freestream_speed_mps == 80.0
-    @test first_config.wake.maximum_rows_wing == defaults.wake.wing_rows_per_chord_panel * 2
+    # Wing wake of 1.75 mean chords; U*dt is fixed by the advance ratio and azimuth step
+    rotorSpeed = 85.0 * (defaults.propeller.rotation_rpm * 2pi / 60) / defaults.propeller.trim_speed_mps
+    @test first_config.wake.maximum_rows_wing ==
+          ceil(Int,defaults.wake.wing_chords * 1.8 / (85.0 * deg2rad(defaults.simulation.azimuth_step_deg) / rotorSpeed))
     @test first_config.wake.maximum_rows_propeller == 8
     revolution_wake = load_chang_configuration(defaults;
         env=Dict("CHANG_WAKE_REVOLUTIONS" => "1.5"))

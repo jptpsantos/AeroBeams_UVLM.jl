@@ -7,7 +7,7 @@ import WingPropellerUVLM: solve!
 
 export chang_case_defaults,xu_case_defaults,bohnisch_case_defaults
 export create_Chang,create_Xu,create_Bohnisch,case_at_airspeed
-export reference_parameters,set_parameters,create_case
+export reference_parameters,create_case,override_settings
 export build_structural_model,build_uvlm_system,make_uvlm_aerodynamic_coupling
 export run_time_domain_analysis,WingPropellerProblem,create_WingPropellerProblem,solve!
 
@@ -391,36 +391,12 @@ function create_WingPropellerProblem(case,parameters::NamedTuple)
         maximum_wake_rows_propeller)
 end
 
-"""Settings that were given, without the ones left as `nothing`."""
-given(settings) = (; (key => value for (key,value) in pairs(settings) if !isnothing(value))...)
-
 """Reference settings of case `name` (`:xu`, `:bohnisch` or `:chang`), from its case file."""
 function reference_parameters(name::Symbol)
     name == :xu && return xu_case_defaults()
     name == :bohnisch && return bohnisch_case_defaults()
     name == :chang && return chang_case_defaults()
     throw(ArgumentError("case must be :xu, :bohnisch or :chang"))
-end
-
-"""
-    set_parameters(parameters; simulation, aerodynamic, wake, integration, coupling)
-
-Replace the settings of `parameters` given in each section; `nothing` keeps the
-reference value. A given finite-core factor selects the factor law.
-"""
-function set_parameters(parameters;
-    simulation=(;),aerodynamic=(;),wake=(;),integration=(;),coupling=(;))
-    aerodynamic = given(aerodynamic)
-    if !haskey(aerodynamic,:core_radius_m) &&
-       (haskey(aerodynamic,:segment_core_factor) || haskey(aerodynamic,:chord_core_factor))
-        aerodynamic = merge(aerodynamic,(; core_radius_m=nothing))
-    end
-    return merge(parameters,(;
-        simulation=merge(parameters.simulation,given(simulation)),
-        aerodynamic=merge(parameters.aerodynamic,aerodynamic),
-        wake=merge(parameters.wake,given(wake)),
-        integration=merge(parameters.integration,given(integration)),
-        coupling=merge(parameters.coupling,given(coupling))))
 end
 
 """
@@ -435,7 +411,7 @@ only the windmilling law. A given Bohnisch `propeller_beta75_deg` runs at that
 fixed pitch unless an `operating_condition` is also given.
 """
 function create_case(name::Symbol,parameters; keywords...)
-    keywords = given(keywords)
+    keywords = given_settings(keywords)
     rotorKeywords = (; xu=(:propeller_advance_ratio,:propeller_beta75_deg),
         bohnisch=(:propeller_rpm,:propeller_beta75_deg,:operating_condition),
         chang=(:propeller_advance_ratio,:operating_condition))
