@@ -773,3 +773,8 @@ include("efficiency_regressions.jl")
         @test system.wakes == wakesFull
     end
 end
+
+# Example tests: small cases checked against test/newTestDataGenerators
+include("wingPropellerTests.jl")
+include("changLinearTests.jl")
+include("aeroBeamsCoupledTests.jl")

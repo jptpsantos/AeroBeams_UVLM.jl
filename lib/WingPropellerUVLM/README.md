@@ -24,6 +24,8 @@ pkg> instantiate
 pkg> test
 ```
 
+or `julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/test/runtests.jl`.
+
 To make the package available in another active Julia environment:
 
 ```julia-repl
@@ -89,7 +91,14 @@ are therefore disabled when Imperial near-field loads are requested; use
 - `src/wing_propeller`: reusable grid, blade, kinematics, and initialization
   routines from `Wing_Propeller_UVLM`;
 - `src/UVLMState.jl`: snapshot, restore, trial, and wake-commit operations;
-- `test`: package smoke and transaction tests.
+- `test`: unit tests, plus example tests laid out as in AeroBeams:
+  `test/examples/<category>/<Name>.jl` is a small case script,
+  `test/<category>Tests.jl` runs it with `include_example` and compares its
+  outputs with `matches_test_data`, and the reference data is in
+  `test/newTestDataGenerators/<category>/<Name>/`. The Chang nonlinear and Pazy
+  tests need AeroBeams, so `runtests.jl` runs them in the `examples`
+  environment. To regenerate the reference data after an intended change of
+  results, run `julia lib/WingPropellerUVLM/test/newTestDataGenerators/generateNewTestData.jl`.
 
 Legacy structural matrices, plotting scripts, and parameter sweeps are not
 loaded by this package. The nonlinear structure will be supplied by AeroBeams.
