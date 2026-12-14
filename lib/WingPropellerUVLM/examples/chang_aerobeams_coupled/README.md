@@ -136,7 +136,7 @@ also requires transforming the sign of bending cross-stiffness. The legacy
 Chang bending-slope convention should not be assumed to give identical matrix
 entries under a single unexamined rotation sign map.
 
-Run `validation/compare_wing_modes.jl` to export 8/16/32-element structural modal
+Run `dev/chang_nonlinear/validation/compare_wing_modes.jl` to export 8/16/32-element structural modal
 comparisons. Differences are reported, not hidden by retuning the wing. These
 are dry wing modes, not free-wake aeroelastic eigenvalues.
 
@@ -227,7 +227,7 @@ physical tip inertia, frozen-force virtual work, force/moment balance, separate
 span meshes, UVLM rollback, augmented Jacobian derivatives, converged dynamic
 steps in both support formulations, and mean-loaded initialization.
 
-`run_speed_sweep.jl` provides a separate longer study. It runs independently
+`dev/chang_nonlinear/run_speed_sweep.jl` provides a separate longer study. It runs independently
 trimmed baseline/perturbed pairs at each airspeed and fits RMS perturbation
 growth. Initial phases must match. Fit quality is saved alongside the exponent;
 a rotor's forced blade-passage response is not itself evidence of flutter.
@@ -235,15 +235,19 @@ Repeat with mesh, timestep, wake length, core and perturbation refinement before
 interpreting a sign change as a flutter boundary. Floquet linearization and
 nonlinear branch continuation are not implemented by this study helper.
 
-`validation/run_verification_responses.jl` runs longer unloaded-start transients
+`dev/chang_nonlinear/validation/run_verification_responses.jl` runs longer unloaded-start transients
 in both structural formulations, retaining a complete revolution of propeller
 wake and applying a smooth support-moment pulse. Those are numerical response
 checks, not trim, damping or flutter-boundary measurements.
 
-Generated CSV histories, settings and PNG responses go only to this example's
+Generated CSV histories, settings and PNG responses of a case run go to this example's
 `output/`. The settings record the physical and numerical assumptions. CSV
 pitch/yaw denote relative support coordinates for the reduced case and shaft
 orientation in the fixed U frame for the beam-pylon case.
+
+Studies, the longer verification scripts and the verification record with its
+logs are in [`dev/chang_nonlinear`](../../dev/chang_nonlinear/README.md); they
+write under `dev/chang_nonlinear/output/`.
 
 ## Source map
 

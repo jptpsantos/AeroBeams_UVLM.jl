@@ -2,7 +2,7 @@
 # Flow condition and pulse follow the linear single-propeller case (chang_case.jl).
 
 const NL_DIR = @__DIR__
-include(joinpath(NL_DIR,"src","ChangAeroBeams.jl"))
+include(joinpath(NL_DIR,"..","..","examples","chang_aerobeams_coupled","src","ChangAeroBeams.jl"))
 using .ChangAeroBeams
 
 base = chang_aerobeams_defaults()

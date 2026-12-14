@@ -11,7 +11,11 @@
 #      Chang counterpart; its whirl frequencies are reported against the
 #      reduced support.
 using Test,LinearAlgebra
-include(joinpath(@__DIR__,"support_tools.jl"))
+
+# true: reuse the dry responses saved by the previous run (output/dry_responses.jls)
+reuseDryResponses = false
+
+include(joinpath(@__DIR__,"..","..","..","examples","chang_aerobeams_coupled","validation","support_tools.jl"))
 
 const DRY_DT = 1e-3
 const DRY_DURATION = 1.5
@@ -72,12 +76,12 @@ skew3(a) = [0.0 -a[3] a[2]; a[3] 0.0 -a[1]; -a[2] a[1] 0.0]
                poses.positions[:,cpDefault.rotors[1].attachment_node]) ≈ cpDefault.reference.parameters.L_pylon rtol = 1e-12
 end
 
-# Cache: set CHANG_DRY_CACHE=1 to reuse the dry responses of the previous run.
+# Cache of the dry responses (reuseDryResponses at the top).
 using Serialization
 const DRY_CACHE = joinpath(@__DIR__,"..","output","dry_responses.jls")
 responses = Dict{Tuple{Symbol,Float64},Any}()
 models = Dict{Tuple{Symbol,Float64},Any}()
-cached = get(ENV,"CHANG_DRY_CACHE","0") == "1" && isfile(DRY_CACHE)
+cached = reuseDryResponses && isfile(DRY_CACHE)
 cached && (responses = deserialize(DRY_CACHE))
 for support in (:reduced,:rigid_pylon,:beam_pylon),spin in SPIN_SCALES
     support == :rigid_pylon && spin < 0 && continue

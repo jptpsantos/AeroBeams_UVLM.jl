@@ -372,7 +372,7 @@ The pitch-plane entries are exactly those of `bohnisch_case.jl`: `pitch_first_mo
 `pitch_cross_inertia`, `wing_pitch_first_moment` and `wing_pitch_inertia`. Bohnisch's
 wing has no in-plane bending, so his yaw rows are zero. The AeroBeams wing bends in
 plane, so the same rigid-body values are used for yaw (axisymmetric nacelle), as Chang
-does for the reduced support. `validation/check_gyroscopic_whirl.jl` compares (3.11)
+does for the reduced support. `dev/chang_nonlinear/validation/check_gyroscopic_whirl.jl` compares (3.11)
 with a point-mass integration of the kinetic energy.
 
 The gyroscopic terms are unchanged: they depend only on the spin momentum

@@ -97,7 +97,7 @@ The legacy `reference.integration`, `reference.coupling`, `reference.excitation`
 | [chang_aerobeams_case.jl](chang_aerobeams_case.jl) | Defines `chang_aerobeams_case_defaults()`, the single source of editable settings; does not execute a response |
 | [run_chang_aerobeams.jl](run_chang_aerobeams.jl) | Runs the nonlinear-wing/reduced-support case |
 | [run_chang_beam_pylon.jl](run_chang_beam_pylon.jl) | Runs the same case with beam pylons and a distinct output label |
-| [run_speed_sweep.jl](run_speed_sweep.jl) | Sets a longer duration and runs paired trajectories at several speeds |
+| [dev/chang_nonlinear/run_speed_sweep.jl](../../dev/chang_nonlinear/run_speed_sweep.jl) | Sets a longer duration and runs paired trajectories at several speeds |
 | [src/ChangAeroBeams.jl](src/ChangAeroBeams.jl) | Module entry point, imports, includes and public API |
 | [src/AeroBeamsWing.jl](src/AeroBeamsWing.jl) | Wing properties, nonlinear model, node access, physical motion and nodal loads |
 | [src/ReducedRotor.jl](src/ReducedRotor.jl) | Reduced installed mass, support elasticity/damping and gyro mechanics |
@@ -107,9 +107,9 @@ The legacy `reference.integration`, `reference.coupling`, `reference.excitation`
 | [src/CoupledSolver.jl](src/CoupledSolver.jl) | Defaults, problem storage, Newton/FSI solves, initialization and saving |
 | [src/Studies.jl](src/Studies.jl) | Paired speed studies and perturbation-growth fitting |
 | [validation/runtests.jl](validation/runtests.jl) | Focused verification-suite entry point |
-| [validation/verification_report.md](validation/verification_report.md) | Compact record of completed verification |
+| [dev/chang_nonlinear/validation/verification_report.md](../../dev/chang_nonlinear/validation/verification_report.md) | Compact record of completed verification |
 
-Generated response data and plots are written under this example's `output/`. Its `.gitignore` excludes that generated directory from ordinary tracking. Links to those artifacts in this report require the local generated files to be present.
+Case runs write under this example's `output/`; the verification scripts in `dev/chang_nonlinear` write under `dev/chang_nonlinear/output/`. Neither folder is tracked. Links to those artifacts in this report require the local generated files to be present.
 
 ### 3.2 How the packages are loaded
 
@@ -993,14 +993,14 @@ Some verification settings files were generated before the explanatory “actual
 
 ### 16.1 What was executed
 
-The existing [verification record](validation/verification_report.md) and logs contain the actual executed results. This report summarizes those runs; simulations were not rerun merely to produce the documentation.
+The existing [verification record](../../dev/chang_nonlinear/validation/verification_report.md) and logs contain the actual executed results. This report summarizes those runs; simulations were not rerun merely to produce the documentation.
 
 | Verification group | Result | Evidence |
 |---|---:|---|
-| Assembled component/interface/coupled suite | 119/119 passed | [verification.log](validation/verification.log) |
-| Dry-wing data/modal comparison | 9/9 passed | [modal_comparison.log](validation/modal_comparison.log) |
-| Two longer perturbed startup responses | 14/14 passed | [perturbed_responses.log](validation/perturbed_responses.log) |
-| Stricter longer-wake periodic trim | Rejected for nonconvergence | [longer_wake_trim_rejection.log](validation/longer_wake_trim_rejection.log) |
+| Assembled component/interface/coupled suite | 119/119 passed | [verification.log](../../dev/chang_nonlinear/validation/verification.log) |
+| Dry-wing data/modal comparison | 9/9 passed | [modal_comparison.log](../../dev/chang_nonlinear/validation/modal_comparison.log) |
+| Two longer perturbed startup responses | 14/14 passed | [perturbed_responses.log](../../dev/chang_nonlinear/validation/perturbed_responses.log) |
+| Stricter longer-wake periodic trim | Rejected for nonconvergence | [longer_wake_trim_rejection.log](../../dev/chang_nonlinear/validation/longer_wake_trim_rejection.log) |
 
 The focused log includes third-party ImplicitAD method warnings. PowerShell's combined stderr formatting labels those warning records as native errors; the Julia Test summary reports no failed or errored tests. The later two-response process explicitly returned Julia exit code zero.
 
@@ -1008,8 +1008,8 @@ The corresponding reproduction commands, from the repository root, are:
 
 ```powershell
 julia --compiled-modules=existing --project=. lib/WingPropellerUVLM/examples/chang_aerobeams_coupled/validation/runtests.jl
-julia --compiled-modules=existing --project=. lib/WingPropellerUVLM/examples/chang_aerobeams_coupled/validation/compare_wing_modes.jl
-julia --compiled-modules=existing --project=. lib/WingPropellerUVLM/examples/chang_aerobeams_coupled/validation/run_verification_responses.jl
+julia --compiled-modules=existing --project=. lib/WingPropellerUVLM/dev/chang_nonlinear/validation/compare_wing_modes.jl
+julia --compiled-modules=existing --project=. lib/WingPropellerUVLM/dev/chang_nonlinear/validation/run_verification_responses.jl
 ```
 
 The suite includes the coarse mean-loaded check. The last command reproduces the explicitly unloaded longer response checks; it does not convert the rejected longer-wake trim into a passing trim.
@@ -1044,7 +1044,7 @@ The first six ordered dry-wing frequencies at 32 elements were:
 
 The maximum absolute difference among those six ordered frequencies was 16.16% at 8 elements, 3.31% at 16 elements and 0.645% at 32 elements. Coarse high-mode discrepancies must therefore not be hidden by the close first frequency.
 
-This comparison supports the section/property mapping and demonstrates mesh sensitivity. It compares ordered frequencies, not a modal assurance criterion or a proof of identical eigenvectors. It excludes installed rotors and UVLM wake dynamics. Full data are in [wing_modal_comparison.csv](output/wing_modal_comparison.csv).
+This comparison supports the section/property mapping and demonstrates mesh sensitivity. It compares ordered frequencies, not a modal assurance criterion or a proof of identical eigenvectors. It excludes installed rotors and UVLM wake dynamics. Full data are in [wing_modal_comparison.csv](../../dev/chang_nonlinear/output/wing_modal_comparison.csv).
 
 ### 16.4 Coarse mean-loaded interacting verification
 
@@ -1081,9 +1081,9 @@ The subsequent no-pulse response completed 14 steps to 0.00946483 s, with maximu
 | Loads | `9.1544e-6` | `1e-5` |
 | Coupled equilibrium | `3.0339e-8` | `1e-6` |
 
-![Coarse mean-equilibrium response: wingtip displacement, chord inclination and relative support angles.](output/verification_mean_equilibrium_history.png)
+![Coarse mean-equilibrium response: wingtip displacement, chord inclination and relative support angles.](../../dev/chang_nonlinear/output/verification_mean_equilibrium_history.png)
 
-Data: [history](output/verification_mean_equilibrium_history.csv), [initialization](output/verification_mean_equilibrium_initialization.csv), [settings](output/verification_mean_equilibrium_settings.txt).
+Data: [history](../../dev/chang_nonlinear/output/verification_mean_equilibrium_history.csv), [initialization](../../dev/chang_nonlinear/output/verification_mean_equilibrium_initialization.csv), [settings](../../dev/chang_nonlinear/output/verification_mean_equilibrium_settings.txt).
 
 ### 16.5 Longer-wake trim rejection
 
@@ -1109,11 +1109,11 @@ The two formulations subsequently completed unloaded-start transients with the l
 
 All 14 additional checks passed. The similar displacement scale demonstrates that both routes execute an interacting response; it is not a proof of equivalent pylon dynamics. In particular, displayed angle coordinates differ between the models as explained in Section 15.
 
-![Reduced-support unloaded-start interacting response.](output/verification_reduced_history.png)
+![Reduced-support unloaded-start interacting response.](../../dev/chang_nonlinear/output/verification_reduced_history.png)
 
-![Beam-pylon unloaded-start interacting response.](output/verification_beam_pylon_history.png)
+![Beam-pylon unloaded-start interacting response.](../../dev/chang_nonlinear/output/verification_beam_pylon_history.png)
 
-Data: [reduced history](output/verification_reduced_history.csv), [beam-pylon history](output/verification_beam_pylon_history.csv), [numerical summary](output/perturbed_response_summary.csv).
+Data: [reduced history](../../dev/chang_nonlinear/output/verification_reduced_history.csv), [beam-pylon history](../../dev/chang_nonlinear/output/verification_beam_pylon_history.csv), [numerical summary](../../dev/chang_nonlinear/output/perturbed_response_summary.csv).
 
 The startup loading, developing wake and imposed pulse all contribute to these short histories. Their peaks must not be interpreted as a flutter boundary or a growth-rate measurement about a converged periodic state.
 

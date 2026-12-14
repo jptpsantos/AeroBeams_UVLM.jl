@@ -154,7 +154,7 @@ Artifacts:
 
 ## Propeller loads on the wing and gyroscopic whirl (2026-12-09)
 
-**Load transfer** ([check_propeller_wing_loads.jl](check_propeller_wing_loads.jl), log
+**Load transfer** ([check_propeller_wing_loads.jl](../../../examples/chang_aerobeams_coupled/validation/check_propeller_wing_loads.jl), log
 [propeller_wing_loads.log](propeller_wing_loads.log), part of `runtests.jl`). Blade vertex
 forces with a prescribed hub wrench, F=[-300, 40, 150] N and M=[25, -120, 80] N m in U, are
 reduced by the production load operators and solved statically with each support.

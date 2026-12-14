@@ -1,5 +1,5 @@
 using LinearAlgebra,Test,DelimitedFiles
-include(joinpath(@__DIR__,"..","src","ChangAeroBeams.jl"))
+include(joinpath(@__DIR__,"..","..","..","examples","chang_aerobeams_coupled","src","ChangAeroBeams.jl"))
 using .ChangAeroBeams
 const CA = ChangAeroBeams
 BLAS.set_num_threads(1)
