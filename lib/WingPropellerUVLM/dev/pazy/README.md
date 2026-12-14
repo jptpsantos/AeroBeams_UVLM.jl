@@ -21,6 +21,7 @@ Results are written to `dev/pazy/output/` (not tracked by git).
 | Limit-cycle oscillations | `run_pazy_LCO*.jl`, `run_pazy_continuous_LCO.jl`, `plot_pazy_LCO*.jl`, `analyze_pazy_LCO_diagnostic.jl` | [README_LCO.md](README_LCO.md), [PAZY_LCO_SPECTROGRAM.md](PAZY_LCO_SPECTROGRAM.md), [PAZY_LCO_PAPER_REVIEW.md](PAZY_LCO_PAPER_REVIEW.md), [PAZY_DOWNSWEEP_AUDIT_2026-10-23.md](PAZY_DOWNSWEEP_AUDIT_2026-10-23.md) |
 | Time-domain bifurcation | `run_pazy_bifurcation.jl`, `run_pazy_stepped_bifurcation.jl`, `plot_pazy_bifurcation*.jl` | [BIFURCATION.md](BIFURCATION.md), [STEPPED_BIFURCATION.md](STEPPED_BIFURCATION.md) |
 | Aerodynamic model comparison | `run_aero_comparison.jl` | |
+| Wake-interface core correction on a temporary copy of the UVLM source | `wake_interface/run_study.jl` (then `analyze.jl`, `analyze_stability.jl`) | |
 | Failure and tangent audits | `audit_pazy_*.jl`, `replay_pazy_failure.jl`, `summarize_pazy_failure.jl` | [FAILURE_VERIFICATION_2026-09-27.md](FAILURE_VERIFICATION_2026-09-27.md), [COUPLING_VERIFICATION.md](COUPLING_VERIFICATION.md), [CODE_REVIEW.md](CODE_REVIEW.md) |
 
 Their checks are in [`test/`](test/README.md):

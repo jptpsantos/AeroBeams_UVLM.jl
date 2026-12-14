@@ -2,9 +2,9 @@ module MigrationSmoke
 using Test,LinearAlgebra,TOML
 import WingPropellerUVLM as U
 import WingPropellerUVLMStudies as S
-const EXAMPLE = normpath(joinpath(@__DIR__,"..","..","examples","chang_linear_aeroelastic"))
-include(joinpath(@__DIR__,"..","..","dev","chang_linear","studies","convergence","chang_convergence_aerodynamic.jl"))
-include(joinpath(@__DIR__,"..","..","dev","chang_linear","studies","convergence","chang_convergence_aeroelastic.jl"))
+const EXAMPLE = normpath(joinpath(@__DIR__,"..","..","..","examples","chang_linear_aeroelastic"))
+include(joinpath(@__DIR__,"..","..","chang_linear","studies","convergence","chang_convergence_aerodynamic.jl"))
+include(joinpath(@__DIR__,"..","..","chang_linear","studies","convergence","chang_convergence_aeroelastic.jl"))
 include(joinpath(EXAMPLE,"..","prescribed_wing.jl"))
 
 @testset "Executable examples and Chang facade parity" begin

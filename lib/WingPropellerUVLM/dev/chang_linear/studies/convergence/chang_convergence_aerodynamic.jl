@@ -1,6 +1,6 @@
 # Aerodynamic convergence. Edit camelCase settings in create_study().
 # Including this file defines the entry only. Use the studies project in the REPL.
-studiesProject = normpath(joinpath(@__DIR__,"..","..","..","..","studies"))
+studiesProject = normpath(joinpath(@__DIR__,"..","..","..","studies"))
 if Base.find_package("WingPropellerUVLMStudies") === nothing
     import Pkg
     Pkg.activate(studiesProject)

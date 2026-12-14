@@ -2,6 +2,6 @@
 using Pkg
 Pkg.activate(@__DIR__)
 cd(@__DIR__) do
-    Pkg.develop(path="..")
+    Pkg.develop(path=joinpath("..",".."))
 end
 Pkg.instantiate()

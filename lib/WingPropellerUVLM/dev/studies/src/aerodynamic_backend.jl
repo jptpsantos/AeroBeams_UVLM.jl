@@ -7,7 +7,8 @@
 # nodal loads used by the production aeroelastic driver.
 #
 # Internal backend. The independent chang_convergence_aerodynamic.jl entry
-# supplies explicit options; it does not call the legacy environment parser.
+# supplies explicit options. Run this file directly for one case with the default
+# options, or call main(; options, outputDirectory, plotResults).
 
 using Dates
 using DelimitedFiles
@@ -17,7 +18,7 @@ using Statistics
 using StaticArrays
 
 const CONVERGENCE_DIR = @__DIR__
-const EXAMPLE_DIR = normpath(joinpath(CONVERGENCE_DIR,"..","..","examples","chang_linear_aeroelastic"))
+const STUDY_OUTPUT_DIR = normpath(joinpath(CONVERGENCE_DIR,"..","..","chang_linear","output"))
 
 using WingPropellerUVLM:
     Freestream,
@@ -458,17 +459,18 @@ function write_coefficient_plot(result,output_directory,history_path,revolution_
     return (; history_path,revolution_path,summary_path,plot_path)
 end
 
-function main()
-    options = options_from_environment()
+"""
+    main(; options=ChangCoupledAerodynamicOptions(), outputDirectory=nothing, plotResults=true)
+
+Run one rigid coupled aerodynamic case and write its results. `outputDirectory=nothing`
+writes to a time-stamped folder under `dev/chang_linear/output/`.
+"""
+function main(; options=ChangCoupledAerodynamicOptions(),outputDirectory=nothing,plotResults=true)
     result = simulate_coupled_aerodynamics(options)
     runStamp = Dates.format(now(),"yyyymmdd_HHMMSS")
-    output_directory = abspath(get(
-        ENV,
-        "CHANG_AERO_OUTPUT_DIR",
-        joinpath(EXAMPLE_DIR,"output","coupled_aerodynamic_$runStamp")
-    ))
-    paths = write_results(result,output_directory;
-        plot_results=aero_bool("CHANG_AERO_PLOT_RESULTS",true))
+    output_directory = abspath(something(outputDirectory,
+        joinpath(STUDY_OUTPUT_DIR,"coupled_aerodynamic_$runStamp")))
+    paths = write_results(result,output_directory; plot_results=plotResults)
 
     println("\nFinal-window aerodynamic coefficients (check periodicity in the sweep)")
     @printf("  wing CL       = %+.10f\n",result.mean_wing_cl)

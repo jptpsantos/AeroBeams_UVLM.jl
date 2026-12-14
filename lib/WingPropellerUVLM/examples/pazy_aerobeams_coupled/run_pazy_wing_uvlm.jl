@@ -1,7 +1,7 @@
 # This file can be run directly from the IDE or from either local Julia project.
 include(joinpath(@__DIR__,"PazyWingUVLMCoupling.jl"))
 include(joinpath(@__DIR__,"PazyWingUVLMVisualization.jl"))
-include(joinpath(@__DIR__,"..","..","studies","src","MovingBlockDamping.jl"))
+include(joinpath(@__DIR__,"..","MovingBlockDamping.jl"))
 
 # Native AeroBeams Pazy options (same keyword names as create_Pazy).
 mesh = :refined                      # :nominal or :refined structural mesh

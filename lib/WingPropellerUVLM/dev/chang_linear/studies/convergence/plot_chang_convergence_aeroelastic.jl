@@ -1,5 +1,5 @@
 # Plot archived damping results without loading a study or rerunning simulations.
-# julia --project=lib/WingPropellerUVLM/studies path/to/this_script.jl [results_directory]
+# julia --project=lib/WingPropellerUVLM/dev/studies path/to/this_script.jl [results_directory]
 # Add --current to plot the latest root run instead of the two archived cases.
 # Add --mesh-case1 to combine Mesh_case1 with the latest root run (or Mesh_case2).
 # Add --reference-style for compact serif figures: pitch above yaw, mesh directions across.

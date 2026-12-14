@@ -111,7 +111,7 @@ lib/WingPropellerUVLM/
   studies/src/StudyRunner.jl
   studies/src/ChangProblem.jl
   studies/src/Provenance.jl
-  studies/src/MovingBlockDamping.jl
+  examples/MovingBlockDamping.jl
   studies/test/runtests.jl
   examples/prescribed_wing.jl
   examples/chang_linear_aeroelastic/run_chang_linear_aeroelastic.jl
@@ -130,7 +130,7 @@ become newly validated simply because their includes still work.
 
 For a first installation, use Julia with access to its package registry:
 \begin{lstlisting}
-julia --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/studies/setup.jl
+julia --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/studies/setup.jl
 \end{lstlisting}
 The setup script activates the studies project, develops the local aerodynamic
 package and instantiates dependencies. The committed study manifest records
@@ -139,7 +139,7 @@ relative local package path. Package source files never activate environments.
 
 Start an interactive session with:
 \begin{lstlisting}
-julia --project=lib/WingPropellerUVLM/studies
+julia --project=lib/WingPropellerUVLM/dev/studies
 \end{lstlisting}
 In that REPL, \code{include} of either convergence entry defines a module
 and functions without running a simulation. Call \code{main()} explicitly when ready. Direct execution of these
@@ -709,7 +709,7 @@ production aerodynamic selection.
 
 Run the full library and study suite with:
 \begin{lstlisting}
-julia --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/studies/test/runtests.jl
+julia --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/studies/test/runtests.jl
 \end{lstlisting}
 That runner restricts the package load path to the declared project and Julia
 standard libraries. The core library suite is separated from study/FFT tests
@@ -778,7 +778,7 @@ end
 # Including this file defines the entry only. Use the studies project in the REPL.
 if abspath(PROGRAM_FILE) == @__FILE__
     import Pkg
-    Pkg.activate(normpath(joinpath(@__DIR__,"..","..","..","..","studies")))
+    Pkg.activate(normpath(joinpath(@__DIR__,"..","..","..","studies")))
 end
 
 module ChangConvergenceAerodynamic
@@ -868,7 +868,7 @@ end
 # Including this file defines the entry only. Use the studies project in the REPL.
 if abspath(PROGRAM_FILE) == @__FILE__
     import Pkg
-    Pkg.activate(normpath(joinpath(@__DIR__,"..","..","..","..","studies")))
+    Pkg.activate(normpath(joinpath(@__DIR__,"..","..","..","studies")))
 end
 
 module ChangConvergenceAeroelastic
@@ -1274,7 +1274,7 @@ end
 
 \end{lstlisting}
 \subsection{\texorpdfstring{\code{StudySettings.jl}}{StudySettings.jl}}
-\code{lib/WingPropellerUVLM/studies/src/StudySettings.jl}
+\code{lib/WingPropellerUVLM/dev/studies/src/StudySettings.jl}
 \begin{lstlisting}
 # Public settings use camelCase; the backend and existing file schemas retain
 # their established names/units. This is the single translation boundary.
@@ -1377,7 +1377,7 @@ end
 
 \end{lstlisting}
 \subsection{\texorpdfstring{\code{ChangProblem.jl}}{ChangProblem.jl}}
-\code{lib/WingPropellerUVLM/studies/src/ChangProblem.jl}
+\code{lib/WingPropellerUVLM/dev/studies/src/ChangProblem.jl}
 \begin{lstlisting}
 """Build the existing Chang benchmark from explicit camelCase or legacy settings.
 No CHANG_* environment overrides are applied by this constructor.
@@ -1409,7 +1409,7 @@ end
 
 \end{lstlisting}
 \subsection{\texorpdfstring{\code{StudyRunner.jl}}{StudyRunner.jl}}
-\code{lib/WingPropellerUVLM/studies/src/StudyRunner.jl}
+\code{lib/WingPropellerUVLM/dev/studies/src/StudyRunner.jl}
 \begin{lstlisting}
 function operating_selection(selection,s)
     speed=get(s,:speed_mps,nothing)

@@ -1,5 +1,5 @@
 # Run from any directory with Julia 1.13. The source and project copies are temporary.
-const package_root = normpath(joinpath(@__DIR__,"..",".."))
+const package_root = normpath(joinpath(@__DIR__,"..","..",".."))
 const repo_root = normpath(joinpath(package_root,"..",".."))
 const original_project = joinpath(package_root,"examples")
 

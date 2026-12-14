@@ -3,19 +3,8 @@ module ChangAerodynamicStudy
 using Statistics
 using SHA
 using TOML
-export ChangCoupledAerodynamicOptions,options_from_environment,validate_options,
-    aero_float,aero_int,aero_bool,write_metadata,output_matches_options,
+export ChangCoupledAerodynamicOptions,validate_options,write_metadata,output_matches_options,
     periodic_metrics,phase_rms_error,metadata_options
-
-aero_float(name,default; environment=ENV) = parse(Float64,get(environment,name,string(default)))
-aero_int(name,default; environment=ENV) = parse(Int,get(environment,name,string(default)))
-
-function aero_bool(name,default; environment=ENV)
-    value = lowercase(strip(get(environment,name,string(default))))
-    value in ("1","true","yes","on") && return true
-    value in ("0","false","no","off") && return false
-    error("$name must be true/false, yes/no, on/off, or 1/0")
-end
 
 """Physical and numerical controls for one rigid coupled aerodynamic run."""
 Base.@kwdef struct ChangCoupledAerodynamicOptions
@@ -52,43 +41,6 @@ Base.@kwdef struct ChangCoupledAerodynamicOptions
     finite_core_segment_factor::Float64 = 0.0
     finite_core_chord_factor::Float64 = 0.01
     interaction_on::Bool = true
-end
-
-function options_from_environment(environment=ENV)
-    defaults = ChangCoupledAerodynamicOptions()
-    fields = (
-        :flow_speed_mps => "SPEED_MPS",
-        :air_density_kgpm3 => "DENSITY_KGPM3",
-        :angle_of_attack_deg => "AOA_DEG",
-        :sideslip_deg => "BETA_DEG",
-        :wing_span_panels => "WING_SPAN_PANELS",
-        :wing_chord_panels => "WING_CHORD_PANELS",
-        :wing_symmetric => "WING_SYMMETRIC",
-        :propeller_radial_panels => "PROP_RADIAL_PANELS",
-        :propeller_chord_panels => "PROP_CHORD_PANELS",
-        :reference_rpm => "REFERENCE_RPM",
-        :reference_speed_mps => "REFERENCE_SPEED_MPS",
-        :collective_pitch_offset_deg => "COLLECTIVE_OFFSET_DEG",
-        :azimuth_step_deg => "AZIMUTH_STEP_DEG",
-        :simulated_revolutions => "SIMULATED_REVOLUTIONS",
-        :averaged_revolutions => "AVERAGED_REVOLUTIONS",
-        :retained_wake_revolutions => "RETAINED_WAKE_REVOLUTIONS",
-        :wake_relaxation => "WAKE_RELAXATION",
-        :finite_core_segment_factor => "FCORE_SEGMENT_FACTOR",
-        :finite_core_chord_factor => "FCORE_CHORD_FACTOR",
-        :interaction_on => "INTERACTION"
-    )
-    values = map(fields) do (field,suffix)
-        default = getfield(defaults,field)
-        name = "CHANG_AERO_" * suffix
-        value =
-            default isa Bool ? aero_bool(name,default; environment) :
-            parse(typeof(default),get(environment,name,string(default)))
-        field => value
-    end
-    rawRadius = strip(get(environment,"CHANG_AERO_CORE_RADIUS_M","nothing"))
-    core_radius_m = lowercase(rawRadius) == "nothing" ? nothing : parse(Float64,rawRadius)
-    return ChangCoupledAerodynamicOptions(; values...,core_radius_m)
 end
 
 function validate_options(options)

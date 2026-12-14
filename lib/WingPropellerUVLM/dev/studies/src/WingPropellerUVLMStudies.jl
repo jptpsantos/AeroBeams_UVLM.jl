@@ -1,7 +1,7 @@
 module WingPropellerUVLMStudies
 import WingPropellerUVLM
 include("Convergence.jl")
-include("MovingBlockDamping.jl")
+include(joinpath(@__DIR__,"..","..","..","examples","MovingBlockDamping.jl"))
 include("moving_block_adapter.jl")
 include("StudySettings.jl")
 include("StudyRunner.jl")

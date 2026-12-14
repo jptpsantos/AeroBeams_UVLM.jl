@@ -269,7 +269,7 @@ The independent convergence workflow defines `physical.wing_symmetric` in
 `dev/chang_linear/studies/convergence/chang_convergence_aerodynamic.jl`; its aeroelastic stage
 inherits the saved aerodynamic setting.
 The fixed-radius study reads the case file and passes the setting to its
-children. The separate factor-based aerodynamic scripts use `CHANG_AERO_WING_SYMMETRIC`
+children. The rigid aerodynamic backend in `dev/studies` uses the `wing_symmetric` option
 (default false), and their gated aeroelastic stage inherits it from metadata.
 
 The mesh remains on the modelled side, from y=0 to the specified span.

@@ -1,4 +1,4 @@
-# Run directly with julia --project=lib/WingPropellerUVLM/studies \
+# Run directly with julia --project=lib/WingPropellerUVLM/dev/studies \
 #     lib/WingPropellerUVLM/test/chang_aeroelastic_convergence_plots.jl
 module ChangAeroelasticConvergencePlotTests
 using Test,DelimitedFiles,TOML

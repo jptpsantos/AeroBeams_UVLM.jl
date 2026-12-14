@@ -2,7 +2,7 @@ const PAZY_EXAMPLE_DIR = normpath(joinpath(@__DIR__,".."))
 
 using Test,Statistics
 include(joinpath(PAZY_EXAMPLE_DIR,"PazyStabilitySweepTools.jl"))
-include(joinpath(PAZY_EXAMPLE_DIR,"..","..","studies","src","MovingBlockDamping.jl"))
+include(joinpath(PAZY_EXAMPLE_DIR,"..","..","examples","MovingBlockDamping.jl"))
 
 @testset "Simple sweep" begin
     speeds = [40.0,45.0,50.0,55.0,60.0]

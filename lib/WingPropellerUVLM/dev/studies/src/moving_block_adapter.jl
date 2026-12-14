@@ -9,7 +9,7 @@ Base.getproperty(s::MovingBlockStudy,key::Symbol) =
     getfield(s,key) : getproperty(getfield(s,:settings),key)
 Base.propertynames(s::MovingBlockStudy) = (propertynames(s.settings)...,:estimator_sha256)
 function moving_block_fingerprint()
-    paths = (joinpath(@__DIR__,"MovingBlockDamping.jl"),@__FILE__)
+    paths = (joinpath(@__DIR__,"..","..","..","examples","MovingBlockDamping.jl"),@__FILE__)
     return bytes2hex(Convergence.sha256(join(read.(paths,String),'\0')))
 end
 MovingBlockStudy(s) = MovingBlockStudy(s,moving_block_fingerprint())

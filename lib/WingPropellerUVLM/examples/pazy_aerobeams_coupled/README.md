@@ -118,7 +118,7 @@ moving-block damping function to the full signal with the original block default
 prints the growth rate, frequency and damping ratio, and displays and
 saves `pazy_tip_twist_moving_block_aoa..._V....png`. The supplied
 `moving_block_2.jl` is preserved unchanged in `studies/reference`; its
-callable implementation is `studies/src/MovingBlockDamping.jl`.
+callable implementation is `examples/MovingBlockDamping.jl`.
 
 After running the single-case script, the direct call in the Julia REPL is:
 

@@ -27,7 +27,7 @@ Run the pylon frequency comparison from the repository root with the studies
 environment, which provides plotting dependencies:
 
 ```powershell
-julia --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/dev/chang_linear/validation/compare_chang_pylon_frequencies.jl
+julia --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/validation/compare_chang_pylon_frequencies.jl
 ```
 
 Tables, full nonspinning spectra, model settings, and PNG/SVG comparisons are

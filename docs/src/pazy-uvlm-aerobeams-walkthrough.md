@@ -65,7 +65,7 @@ Paths in this table are relative to the repository root. Every file is available
 | `src/Problem.jl` | Initializes and manages AeroBeams dynamic problems and time-discrete history. |
 | `src/SystemSolver.jl` | Performs Newton iterations and linear equation solves. |
 | `src/Core.jl`, `Utilities.jl` | Evaluate nonlinear beam equations, rotations, residuals, Jacobians, and recovered nodal outputs. |
-| `lib/WingPropellerUVLM/studies/src/MovingBlockDamping.jl` | Estimates oscillation frequency and exponential growth or decay from a response. |
+| `lib/WingPropellerUVLM/examples/MovingBlockDamping.jl` | Estimates oscillation frequency and exponential growth or decay from a response. |
 | `.../run_pazy_stability_sweep.jl`, `PazyStabilitySweepTools.jl` | Repeat simulations over flight conditions and estimate flutter boundaries. |
 | `.../plot_pazy_flutter_boundaries.jl` | Plots manually entered boundaries and comparison data. |
 
@@ -755,7 +755,7 @@ These links open the source companion at the relevant file and line in the inspe
 | Recover beam nodal outputs for geometry transfer | [element_nodal_states!](pazy-uvlm-aerobeams-source.html#file=src/Core.jl&line=1409) |
 | Compute static coupled equilibrium | [PazyWingUVLMStatic.jl](pazy-uvlm-aerobeams-source.html#file=lib/WingPropellerUVLM/examples/pazy_aerobeams_coupled/PazyWingUVLMStatic.jl&line=1) |
 | Plot response and animation | [PazyWingUVLMVisualization.jl](pazy-uvlm-aerobeams-source.html#file=lib/WingPropellerUVLM/examples/pazy_aerobeams_coupled/PazyWingUVLMVisualization.jl&line=1) |
-| Estimate response frequency and growth | [MovingBlockDamping.jl](pazy-uvlm-aerobeams-source.html#file=lib/WingPropellerUVLM/studies/src/MovingBlockDamping.jl&line=1) |
+| Estimate response frequency and growth | [MovingBlockDamping.jl](pazy-uvlm-aerobeams-source.html#file=lib/WingPropellerUVLM/examples/MovingBlockDamping.jl&line=1) |
 | Estimate flutter across flight conditions | [run_pazy_stability_sweep.jl](pazy-uvlm-aerobeams-source.html#file=lib/WingPropellerUVLM/dev/pazy/run_pazy_stability_sweep.jl&line=1), [PazyStabilitySweepTools.jl](pazy-uvlm-aerobeams-source.html#file=lib/WingPropellerUVLM/dev/pazy/PazyStabilitySweepTools.jl&line=1) |
 
 The following compact call map connects the full analysis. Brackets denote a conditional path.

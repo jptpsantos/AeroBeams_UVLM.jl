@@ -2,7 +2,7 @@
 # Deliberately conservative: each numerical identity covers indirect study and
 # Chang dependencies. Existing schema-1 seals are never rewritten.
 function numerical_source_fingerprint()
-    package = normpath(joinpath(@__DIR__,"..",".."))
+    package = normpath(joinpath(@__DIR__,"..","..",".."))
     paths = String[]
     for directory in (joinpath(package,"src"),@__DIR__,
         joinpath(package,"examples","chang_linear_aeroelastic","src"))
@@ -11,7 +11,7 @@ function numerical_source_fingerprint()
         end
     end
     for path in (joinpath(package,"Project.toml"),joinpath(package,"Manifest.toml"),
-        joinpath(package,"studies","Project.toml"),joinpath(package,"studies","Manifest.toml"))
+        joinpath(package,"dev","studies","Project.toml"),joinpath(package,"dev","studies","Manifest.toml"))
         isfile(path) && push!(paths,path)
     end
     io = IOBuffer()

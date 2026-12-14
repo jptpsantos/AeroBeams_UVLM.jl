@@ -1,6 +1,6 @@
 # Aeroelastic convergence. Edit camelCase settings in create_study().
 # Activate the local studies project if needed when loading from the IDE/REPL.
-studiesProject = normpath(joinpath(@__DIR__,"..","..","..","..","studies"))
+studiesProject = normpath(joinpath(@__DIR__,"..","..","..","studies"))
 if Base.active_project() != joinpath(studiesProject,"Project.toml") &&
    (abspath(PROGRAM_FILE) == (@__FILE__) || Base.find_package("WingPropellerUVLMStudies") === nothing)
     import Pkg

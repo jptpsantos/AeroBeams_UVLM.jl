@@ -1,5 +1,5 @@
 # Plot saved results without loading a study entry or rerunning simulations.
-# Run with --project=lib/WingPropellerUVLM/studies; an optional first argument
+# Run with --project=lib/WingPropellerUVLM/dev/studies; an optional first argument
 # selects a different results directory.
 module ChangConvergenceAerodynamicPlots
 using DelimitedFiles,Plots,Printf,TOML

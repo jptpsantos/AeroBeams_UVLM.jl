@@ -17,7 +17,7 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 WingPropellerUVLM = "d8ab6598-7cb2-48ba-a737-1dba9a92fab0"
 
 [sources]
-WingPropellerUVLM = {path = ".."}
+WingPropellerUVLM = {path = "../.."}
 
 [compat]
 FFTW = "1"

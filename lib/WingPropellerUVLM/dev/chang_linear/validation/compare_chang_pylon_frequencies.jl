@@ -1,6 +1,6 @@
 # Compare the two reduced pylon representations with Chang et al. (2024).
 # Run from the repository root:
-# julia --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/dev/chang_linear/validation/compare_chang_pylon_frequencies.jl
+# julia --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/validation/compare_chang_pylon_frequencies.jl
 module ChangPylonFrequencyComparison
 
 using LinearAlgebra,Printf
@@ -305,7 +305,7 @@ function main()
         )
         println(
             io,
-            "All computed spectra and dominant-family fractions are saved in full_nonspinning_spectra.csv. Settings are saved in model_settings.csv. Reproduce from the repository root:\n\n```powershell\njulia --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/dev/chang_linear/validation/compare_chang_pylon_frequencies.jl\n```\n"
+            "All computed spectra and dominant-family fractions are saved in full_nonspinning_spectra.csv. Settings are saved in model_settings.csv. Reproduce from the repository root:\n\n```powershell\njulia --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/validation/compare_chang_pylon_frequencies.jl\n```\n"
         )
     end
     for data in metadata

@@ -10,7 +10,7 @@ end
 const FIELDS = (:wing_span,:wing_chord,:prop_radial,:prop_chord,:wake_revolutions,:core,:azimuth_deg)
 const MESH = FIELDS[1:4]
 const SOURCE = () -> Integrity.source_fingerprint()
-const EXAMPLE = normpath(joinpath(@__DIR__,"..","..","examples","chang_linear_aeroelastic"))
+const EXAMPLE = normpath(joinpath(@__DIR__,"..","..","..","examples","chang_linear_aeroelastic"))
 
 data(x::NamedTuple) = Dict(string(k) => data(v) for (k,v) in pairs(x))
 data(x::AbstractDict) = Dict(string(k) => data(v) for (k,v) in pairs(x))

@@ -29,7 +29,7 @@ Results go to `dev/chang_linear/output/`, which git ignores.
 | UVLM and damping convergence | [`studies/convergence/README.md`](studies/convergence/README.md) |
 
 The convergence entries run in the studies environment
-(`--project=lib/WingPropellerUVLM/studies`); see
+(`--project=lib/WingPropellerUVLM/dev/studies`); see
 [`studies/README.md`](studies/README.md) and the convergence README.
 
 ## Investigations and validation

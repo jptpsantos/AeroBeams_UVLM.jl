@@ -98,7 +98,14 @@ are therefore disabled when Imperial near-field loads are requested; use
   `test/newTestDataGenerators/<category>/<Name>/`. The Chang nonlinear and Pazy
   tests need AeroBeams, so `runtests.jl` runs them in the `examples`
   environment. To regenerate the reference data after an intended change of
-  results, run `julia lib/WingPropellerUVLM/test/newTestDataGenerators/generateNewTestData.jl`.
+  results, run `julia lib/WingPropellerUVLM/test/newTestDataGenerators/generateNewTestData.jl`;
+- `examples`: the cases (wing-propeller, Chang linear and nonlinear, Pazy),
+  each with its case file, run scripts and own checks, and
+  `MovingBlockDamping.jl`, the shared damping estimator;
+- `dev`: studies and investigations built on the cases: `dev/pazy`,
+  `dev/chang_linear`, `dev/chang_nonlinear`, and `dev/studies`, the
+  `WingPropellerUVLMStudies` package of the convergence workflow with its own
+  environment (`--project=lib/WingPropellerUVLM/dev/studies`).
 
 Legacy structural matrices, plotting scripts, and parameter sweeps are not
 loaded by this package. The nonlinear structure will be supplied by AeroBeams.

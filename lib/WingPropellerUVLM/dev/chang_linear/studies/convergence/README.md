@@ -1,11 +1,11 @@
 # Independent Chang convergence studies
 
 The entries now expose camelCase settings through `create_study()`. The shared
-implementation is in `lib/WingPropellerUVLM/studies/src`; local `src/` files
+implementation is in `lib/WingPropellerUVLM/dev/studies/src`; local `src/` files
 forward to it for compatibility and provide the explicit aeroelastic entry
 wrapper. Run with the studies project. See the
 [complete LaTeX guide](../../../../../../docs/migration/UVLM_ANALYSIS_GUIDE.tex)
-and [studies setup](../../../../studies/README.md). The snake_case examples below
+and [studies setup](../../../studies/README.md). The snake_case examples below
 remain supported through the legacy `aerodynamic_study()` / `aeroelastic_study()`
 settings accessors. Including the aeroelastic entry defines its functions
 without launching a study. The aerodynamic preset still calls `main()` at the
@@ -59,12 +59,12 @@ resulting damping sensitivity.
 
 Run from the repository root:
 
-Direct execution activates `lib/WingPropellerUVLM/studies`. In the IDE/REPL,
+Direct execution activates `lib/WingPropellerUVLM/dev/studies`. In the IDE/REPL,
 activate that project before including an entry. The aeroelastic entry can also
 activate it automatically when the studies package is unavailable (see below).
 
 ```powershell
-julia --startup-file=no --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aerodynamic.jl
+julia --startup-file=no --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aerodynamic.jl
 ```
 
 `dry_run=true` writes only the proposed case matrix. The supplied preset uses
@@ -86,7 +86,7 @@ Results go to `output/convergence_aerodynamic/` relative to the Chang example:
 To plot existing results without running simulations:
 
 ```powershell
-julia --startup-file=no --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/plot_chang_convergence_aerodynamic.jl
+julia --startup-file=no --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/plot_chang_convergence_aerodynamic.jl
 ```
 
 An optional first argument selects another saved results directory. PNG and
@@ -128,8 +128,8 @@ From the repository root, inspect the queue or run it with four Julia threads.
 
 ```powershell
 $study = 'lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl'
-julia --threads=4 --project=lib/WingPropellerUVLM/studies $study --dry-run
-julia --threads=4 --project=lib/WingPropellerUVLM/studies $study --wall-hours=36
+julia --threads=4 --project=lib/WingPropellerUVLM/dev/studies $study --dry-run
+julia --threads=4 --project=lib/WingPropellerUVLM/dev/studies $study --wall-hours=36
 ```
 
 The initial queue is the pilot, a coarser time step, one finer case per mesh
@@ -225,12 +225,12 @@ From the repository root, run the full analysis, select the preview,
 or inspect either plan without solving:
 
 ```powershell
-julia --startup-file=no --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl --full
-julia --startup-file=no --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl --preview
-julia --startup-file=no --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl --full --dry-run
-julia --startup-file=no --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl --preview --dry-run
-julia --startup-file=no --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl --damping-target=wing --dry-run
-julia --startup-file=no --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl --damping-target=propeller
+julia --startup-file=no --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl --full
+julia --startup-file=no --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl --preview
+julia --startup-file=no --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl --full --dry-run
+julia --startup-file=no --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl --preview --dry-run
+julia --startup-file=no --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl --damping-target=wing --dry-run
+julia --startup-file=no --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl --damping-target=propeller
 ```
 
 `--full` explicitly selects the original full profile. `--dry-run` writes
@@ -244,7 +244,7 @@ run the monitored entry from the repository root. Add `--dry-run` for the plan.
 
 ```powershell
 $monitor = 'lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/run_chang_convergence_monitored.jl'
-julia --startup-file=no --compiled-modules=existing --threads=10 --project=lib/WingPropellerUVLM/studies $monitor --damping-target=wing
+julia --startup-file=no --compiled-modules=existing --threads=10 --project=lib/WingPropellerUVLM/dev/studies $monitor --damping-target=wing
 ```
 
 For REPL planning, including the entry does not run it:
@@ -392,7 +392,7 @@ span stays fixed at the selected count because it also defines the structural
 elements. Explicit mode permits a span sweep, which changes both meshes.
 
 ```powershell
-julia --startup-file=no --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl --full
+julia --startup-file=no --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl --full
 ```
 
 Full-study results go to `output/convergence_aeroelastic_explicit/`. Each case
@@ -417,7 +417,7 @@ flutter-speed convergence, repeat near the stability crossing.
 To combine the saved blade radial/chord sweeps without running simulations:
 
 ```powershell
-julia --startup-file=no --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/plot_chang_convergence_aeroelastic.jl
+julia --startup-file=no --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/plot_chang_convergence_aeroelastic.jl
 ```
 
 The plotter reads `First case/` and `Second case/` inside
@@ -454,7 +454,7 @@ Including the script defines
 running it. Focused checks for the supplied archives can be run with:
 
 ```powershell
-julia --startup-file=no --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/test/chang_aeroelastic_convergence_plots.jl
+julia --startup-file=no --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/test/chang_aeroelastic_convergence_plots.jl
 ```
 
 ### Plot wing damping with the propeller procedure
@@ -486,7 +486,7 @@ The previous drivers (`archive/`) were removed; they remain available in git
 at tag `pre-cleanup-2026-12-10`. Existing simulation output directories are
 preserved.
 
-Run package checks with `julia --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/test/runtests.jl`.
+Run package checks with `julia --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/test/runtests.jl`.
 The independent workflow tests cover planning, CT/CQ-only acceptance,
 selection provenance, rejected stale/tampered results, and explicit model configuration.
 

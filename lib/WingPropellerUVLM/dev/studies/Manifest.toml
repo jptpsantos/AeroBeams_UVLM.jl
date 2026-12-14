@@ -2,7 +2,7 @@
 
 julia_version = "1.13.3"
 manifest_format = "2.1"
-project_hash = "2a7851d67e320ab9b0bc0a63946605ed97879805"
+project_hash = "3fd35633ea95e7e76f68e980ee3eb7401fa16e5b"
 
 [[deps.AbstractFFTs]]
 deps = ["LinearAlgebra"]
@@ -1308,7 +1308,7 @@ version = "1.4.3"
 
 [[deps.WingPropellerUVLM]]
 deps = ["CCBlade", "DelimitedFiles", "FLOWMath", "Interpolations", "LinearAlgebra", "StaticArrays", "VSPGeom", "WriteVTK"]
-path = ".."
+path = "../.."
 uuid = "d8ab6598-7cb2-48ba-a737-1dba9a92fab0"
 version = "0.1.0"
 

@@ -3,7 +3,7 @@ let root = normpath(joinpath(@__DIR__,"..","..","examples"))
     root in LOAD_PATH || pushfirst!(LOAD_PATH,root)
 end
 using Plots,DelimitedFiles,ColorSchemes
-include(joinpath(@__DIR__,"..","..","studies","src","MovingBlockDamping.jl"))
+include(joinpath(@__DIR__,"..","..","examples","MovingBlockDamping.jl"))
 using .MovingBlockDamping: moving_block_metrics
 include(joinpath(@__DIR__,"PazyStabilitySweepTools.jl"))
 

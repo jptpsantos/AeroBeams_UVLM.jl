@@ -164,7 +164,7 @@ Open `run_pazy_stability_sweep.jl` and edit the settings at the top:
 - With `response_to_fit=:twist`, the time history is
   `result.tip_twist_degrees` sampled at `result.time`. The original
   `moving_block_2.jl` is preserved in `studies/reference`, and its callable
-  method is `studies/src/MovingBlockDamping.jl`.
+  method is `examples/MovingBlockDamping.jl`.
 - The moving-block calculation uses the full response and the original
   automatic block-size settings. `boundary_minimum_fit_r_squared` filters
   unreliable fits when constructing the stability boundary; it does not

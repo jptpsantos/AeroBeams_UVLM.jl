@@ -5,7 +5,7 @@ using DelimitedFiles, LinearAlgebra, Printf
 const scratch = ARGS[1]
 const package_path = realpath(pathof(WingPropellerUVLM))
 startswith(package_path,realpath(scratch)) || error("The isolated UVLM source was not loaded")
-const example = normpath(joinpath(@__DIR__,"..","..","dev","pazy"))
+const example = normpath(joinpath(@__DIR__,".."))
 include(joinpath(example,"PazyWingUVLMStaticSweep.jl"))
 const output = mkpath(joinpath(@__DIR__,"output"))
 BLAS.set_num_threads(1)

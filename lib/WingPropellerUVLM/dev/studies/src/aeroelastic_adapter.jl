@@ -1,7 +1,7 @@
 function load_model()
     if !isdefined(@__MODULE__,:Model)
         @eval module Model
-        include(joinpath(@__DIR__,"..","..","examples","chang_linear_aeroelastic","src","ChangAeroelastic.jl"))
+        include(joinpath(@__DIR__,"..","..","..","examples","chang_linear_aeroelastic","src","ChangAeroelastic.jl"))
         end
     end
     return nothing

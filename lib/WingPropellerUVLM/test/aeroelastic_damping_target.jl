@@ -1,4 +1,4 @@
-# julia --project=lib/WingPropellerUVLM/studies path/to/aeroelastic_damping_target.jl [--solver]
+# julia --project=lib/WingPropellerUVLM/dev/studies path/to/aeroelastic_damping_target.jl [--solver]
 module AeroelasticDampingTargetTests
 using Test,DelimitedFiles,TOML
 include(joinpath(@__DIR__,"..","dev","chang_linear","studies",

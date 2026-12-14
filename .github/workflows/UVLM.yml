@@ -28,7 +28,7 @@ jobs:
         run: |
           julia --project=. -e 'using Pkg; Pkg.instantiate()'
           julia --project=lib/WingPropellerUVLM -e 'using Pkg; Pkg.instantiate()'
-          julia --project=lib/WingPropellerUVLM/studies -e 'using Pkg; Pkg.instantiate()'
+          julia --project=lib/WingPropellerUVLM/dev/studies -e 'using Pkg; Pkg.instantiate()'
           julia --project=lib/WingPropellerUVLM/examples -e 'using Pkg; Pkg.instantiate()'
       - name: Standalone UVLM
         if: matrix.suite == 'uvlm'
@@ -37,7 +37,7 @@ jobs:
           julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/test/runtests.jl
       - name: Studies and damping
         if: matrix.suite == 'studies'
-        run: julia --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/studies/test/runtests.jl
+        run: julia --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/studies/test/runtests.jl
       - name: Pazy structural coupling
         if: matrix.suite == 'pazy'
         run: julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/examples/pazy_aerobeams_coupled/test/runtests.jl --full

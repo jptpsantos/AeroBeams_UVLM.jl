@@ -40,7 +40,7 @@ Document checks:
 Reproduce the full suite from the repository root after study setup:
 
 ```sh
-julia --startup-file=no --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/studies/test/runtests.jl
+julia --startup-file=no --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/studies/test/runtests.jl
 ```
 
 The authoring run used `--compiled-modules=existing` and a temporary first depot to avoid writes to the restricted global depot. [test_output.log](test_output.log) preserves the successful run; [verification.toml](verification.toml) records the final source and estimator hashes.
