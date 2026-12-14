@@ -120,9 +120,7 @@ CSVTimeHistoryPlots.plot_time_histories("input.csv";
 | `chang_case.jl` | Editable physical inputs, numerical controls, and output settings |
 | `run_chang_linear_aeroelastic.jl` | Primary partitioned aeroelastic simulation |
 | `src/` | Structural assembly, UVLM coupling/integration, trim, plotting, and output helpers |
-| `studies/` | Trim and airspeed study entry points |
-| `studies/convergence/` | Rigid-aerodynamic and gated aeroelastic convergence workflow |
-| `validation/` | Focused structural, load-transfer, and damping checks |
+| `validation/` | Case checks: structure, runner, settings, solver combinations, isolated wing |
 | `output/` | Generated results; everything except `.gitignore` is ignored |
 
 The [complete technical code walkthrough](TECHNICAL_CODE_WALKTHROUGH.md)
@@ -223,7 +221,7 @@ With more than one Julia thread (`--threads=4` or `--threads=auto`) the wake
 convection after each accepted step runs in parallel
 (`src/chang_threaded_wake.jl`). Each wake vertex keeps the serial order of its
 source contributions, so the results are bit-identical to `--threads=1`.
-`test/chang_threaded_wake.jl` and `validation/benchmark_chang_threaded_wake.jl`
+`test/chang_threaded_wake.jl` and `dev/chang_linear/validation/benchmark_chang_threaded_wake.jl`
 check this. The earlier separate fast runner (`run_chang_linear_aeroelastic_fast.jl`)
 was folded into this path; its version is available at tag `pre-cleanup-2026-12-10`.
 
@@ -268,7 +266,7 @@ symmetric = true,  # Inside the wing tuple: false disables wing image symmetry.
 
 The main solver reads this setting.
 The independent convergence workflow defines `physical.wing_symmetric` in
-`studies/convergence/chang_convergence_aerodynamic.jl`; its aeroelastic stage
+`dev/chang_linear/studies/convergence/chang_convergence_aerodynamic.jl`; its aeroelastic stage
 inherits the saved aerodynamic setting.
 The fixed-radius study reads the case file and passes the setting to its
 children. The separate factor-based aerodynamic scripts use `CHANG_AERO_WING_SYMMETRIC`
@@ -305,7 +303,7 @@ The 1 mm setting is a numerical trial, not a calibrated Chang vortex radius.
 It does not change where the solver enables finite-core induction.
 
 The windmilling and powered trim scripts inherit this setting. Override it
-with `CHANG_TRIM_CORE_RADIUS_M` (a radius or `nothing`) if needed. The existing
+with `coreRadius` at the top of each script (a radius or `nothing`). The existing
 factor-based convergence studies explicitly select `nothing` so their core
 factors remain effective. The separate speed sweep also retains its factor
 defaults; add `core_radius_m` to its `caseChanges` to give it a fixed radius.
@@ -355,27 +353,23 @@ Independent trim/convergence study grids and validation-specific inputs remain
 in their study scripts; the groups above configure the primary aeroelastic
 runner.
 
-## Studies
+## Studies, investigations and plots
 
-| Task | Entry point |
-|:--|:--|
-| Zero-torque windmilling trim | `studies/run_chang_windmilling_trim.jl` |
-| Powered thrust trim | `studies/run_chang_thrusting_trim.jl` |
-| Airspeed stability sweep | `studies/run_chang_speed_sweep.jl` |
-| UVLM and damping convergence | [`studies/convergence/README.md`](studies/convergence/README.md) |
-
-For example:
+Trim and airspeed studies, the UVLM and damping convergence workflow, the
+load-transfer and pylon-frequency investigations, and the plots of saved
+histories are in [`dev/chang_linear`](../../dev/chang_linear/README.md). They
+include this case's `src/` without changing it. For example:
 
 ```powershell
-julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/studies/run_chang_windmilling_trim.jl
+julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/dev/chang_linear/studies/run_chang_windmilling_trim.jl
 ```
 
 The independent convergence workflow uses two entry files under
-`studies/convergence/`: `chang_convergence_aerodynamic.jl` defines its own
-inputs and checks CT/CQ; `chang_convergence_aeroelastic.jl` reads its verified
-selection and checks damping. Neither reads `chang_case.jl`. The older
-convergence scripts and notes (`studies/convergence/archive/`) were removed;
-they remain available in git at tag `pre-cleanup-2026-12-10`.
+`dev/chang_linear/studies/convergence/`: `chang_convergence_aerodynamic.jl`
+defines its own inputs and checks CT/CQ; `chang_convergence_aeroelastic.jl`
+reads its verified selection and checks damping. Neither reads `chang_case.jl`.
+The older convergence scripts and notes were removed; they remain available in
+git at tag `pre-cleanup-2026-12-10`.
 
 ## Validation
 
@@ -401,22 +395,22 @@ order. Propeller wrenches use the interpolated attachment angles before their
 generalized moments are distributed to wing nodes. `simulation.propeller_moment_projection`
 selects only the propeller pitch/yaw modal projection.
 
-`validation/audit_chang_virtual_work.jl` asserts work-conjugate load transfer for
+`dev/chang_linear/validation/audit_chang_virtual_work.jl` asserts work-conjugate load transfer for
 all wing coordinates at the reference, uniformly rotated, and nonuniformly
 deformed states. It also checks all propeller modal coordinates when their
 projection is `exact_virtual_work`. The extended
-`validation/investigate_chang_wing_moment_transfer.jl` checks eleven deformation
+`dev/chang_linear/validation/investigate_chang_wing_moment_transfer.jl` checks eleven deformation
 scenarios at three finite-difference step sizes; the
-[moment-transfer review](validation/WING_MOMENT_TRANSFER_REVIEW.md) gives the
-derivation. `validation/conservative_lumped_modal/` retains the evidence for
+[moment-transfer review](../../dev/chang_linear/validation/WING_MOMENT_TRANSFER_REVIEW.md) gives the
+derivation. `dev/chang_linear/validation/conservative_lumped_modal/` retains the evidence for
 the spatial-inertia remap used by the production model.
 
 The wing DOF `theta_chord` is the physical right-hand rotation about the chord
 axis. With `w` pointing down this gives `dw/dy = -theta_chord`. Before 2026-12-09
 the beam element used `+dw/dy`, which bent the wing the wrong way under moments
-about the chord axis such as the shaft torque. [THETA_CHORD_SIGN_FIX.md](THETA_CHORD_SIGN_FIX.md)
+about the chord axis such as the shaft torque. [THETA_CHORD_SIGN_FIX.md](../../dev/chang_linear/THETA_CHORD_SIGN_FIX.md)
 documents the fix, the legacy copies, and a before/after comparison
-(`validation/compare_theta_chord_fix.jl`).
+(`dev/chang_linear/validation/compare_theta_chord_fix.jl`).
 
 `VALIDATION_PASSED=true` means a requested time march completed with finite
 states and converged partitioned steps. It is a runtime integrity check, not by

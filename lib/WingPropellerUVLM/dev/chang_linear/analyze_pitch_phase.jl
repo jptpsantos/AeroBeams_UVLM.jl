@@ -217,7 +217,7 @@ function identify_pitch_mode(time,wing,propeller;
         time=time[indices],signals=values,coefficients,prediction)
 end
 
-function run_pitch_reviewer_analysis(; output_directory=joinpath(@__DIR__,"output","multi_prop","pitch_phase_analysis","reviewer_response"))
+function run_pitch_reviewer_analysis(; output_directory=joinpath(@__DIR__,"..","..","examples","chang_linear_aeroelastic","output","multi_prop","pitch_phase_analysis","reviewer_response"))
     load_pitch_plots()
     return Base.invokelatest(write_pitch_reviewer_analysis,output_directory)
 end
@@ -225,7 +225,7 @@ end
 function write_pitch_reviewer_analysis(output_directory)
     cases = [
         # Airspeed supplied by the author; the original TXT has no speed metadata.
-        (label="V = 83 m/s",path=joinpath(@__DIR__,"output","multi_prop","single_propeller_history.txt"),summary=nothing)
+        (label="V = 83 m/s",path=joinpath(@__DIR__,"..","..","examples","chang_linear_aeroelastic","output","multi_prop","single_propeller_history.txt"),summary=nothing)
     ]
     histories = [read_pitch_history(case.path) for case in cases]
     modes = [identify_pitch_mode(history.time,history.wing,history.pylon) for history in histories]
@@ -303,7 +303,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
     if !isempty(ARGS) && ARGS[1] == "--reviewer"
         run_pitch_reviewer_analysis()
     else
-        default_path = joinpath(@__DIR__,"output","multi_prop","single_propeller_history.txt")
+        default_path = joinpath(@__DIR__,"..","..","examples","chang_linear_aeroelastic","output","multi_prop","single_propeller_history.txt")
         path = length(ARGS) >= 1 ? ARGS[1] : default_path
         start_time = length(ARGS) >= 2 ? parse(Float64,ARGS[2]) : 3.0
         end_time = length(ARGS) >= 3 ? parse(Float64,ARGS[3]) : 4.9

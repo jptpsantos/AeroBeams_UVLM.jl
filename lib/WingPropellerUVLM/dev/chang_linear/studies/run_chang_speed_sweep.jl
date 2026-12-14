@@ -292,7 +292,7 @@ end
 
 """Script run by the child Julia process of one speed."""
 function case_script(speed,output_directory,output_label,endTime,hardAngle)
-    module_path = joinpath(SWEEP_EXAMPLE_DIR,"src","ChangAeroelastic.jl")
+    module_path = joinpath(SWEEP_PACKAGE_DIR,"examples","chang_linear_aeroelastic","src","ChangAeroelastic.jl")
     defaults = isnothing(placement) ? "chang_case_defaults()" :
                "chang_case_defaults(; placement=$(repr(placement)))"
     return """

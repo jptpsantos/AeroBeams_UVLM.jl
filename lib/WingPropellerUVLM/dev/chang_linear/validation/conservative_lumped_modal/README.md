@@ -12,13 +12,13 @@ block positive definite.
 From the repository root, regenerate the comparison tables and report with:
 
 ```powershell
-julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/validation/conservative_lumped_modal/run_modal_comparison.jl
+julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/dev/chang_linear/validation/conservative_lumped_modal/run_modal_comparison.jl
 ```
 
 Run its focused regression tests with:
 
 ```powershell
-julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/validation/conservative_lumped_modal/runtests.jl
+julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/dev/chang_linear/validation/conservative_lumped_modal/runtests.jl
 ```
 
 `output/` retains only the compact reference tables and report used to justify

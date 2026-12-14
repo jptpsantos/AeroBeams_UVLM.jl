@@ -116,7 +116,7 @@ lib/WingPropellerUVLM/
   examples/prescribed_wing.jl
   examples/chang_linear_aeroelastic/run_chang_linear_aeroelastic.jl
   examples/chang_linear_aeroelastic/chang_case.jl
-  examples/chang_linear_aeroelastic/studies/convergence/
+  dev/chang_linear/studies/convergence/
     chang_convergence_aerodynamic.jl
     chang_convergence_aeroelastic.jl
     src/                          # legacy include forwarding files
@@ -407,7 +407,7 @@ return snake\_case NamedTuples for existing scripts.
 
 \begin{lstlisting}
 import WingPropellerUVLMStudies as Studies
-include("lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/studies/convergence/chang_convergence_aerodynamic.jl")
+include("lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aerodynamic.jl")
 base = ChangConvergenceAerodynamic.create_study()
 study = Studies.create_AerodynamicConvergenceStudy(base.settings;
     dryRun=true, makePlots=false,
@@ -462,7 +462,7 @@ an unverified hand-written file is not an equivalent input.
 
 \begin{lstlisting}
 import WingPropellerUVLMStudies as Studies
-include("lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/studies/convergence/chang_convergence_aeroelastic.jl")
+include("lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl")
 base = ChangConvergenceAeroelastic.create_study()
 study = Studies.create_AeroelasticConvergenceStudy(base.settings;
     selectionFile="output/my_aerodynamic_run/aerodynamic_selection.toml",
@@ -772,7 +772,7 @@ end
 
 \end{lstlisting}
 \subsection{\texorpdfstring{\code{chang_convergence_aerodynamic.jl}}{chang convergence aerodynamic.jl}}
-\code{lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/studies/convergence/chang_convergence_aerodynamic.jl}
+\code{lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aerodynamic.jl}
 \begin{lstlisting}
 # Aerodynamic convergence. Edit camelCase settings in create_study().
 # Including this file defines the entry only. Use the studies project in the REPL.
@@ -862,7 +862,7 @@ end
 
 \end{lstlisting}
 \subsection{\texorpdfstring{\code{chang_convergence_aeroelastic.jl}}{chang convergence aeroelastic.jl}}
-\code{lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/studies/convergence/chang_convergence_aeroelastic.jl}
+\code{lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl}
 \begin{lstlisting}
 # Aeroelastic convergence. Edit camelCase settings in create_study().
 # Including this file defines the entry only. Use the studies project in the REPL.

@@ -1,11 +1,11 @@
 # Bounded synthetic-wake benchmark of the threaded wake commit. From the repository root:
-# julia --threads=4 --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/validation/benchmark_chang_threaded_wake.jl
+# julia --threads=4 --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/dev/chang_linear/validation/benchmark_chang_threaded_wake.jl
 # Never launches a full simulation; asserts exact equality with the serial backend.
 module ChangThreadedWakeBenchmark
 
 using LinearAlgebra,StaticArrays,Printf,Statistics
 import WingPropellerUVLM as W
-include(joinpath(@__DIR__,"..","src","ChangAeroelastic.jl"))
+include(joinpath(@__DIR__,"..","..","..","examples","chang_linear_aeroelastic","src","ChangAeroelastic.jl"))
 const C = ChangAeroelastic
 
 function populate_wakes!(model,workspace)

@@ -7,7 +7,7 @@
 const INVESTIGATION_DIR = joinpath(@__DIR__,"..","output","wing_moment_investigation")
 mkpath(INVESTIGATION_DIR)
 pushfirst!(DEPOT_PATH,abspath(joinpath(INVESTIGATION_DIR,"depot")))
-include(joinpath(@__DIR__,"..","src","ChangAeroelastic.jl"))
+include(joinpath(@__DIR__,"..","..","..","examples","chang_linear_aeroelastic","src","ChangAeroelastic.jl"))
 using .ChangAeroelastic
 auditSettings = override_settings(chang_case_defaults();
     simulation=(; freestream_speed_mps=84.0,interaction_on=true,end_time_s=0.01,

@@ -6,7 +6,7 @@ if !isinteractive() && "--differences" in ARGS
     # Use the native PNG workstation for reliable serif-label measurements.
     get!(ENV,"GKSwstype","140")
 end
-plottingProject = normpath(joinpath(@__DIR__,"..","..",".."))
+plottingProject = normpath(joinpath(@__DIR__,"..","..","..","..","examples"))
 if Base.active_project() != joinpath(plottingProject,"Project.toml")
     import Pkg
     Pkg.activate(plottingProject)

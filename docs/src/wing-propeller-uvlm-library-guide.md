@@ -526,7 +526,7 @@ reassembling these arrays in an input file.
 | `examples/chang_linear_aeroelastic/src/chang_simulation.jl` | Runtime options, coupled time marching, trim subtraction, accepted-wake commit, animation capture, and safety checks. |
 | `examples/chang_linear_aeroelastic/src/chang_postprocessing.jl` | CSV/summary output, validation flags, history extraction, and optional plotting. |
 | `examples/chang_linear_aeroelastic/src/chang_animation.jl` | Opt-in accepted-state recorder and 3-D GIF renderer. |
-| `examples/chang_linear_aeroelastic/studies/` | Trim, airspeed, and two-stage convergence entry points. |
+| `dev/chang_linear/studies/` | Trim, airspeed, and two-stage convergence entry points. |
 | `examples/chang_linear_aeroelastic/validation/` | Structural, virtual-work, force-model, damping, inertia-remap, and four-combination solver checks. |
 
 `Project.toml` defines package dependencies and compatibility. `test/runtests.jl`

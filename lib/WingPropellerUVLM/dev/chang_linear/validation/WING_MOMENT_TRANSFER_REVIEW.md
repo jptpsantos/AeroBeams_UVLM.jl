@@ -65,7 +65,7 @@ Relevant sources:
 
 - [Wing geometry](../../../src/wing_propeller/GridUtilities.jl), line 86:
   Rz(theta_z) Rx(theta_x) Ry(theta_y).
-- [Chang geometry/load adapter](../src/chang_uvlm_coupling.jl):
+- [Chang geometry/load adapter](../../../examples/chang_linear_aeroelastic/src/chang_uvlm_coupling.jl):
   update_aero_geometry_for_state!, chang_wing_generalized_moment, and
   assemble_structural_aero_load!.
 - [Paired force application points](../../../src/backend/nearfield.jl),
@@ -214,7 +214,7 @@ records the completed run.
 [Investigation script](investigate_chang_wing_moment_transfer.jl)
 
 ```powershell
-julia --startup-file=no --compiled-modules=existing --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/validation/investigate_chang_wing_moment_transfer.jl
+julia --startup-file=no --compiled-modules=existing --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/dev/chang_linear/validation/investigate_chang_wing_moment_transfer.jl
 ```
 
 The script calls the ordinary audit, compares the production mapping to

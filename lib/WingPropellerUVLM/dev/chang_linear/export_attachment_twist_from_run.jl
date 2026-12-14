@@ -3,7 +3,7 @@
 using DelimitedFiles
 
 function export_matching_attachment_history(chang_run;
-    source=joinpath(@__DIR__,"output","multi_prop","single_propeller_history.txt"),
+    source=joinpath(@__DIR__,"..","..","examples","chang_linear_aeroelastic","output","multi_prop","single_propeller_history.txt"),
     destination=joinpath(dirname(source),"single_propeller_history_with_attachment.txt"))
     lines=readlines(source)
     header=findfirst(line -> startswith(strip(line),"time_s\t"),lines)

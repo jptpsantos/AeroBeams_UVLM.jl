@@ -169,7 +169,7 @@ reduced by the production load operators and solved statically with each support
   rotation. With that element, the linear tip bending differed by 14.5% in this test, all of
   it from the shaft-torque term. The element was corrected on 2026-12-09 to
   `dw/dy = -theta_chord`; see
-  [THETA_CHORD_SIGN_FIX.md](../../chang_linear_aeroelastic/THETA_CHORD_SIGN_FIX.md). Legacy
+  [THETA_CHORD_SIGN_FIX.md](../../../dev/chang_linear/THETA_CHORD_SIGN_FIX.md). Legacy
   copies of the changed files are kept. The comparisons above use the corrected element
   (and the corrected frozen copy in `src/reference`).
 

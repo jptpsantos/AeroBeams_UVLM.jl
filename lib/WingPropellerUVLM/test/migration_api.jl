@@ -1,7 +1,7 @@
 using Test
 @testset "Canonical convergence settings and dry run" begin
     import WingPropellerUVLMStudies as Studies
-    entries = joinpath(@__DIR__,"..","examples","chang_linear_aeroelastic","studies","convergence")
+    entries = joinpath(@__DIR__,"..","dev","chang_linear","studies","convergence")
     scope = Module(:MigratedEntryTests)
     Base.include(scope,joinpath(entries,"chang_convergence_aerodynamic.jl"))
     Base.include(scope,joinpath(entries,"chang_convergence_aeroelastic.jl"))
@@ -11,7 +11,7 @@ using Test
     @test Studies.legacy_settings(a) == scope.ChangConvergenceAerodynamic.aerodynamic_study()
     @test Studies.canonical_settings(Studies.legacy_settings(a)) == Studies.study_settings(a)
     @test Studies.canonical_settings(Studies.legacy_settings(e)) == Studies.study_settings(e)
-    Base.include(scope,joinpath(entries,"..","..","chang_case.jl"))
+    Base.include(scope,joinpath(@__DIR__,"..","examples","chang_linear_aeroelastic","chang_case.jl"))
     @test Studies.legacy_case_settings(Studies.canonical_settings(scope.chang_case_defaults())) ==
           scope.chang_case_defaults()
     @test_throws ArgumentError Studies.canonical_settings((; speed_mps=65.0,airspeed=85.0))

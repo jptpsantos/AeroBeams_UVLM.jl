@@ -1,62 +1,89 @@
 # Powered trim for the isolated rigid Chang propeller.
 # RPM is varied until the selected near-field model reaches a target thrust.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/dev/chang_linear/studies/run_chang_thrusting_trim.jl
+#
+# A parameter left as nothing takes the value of chang_case.jl.
 
 import Pkg
 const EXAMPLE_DIR = normpath(joinpath(@__DIR__,".."))
+const CASE_DIR = normpath(joinpath(EXAMPLE_DIR,"..","..","examples","chang_linear_aeroelastic"))
 Pkg.activate(normpath(joinpath(EXAMPLE_DIR,"..","..")))
 
 using DelimitedFiles
 using Printf
 using WingPropellerUVLM
 
-include(joinpath(EXAMPLE_DIR,"src","ChangAeroelastic.jl"))
+include(joinpath(CASE_DIR,"src","ChangAeroelastic.jl"))
 using .ChangAeroelastic: load_chang_configuration
 config = load_chang_configuration()
-include(joinpath(EXAMPLE_DIR,"src","chang_propeller_trim.jl"))
+include(joinpath(CASE_DIR,"src","chang_propeller_trim.jl"))
 
-env_float(name,default) = parse(Float64,get(ENV,name,string(default)))
-env_int(name,default) = parse(Int,get(ENV,name,string(default)))
-env_symbol(name,default) = Symbol(lowercase(strip(get(ENV,name,string(default)))))
+# Required powered operating condition
+targetThrust = 650.0 # N
 
-# The required powered operating condition. It can still be overridden from
-# the environment when another target is needed.
-target_thrust_n = env_float("CHANG_TRIM_TARGET_THRUST_N",650.0)
+# Flow condition
+flowSpeed = nothing # m/s; nothing: the case-file trim speed
+airDensity = 1.225 # kg/m^3
+angleOfAttack = nothing # deg
+sideslip = nothing # deg
 
+# Propeller discretization and blade angle
+radialPanels = nothing
+chordwisePanels = nothing
+collectivePitchOffset = 0.0 # deg; zero keeps the Chang twist distribution
+
+# Time stepping and wake
+azimuthStep = nothing # deg
+simulatedRevolutions = 4
+averagedRevolutions = 1
+retainedWakeRevolutions = 3
+wakeRelaxation = 0.1
+
+# Finite core: a radius in m, or nothing for the span/chord fractions below
+coreRadius = config.aerodynamic.core_radius_m
+coreSpanFraction = 0.5
+coreChordFraction = 0.3
+nearFieldForceModel = nothing
+
+# RPM search (nothing: case-file RPM; bracket as fractions of it)
+initialRPM = nothing
+rpmBracketFactors = (0.85,1.50)
+torqueTolerance = 0.25 # N m
+thrustTolerance = 1.0 # N
+rpmTolerance = 0.25
+maximumIterations = 8
+
+outputDirectory = joinpath(EXAMPLE_DIR,"output","chang_thrusting_trim")
+
+target_thrust_n = targetThrust
+caseRPM = config.propeller.rotation_rpm
 options = ChangWindmillingTrimOptions(
-    flow_speed_mps=env_float("CHANG_TRIM_SPEED_MPS",config.propeller.trim_speed_mps),
-    air_density_kgpm3=env_float("CHANG_TRIM_AIR_DENSITY",1.225),
-    angle_of_attack_deg=env_float("CHANG_TRIM_ALPHA_DEG",config.simulation.angle_of_attack_deg),
-    sideslip_deg=env_float("CHANG_TRIM_BETA_DEG",config.simulation.sideslip_deg),
+    flow_speed_mps=something(flowSpeed,config.propeller.trim_speed_mps),
+    air_density_kgpm3=airDensity,
+    angle_of_attack_deg=something(angleOfAttack,config.simulation.angle_of_attack_deg),
+    sideslip_deg=something(sideslip,config.simulation.sideslip_deg),
     propeller_radius_m=config.propeller.radius_m,
     propeller_chord_m=config.propeller.chord_m,
     blade_count=config.propeller.blades,
-    radial_panels=env_int("CHANG_TRIM_RADIAL_PANELS",config.propeller.radial_panels),
-    chordwise_panels=env_int("CHANG_TRIM_CHORDWISE_PANELS",config.propeller.chordwise_panels),
-    # Zero uses the Chang twist distribution without changing its blade angle.
-    collective_pitch_offset_deg=env_float("CHANG_TRIM_COLLECTIVE_OFFSET_DEG",0.0),
-    azimuth_step_deg=env_float("CHANG_TRIM_AZIMUTH_STEP_DEG",config.simulation.azimuth_step_deg),
-    simulated_revolutions=env_int("CHANG_TRIM_SIMULATED_REVOLUTIONS",4),
-    averaged_revolutions=env_int("CHANG_TRIM_AVERAGED_REVOLUTIONS",1),
-    retained_wake_revolutions=env_int("CHANG_TRIM_RETAINED_WAKE_REVOLUTIONS",3),
-    wake_relaxation=env_float("CHANG_TRIM_WAKE_RELAXATION",0.1),
-    core_radius_m=ChangAeroelastic.environment_optional_number(
-        Float64,"CHANG_TRIM_CORE_RADIUS_M",config.aerodynamic.core_radius_m
-    ),
-    vortex_core_span_fraction=env_float("CHANG_TRIM_FCORE_SPAN_FACTOR",0.5),
-    vortex_core_chord_fraction=env_float("CHANG_TRIM_FCORE_CHORD_FACTOR",0.3),
-    near_field_force_model=env_symbol(
-        "CHANG_TRIM_NEAR_FIELD_FORCE_MODEL",
-        config.simulation.near_field_force_model
-    ),
-    initial_rpm=env_float("CHANG_TRIM_INITIAL_RPM",config.propeller.rotation_rpm),
-    rpm_bracket=(
-        env_float("CHANG_TRIM_MIN_RPM",0.85 * config.propeller.rotation_rpm),
-        env_float("CHANG_TRIM_MAX_RPM",1.50 * config.propeller.rotation_rpm)
-    ),
-    torque_tolerance_nm=env_float("CHANG_TRIM_TORQUE_TOLERANCE_NM",0.25),
-    thrust_tolerance_n=env_float("CHANG_TRIM_THRUST_TOLERANCE_N",1.0),
-    rpm_tolerance=env_float("CHANG_TRIM_RPM_TOLERANCE",0.25),
-    maximum_root_iterations=env_int("CHANG_TRIM_MAX_ITERATIONS",8)
+    radial_panels=something(radialPanels,config.propeller.radial_panels),
+    chordwise_panels=something(chordwisePanels,config.propeller.chordwise_panels),
+    collective_pitch_offset_deg=collectivePitchOffset,
+    azimuth_step_deg=something(azimuthStep,config.simulation.azimuth_step_deg),
+    simulated_revolutions=simulatedRevolutions,
+    averaged_revolutions=averagedRevolutions,
+    retained_wake_revolutions=retainedWakeRevolutions,
+    wake_relaxation=wakeRelaxation,
+    core_radius_m=coreRadius,
+    vortex_core_span_fraction=coreSpanFraction,
+    vortex_core_chord_fraction=coreChordFraction,
+    near_field_force_model=something(nearFieldForceModel,config.simulation.near_field_force_model),
+    initial_rpm=something(initialRPM,caseRPM),
+    rpm_bracket=rpmBracketFactors .* caseRPM,
+    torque_tolerance_nm=torqueTolerance,
+    thrust_tolerance_n=thrustTolerance,
+    rpm_tolerance=rpmTolerance,
+    maximum_root_iterations=maximumIterations
 )
 
 println("Chang powered thrust trim")
@@ -83,11 +110,7 @@ trim_solution = trim_chang_thrusting_rpm(
 trim = trim_solution.trim
 model_label = string(options.near_field_force_model)
 
-output_directory = normpath(get(
-    ENV,
-    "CHANG_TRIM_OUTPUT_DIR",
-    joinpath(EXAMPLE_DIR,"output","chang_thrusting_trim")
-))
+output_directory = normpath(outputDirectory)
 mkpath(output_directory)
 
 evaluation_path = joinpath(

@@ -2,7 +2,7 @@
 # Append timestep, core, or sweep to run a stage. With no argument, preview the cases.
 using LinearAlgebra, Statistics, Dates
 
-include(joinpath(@__DIR__,"..","src","ChangAeroelastic.jl"))
+include(joinpath(@__DIR__,"..","..","..","examples","chang_linear_aeroelastic","src","ChangAeroelastic.jl"))
 using .ChangAeroelastic
 using .ChangAeroelastic: export_chang_organized_history
 

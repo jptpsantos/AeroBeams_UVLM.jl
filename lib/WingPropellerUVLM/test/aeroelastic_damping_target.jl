@@ -1,7 +1,7 @@
 # julia --project=lib/WingPropellerUVLM/studies path/to/aeroelastic_damping_target.jl [--solver]
 module AeroelasticDampingTargetTests
 using Test,DelimitedFiles,TOML
-include(joinpath(@__DIR__,"..","examples","chang_linear_aeroelastic","studies",
+include(joinpath(@__DIR__,"..","dev","chang_linear","studies",
     "convergence","chang_convergence_aeroelastic.jl"))
 const E = ChangConvergenceAeroelastic
 const S = E.WingPropellerUVLMStudies

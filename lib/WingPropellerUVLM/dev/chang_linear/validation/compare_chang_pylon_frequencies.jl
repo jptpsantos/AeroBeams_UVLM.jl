@@ -1,6 +1,6 @@
 # Compare the two reduced pylon representations with Chang et al. (2024).
 # Run from the repository root:
-# julia --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/validation/compare_chang_pylon_frequencies.jl
+# julia --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/dev/chang_linear/validation/compare_chang_pylon_frequencies.jl
 module ChangPylonFrequencyComparison
 
 using LinearAlgebra,Printf
@@ -8,7 +8,7 @@ get!(ENV,"GKSwstype","100")
 using Plots
 
 const EXAMPLE_DIR = normpath(joinpath(@__DIR__,".."))
-include(joinpath(EXAMPLE_DIR,"src","ChangAeroelastic.jl"))
+include(joinpath(EXAMPLE_DIR,"..","..","examples","chang_linear_aeroelastic","src","ChangAeroelastic.jl"))
 using .ChangAeroelastic
 
 const OUTPUT_DIR = joinpath(EXAMPLE_DIR,"output","validation","chang_pylon_comparison")
@@ -305,7 +305,7 @@ function main()
         )
         println(
             io,
-            "All computed spectra and dominant-family fractions are saved in full_nonspinning_spectra.csv. Settings are saved in model_settings.csv. Reproduce from the repository root:\n\n```powershell\njulia --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/validation/compare_chang_pylon_frequencies.jl\n```\n"
+            "All computed spectra and dominant-family fractions are saved in full_nonspinning_spectra.csv. Settings are saved in model_settings.csv. Reproduce from the repository root:\n\n```powershell\njulia --project=lib/WingPropellerUVLM/studies lib/WingPropellerUVLM/dev/chang_linear/validation/compare_chang_pylon_frequencies.jl\n```\n"
         )
     end
     for data in metadata

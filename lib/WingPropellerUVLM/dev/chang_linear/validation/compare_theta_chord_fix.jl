@@ -10,7 +10,7 @@ using DelimitedFiles
 using Printf
 using LinearAlgebra
 # Plots lives in the examples environment; the library project keeps it optional.
-push!(LOAD_PATH,normpath(joinpath(@__DIR__,"..","..")))
+push!(LOAD_PATH,normpath(joinpath(@__DIR__,"..","..","..","examples")))
 using Plots
 pop!(LOAD_PATH)
 

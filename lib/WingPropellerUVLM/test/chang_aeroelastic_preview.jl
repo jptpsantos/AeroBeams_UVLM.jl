@@ -1,7 +1,7 @@
 module ChangAeroelasticPreviewTests
 using Test,TOML,DelimitedFiles
 
-const ENTRY = joinpath(@__DIR__,"..","examples","chang_linear_aeroelastic",
+const ENTRY = joinpath(@__DIR__,"..","dev","chang_linear",
     "studies","convergence","chang_convergence_aeroelastic.jl")
 # Including the interactive entry must only define the study API.
 include(ENTRY)

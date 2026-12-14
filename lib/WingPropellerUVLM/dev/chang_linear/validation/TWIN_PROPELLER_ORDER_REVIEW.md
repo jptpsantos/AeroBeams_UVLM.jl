@@ -166,7 +166,7 @@ the saved history to that particular edit.
 ## Reproduction and remaining evidence needed
 
 ```powershell
-julia --startup-file=no --compiled-modules=existing --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/validation/investigate_twin_propeller_order.jl
+julia --startup-file=no --compiled-modules=existing --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/dev/chang_linear/validation/investigate_twin_propeller_order.jl
 ```
 
 The audit builds current defaults with environment overrides disabled and reads

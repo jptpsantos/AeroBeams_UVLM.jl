@@ -4,7 +4,7 @@
 
 const EXAMPLE_DIR = normpath(joinpath(@__DIR__,".."))
 if !isdefined(@__MODULE__,:ChangAeroelastic)
-    include(joinpath(EXAMPLE_DIR,"src","ChangAeroelastic.jl"))
+    include(joinpath(EXAMPLE_DIR,"..","..","examples","chang_linear_aeroelastic","src","ChangAeroelastic.jl"))
 end
 using .ChangAeroelastic
 

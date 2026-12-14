@@ -2,7 +2,7 @@
 # implementation at exactly the same final aeroelastic state.
 
 const EXAMPLE_DIR = normpath(joinpath(@__DIR__,".."))
-include(joinpath(EXAMPLE_DIR,"src","ChangAeroelastic.jl"))
+include(joinpath(EXAMPLE_DIR,"..","..","examples","chang_linear_aeroelastic","src","ChangAeroelastic.jl"))
 using .ChangAeroelastic
 
 # Short, coarse case

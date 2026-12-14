@@ -3,7 +3,7 @@
 module ChangAeroelasticConvergencePlotTests
 using Test,DelimitedFiles,TOML
 
-const EXAMPLE = normpath(joinpath(@__DIR__,"..","examples","chang_linear_aeroelastic"))
+const EXAMPLE = normpath(joinpath(@__DIR__,"..","dev","chang_linear"))
 include(joinpath(EXAMPLE,"studies","convergence","plot_chang_convergence_aeroelastic.jl"))
 const P = ChangConvergenceAeroelasticPlots
 const ARCHIVES = joinpath(EXAMPLE,"output","convergence_aeroelastic_explicit")

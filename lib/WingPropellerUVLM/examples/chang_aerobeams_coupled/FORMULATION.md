@@ -848,7 +848,7 @@ So the propeller loads act on every wing deformation:
 This is the same rule as the linear model (`assemble_structural_aero_load!`).
 `validation/check_propeller_wing_loads.jl` found a sign inconsistency in the linear
 beam element, which was corrected on 2026-12-09
-(`chang_linear_aeroelastic/THETA_CHORD_SIGN_FIX.md`). Before that date, the
+(`dev/chang_linear/THETA_CHORD_SIGN_FIX.md`). Before that date, the
 out-of-plane Hermite row of the element used the slope
 $\theta_{\text{chord}}=dw/dy=-\phi_{e_2}$. The nodal mass blocks, the load projection
 (`chang_wing_generalized_moment` projects $+M_x$) and the geometry

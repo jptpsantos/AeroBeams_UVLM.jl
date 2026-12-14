@@ -1,6 +1,6 @@
 module IndependentConvergenceTests
 using Test,DelimitedFiles,TOML
-const ROOT = joinpath(@__DIR__,"..","examples","chang_linear_aeroelastic","studies","convergence")
+const ROOT = joinpath(@__DIR__,"..","dev","chang_linear","studies","convergence")
 # Load definitions even if the interactive entry's execution guard is disabled.
 Base.include(ex -> ex == :(ChangConvergenceAerodynamic.main()) ? nothing : ex,
     @__MODULE__,joinpath(ROOT,"chang_convergence_aerodynamic.jl"))

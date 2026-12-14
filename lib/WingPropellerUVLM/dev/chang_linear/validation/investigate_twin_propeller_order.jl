@@ -3,7 +3,7 @@
 using LinearAlgebra,DelimitedFiles,Statistics,StaticArrays
 using WingPropellerUVLM: imperial_nodal_forces,imperial_nodal_positions
 const EXAMPLE = normpath(joinpath(@__DIR__,".."))
-include(joinpath(EXAMPLE,"src","ChangAeroelastic.jl"))
+include(joinpath(EXAMPLE,"..","..","examples","chang_linear_aeroelastic","src","ChangAeroelastic.jl"))
 using .ChangAeroelastic
 BLAS.set_num_threads(1)
 
