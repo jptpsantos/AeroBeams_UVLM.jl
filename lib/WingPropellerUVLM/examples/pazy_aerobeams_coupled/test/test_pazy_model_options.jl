@@ -138,7 +138,7 @@ if "--dynamic" in ARGS
         end
         if "--animations" in ARGS
             include(joinpath(@__DIR__,"..","PazyWingUVLMVisualization.jl"))
-            directory = mktempdir(joinpath(REPOSITORY_ROOT,"tmp"); cleanup=false)
+            directory = mktempdir(; cleanup=false)
             serialize(joinpath(directory,"swept_rod_result.jls"),lastResult)
             println("Swept-rod animation previews: $directory")
             @test isfile(save_structural_animation(lastResult;

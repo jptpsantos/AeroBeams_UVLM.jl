@@ -1,7 +1,7 @@
 # Run with the repository's examples project in a separate Julia process.
 using AeroBeams, DelimitedFiles, LinearAlgebra, Printf
 
-const example = normpath(joinpath(@__DIR__,"..","..","examples","pazy_aerobeams_coupled"))
+const example = normpath(joinpath(@__DIR__,"..","..","dev","pazy"))
 const output = mkpath(joinpath(@__DIR__,"output"))
 const pitch = deg2rad(1.0)
 const profile_type = Symbol("FixedExponential-99999")
