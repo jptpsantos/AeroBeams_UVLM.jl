@@ -99,6 +99,6 @@ function Convergence.damping_result(history,s::MovingBlockStudy,p)
 end
 
 # The previously documented nested entry now uses the same operating-point and
-# moving-block path as main(). Specialize on study settings without overwriting
+# moving-block path as run_study(). Specialize on study settings without overwriting
 # the generic backend implementation.
 Convergence.run_aeroelastic(s::NamedTuple) = run_aeroelastic(s)

@@ -1,10 +1,14 @@
 const PAZY_EXAMPLE_DIR = normpath(joinpath(@__DIR__,".."))
 
 # Render a short preview from a saved result, without rerunning the simulation.
-# Usage: julia --project=. verify_pazy_structural_animation.jl path/to/result.jls
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/examples/pazy_aerobeams_coupled/validation/verify_pazy_structural_animation.jl
 using Serialization,Test
 include(joinpath(PAZY_EXAMPLE_DIR,"PazyWingUVLMCoupling.jl"))
 include(joinpath(PAZY_EXAMPLE_DIR,"PazyWingUVLMVisualization.jl"))
+
+# Saved result (.jls) to render
+resultFile = nothing # Set to a serialized Pazy result.
 
 function verify_animation(result)
     # Work on a copy: preserve the stored solution and its full frame history.
@@ -42,5 +46,6 @@ function verify_animation(result)
     println("Preview only (first/last stored states), not a new simulation: ",folder)
 end
 
-data = deserialize(only(ARGS))
+isnothing(resultFile) && error("Set resultFile to a serialized Pazy result (.jls)")
+data = deserialize(resultFile)
 Base.invokelatest(verify_animation,data)

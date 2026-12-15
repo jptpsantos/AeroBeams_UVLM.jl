@@ -1,8 +1,7 @@
 # Plot saved CSV time histories without loading or running the aeroelastic model.
-# From the repository root:
-#   julia --project=. lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/plot_time_histories_csv.jl
-#   julia --project=. lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/plot_time_histories_csv.jl "input.csv" "output.pdf"
-# Edit the settings below, or pass CSV/output paths on the command line.
+# Run from the repository root with
+# julia --project=. lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/plot_time_histories_csv.jl
+# Edit the settings below.
 module CSVTimeHistoryPlots
 
 # Use GR without opening a window. Set this to true to display after saving.
@@ -13,8 +12,7 @@ using DelimitedFiles
 using Plots
 
 # ------------------------- INPUT AND OUTPUT -------------------------
-# The default input is relative to this script; command-line paths are relative
-# to the current working directory. Absolute paths work in both cases.
+# The default input is relative to this script. Absolute paths also work.
 # For an edited Windows path, use raw"C:\Users\Acer\Documents\history.csv" or /.
 const INPUT_CSV = joinpath(@__DIR__,"output","isolated_wing","V90",
     "chang_isolated_wing_uvlm_history.csv")
@@ -201,21 +199,9 @@ function plot_time_histories(csv_path::AbstractString=INPUT_CSV;
     return (; figure,path=target)
 end
 
-function main(args=ARGS)
-    if args in (["--help"],["-h"])
-        println("Usage: julia --project=. plot_time_histories_csv.jl [input.csv] [output.pdf]")
-        println("No arguments: use editable settings in this script.")
-        println("One argument: plot that CSV; OUTPUT_PDF=nothing saves beside it.")
-        return nothing
-    end
-    length(args) <= 2 || throw(ArgumentError("Expected [input.csv] [output.pdf]; use --help"))
-    input = isempty(args) ? INPUT_CSV : args[1]
-    output = length(args) == 2 ? args[2] : OUTPUT_PDF
-    return plot_time_histories(input; output_path=output)
-end
-
 end # module
 
 
-CSVTimeHistoryPlots.main()
+CSVTimeHistoryPlots.plot_time_histories(CSVTimeHistoryPlots.INPUT_CSV;
+    output_path=CSVTimeHistoryPlots.OUTPUT_PDF)
 

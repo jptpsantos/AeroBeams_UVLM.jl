@@ -1,15 +1,16 @@
-# Run this file from VS Code or with:
-# julia --project=lib/WingPropellerUVLM/examples path/to/plot_propeller_mesh_damping.jl
-# Reads Mesh_case1 plus the latest root run (or Mesh_case2); no simulations run.
-# Add --differences to generate separate percentage-variation figures.
-if !isinteractive() && "--differences" in ARGS
+# Propeller pitch and yaw damping versus each propeller mesh direction, from
+# Mesh_case1 plus the latest root run (or Mesh_case2); no simulations run.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/plot_propeller_mesh_damping.jl
+# plot_wing_mesh_damping.jl includes this file without running it.
+
+# Results and figures
+meshDirectory = nothing # nothing: output/convergence_aeroelastic_explicit
+differences = false # true: separate percentage-variation figures.
+
+if !isinteractive() && differences
     # Use the native PNG workstation for reliable serif-label measurements.
     get!(ENV,"GKSwstype","140")
-end
-plottingProject = normpath(joinpath(@__DIR__,"..","..","..","..","examples"))
-if Base.active_project() != joinpath(plottingProject,"Project.toml")
-    import Pkg
-    Pkg.activate(plottingProject)
 end
 
 module ChangPropellerMeshDampingPlots
@@ -215,9 +216,7 @@ end
 end
 
 if abspath(PROGRAM_FILE) == (@__FILE__) || (isinteractive() && (@__MODULE__) === Main)
-    differences = "--differences" in ARGS
-    directories = filter(!=("--differences"),ARGS)
-    directory = isempty(directories) ? ChangPropellerMeshDampingPlots.Saved.DEFAULT_DIRECTORY : only(directories)
+    directory = isnothing(meshDirectory) ? ChangPropellerMeshDampingPlots.Saved.DEFAULT_DIRECTORY : meshDirectory
     if differences
         propeller_mesh_differences = ChangPropellerMeshDampingPlots.plot_propeller_mesh_differences(
             directory; display_plots=isinteractive())

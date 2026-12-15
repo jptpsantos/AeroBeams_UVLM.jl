@@ -171,7 +171,7 @@ function plot_comparison(rows,title,stem)
     savefig(figure,joinpath(OUTPUT_DIR,stem * ".svg"))
 end
 
-function main()
+function compare_pylon_frequencies()
     defaults = chang_case_defaults()
     @assert length(defaults.propeller.attachment_eta) == 1 "This comparison requires one propeller."
     aligned = merge(
@@ -317,7 +317,4 @@ function main()
 end
 
 end # module
-
-if abspath(PROGRAM_FILE) == @__FILE__
-    ChangPylonFrequencyComparison.main()
-end
+ChangPylonFrequencyComparison.compare_pylon_frequencies()

@@ -1,11 +1,15 @@
-# Aeroelastic convergence. Edit camelCase settings in create_study().
-# Activate the local studies project if needed when loading from the IDE/REPL.
-studiesProject = normpath(joinpath(@__DIR__,"..","..","..","studies"))
-if Base.active_project() != joinpath(studiesProject,"Project.toml") &&
-   (abspath(PROGRAM_FILE) == (@__FILE__) || Base.find_package("WingPropellerUVLMStudies") === nothing)
-    import Pkg
-    Pkg.activate(studiesProject)
-end
+# Aeroelastic convergence of the Chang wing–propeller damping. Edit the camelCase
+# settings in create_study().
+# Run from the repository root with
+# julia --threads=4 --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aeroelastic.jl
+# Including this file defines the study only.
+
+# Run
+runMode = nothing # :staged, :preview or :full; nothing: :staged, or :full when dampingTarget is set.
+dryRun = false # true: write the case plan only.
+wallHours = 36.0 # Wall-clock budget, in hours.
+dampingTarget = nothing # :wing (tip bending/twist) or :propeller (pitch/yaw), for :full only;
+                        # nothing: the create_study() default.
 
 module ChangConvergenceAeroelastic
 import WingPropellerUVLMStudies
@@ -195,38 +199,17 @@ end
 
 # Legacy settings access retains the original schema for existing scripts.
 aeroelastic_study(; kwargs...) = WingPropellerUVLMStudies.legacy_settings(create_study(; kwargs...))
-main(; kwargs...) = WingPropellerUVLMStudies.solve!(create_study(; kwargs...)).results
+run_study(; kwargs...) = WingPropellerUVLMStudies.solve!(create_study(; kwargs...)).results
 
-function cli_main(args=ARGS)
-    runMode = nothing
-    dryRun = false
-    wallHours = 36.0
-    dampingTarget = nothing # Without a flag, use the editable create_study() default.
-    for arg in args
-        if arg == "--full"
-            runMode = :full
-        elseif arg == "--preview"
-            runMode = :preview
-        elseif arg == "--staged"
-            runMode = :staged
-        elseif arg == "--dry-run"
-            dryRun = true
-        elseif startswith(arg,"--wall-hours=")
-            wallHours = parse(Float64,last(split(arg,'='; limit=2)))
-        elseif startswith(arg,"--damping-target=")
-            dampingTarget = Symbol(last(split(arg,'='; limit=2)))
-        else
-            throw(ArgumentError("Unknown argument $arg; use --staged, --preview, --full, --dry-run, --wall-hours=H or --damping-target=wing|propeller"))
-        end
-    end
+function run_convergence_study(; runMode=nothing,dryRun=false,wallHours=36.0,dampingTarget=nothing)
     mode = something(runMode,isnothing(dampingTarget) ? :staged : :full)
     mode == :staged && !isnothing(dampingTarget) &&
-        throw(ArgumentError("Staged mode jointly fits wing-tip twist and pylon pitch. Use --full to select a moving-block damping target."))
-    return isnothing(dampingTarget) ? main(; runMode=mode,dryRun,wallHours) :
-           main(; runMode=mode,dryRun,dampingTarget,wallHours)
+        throw(ArgumentError("Staged mode jointly fits wing-tip twist and pylon pitch. Use runMode=:full to select a moving-block damping target."))
+    return isnothing(dampingTarget) ? run_study(; runMode=mode,dryRun,wallHours) :
+           run_study(; runMode=mode,dryRun,dampingTarget,wallHours)
 end
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
-    Base.invokelatest(ChangConvergenceAeroelastic.cli_main)
+    Base.invokelatest(ChangConvergenceAeroelastic.run_convergence_study; runMode,dryRun,wallHours,dampingTarget)
 end

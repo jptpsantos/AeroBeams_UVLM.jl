@@ -1,11 +1,13 @@
 # Diagnostic only: run an instrumented copy of the current coupling function.
 # Neither solver nor the production runner is modified. Outputs go to a new folder.
-# Usage: julia --project=lib/WingPropellerUVLM audit_pazy_failure.jl loose 3.0
-# Modes: loose, strong, loose_freshjac (same case, every Newton Jacobian refreshed).
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/dev/pazy/audit_pazy_failure.jl
 using LinearAlgebra,Serialization,Dates
 
-const AUDIT_MODE = isempty(ARGS) ? "loose" : ARGS[1]
-const AUDIT_DURATION = length(ARGS) >= 2 ? parse(Float64,ARGS[2]) : 3.0
+# Parameters
+const AUDIT_MODE = "loose" # "loose", "strong" or "loose_freshjac" (same case, every Newton Jacobian refreshed)
+const AUDIT_DURATION = 3.0 # s
+
 const AUDIT_DIR = joinpath(@__DIR__,"output","failure_audit_" *
                              Dates.format(now(),"yyyymmdd_HHMMSS") * "_" * AUDIT_MODE)
 mkpath(AUDIT_DIR)
@@ -114,7 +116,7 @@ function audit_failure!(structure,aerodynamic)
     println("Failure checkpoint saved in ",AUDIT_DIR)
 end
 
-function main()
+function run_pazy_failure_audit()
     @assert AUDIT_MODE in ("loose","strong","loose_freshjac")
     println(
         AUDIT_IO,
@@ -156,6 +158,4 @@ function main()
     end
 end
 
-if abspath(PROGRAM_FILE) == @__FILE__
-    main()
-end
+run_pazy_failure_audit()

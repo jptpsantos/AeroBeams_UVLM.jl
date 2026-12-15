@@ -1,11 +1,9 @@
 module IndependentConvergenceTests
 using Test,DelimitedFiles,TOML
 const ROOT = joinpath(@__DIR__,"..","dev","chang_linear","studies","convergence")
-# Load definitions even if the interactive entry's execution guard is disabled.
-Base.include(ex -> ex == :(ChangConvergenceAerodynamic.main()) ? nothing : ex,
-    @__MODULE__,joinpath(ROOT,"chang_convergence_aerodynamic.jl"))
-Base.include(ex -> ex == :(ChangConvergenceAeroelastic.main()) ? nothing : ex,
-    @__MODULE__,joinpath(ROOT,"chang_convergence_aeroelastic.jl"))
+# Including the study files defines them; their runs are guarded.
+Base.include(@__MODULE__,joinpath(ROOT,"chang_convergence_aerodynamic.jl"))
+Base.include(@__MODULE__,joinpath(ROOT,"chang_convergence_aeroelastic.jl"))
 const C = ChangConvergenceAerodynamic.Convergence
 const E = ChangConvergenceAeroelastic
 

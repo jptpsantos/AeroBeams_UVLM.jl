@@ -1,4 +1,7 @@
 # Steady Pazy response for swept-wing native AeroBeams and UVLM comparisons.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/dev/pazy/run_pazy_swept_steady_pitch_range.jl
+# validation/verify_pazy_steady_sources.jl includes this file without running it.
 ENV["GKSwstype"] = get(ENV,"GKSwstype","100")
 include(joinpath(@__DIR__,"..","..","examples","pazy_aerobeams_coupled","PazyWingUVLMStatic.jl"))
 include(joinpath(@__DIR__,"PazySteadyNativeReference.jl"))
@@ -6,6 +9,9 @@ using DelimitedFiles
 REPOSITORY_ROOT in LOAD_PATH || push!(LOAD_PATH,REPOSITORY_ROOT)
 import JLD2
 import Plots
+
+# Run settings
+plotOnly = false # true: replot the saved results without running
 
 # ---------------------------------------------------------------------------
 # Analysis parameters (same names and roles as dev/Pazy/S10 and S20 scripts)
@@ -258,14 +264,10 @@ function swept_experimental_data(sweep,pitch,response)
     return permutedims(hcat(data["V"][indices],mean,std,data["V_std"][indices]))
 end
 if abspath(PROGRAM_FILE) == abspath(@__FILE__)
-    if ARGS == ["--plot-only"]
-        plot_pazy_swept_steady_pitch_range()
-    elseif isempty(ARGS)
+    if !plotOnly
         LinearAlgebra.BLAS.set_num_threads(1)
         failures = run_pazy_swept_steady_pitch_range()
-        plot_pazy_swept_steady_pitch_range()
-        iszero(failures) || error("$failures UVLM conditions did not converge")
-    else
-        error("Usage: run_pazy_swept_steady_pitch_range.jl [--plot-only]")
     end
+    plot_pazy_swept_steady_pitch_range()
+    plotOnly || iszero(failures) || error("$failures UVLM conditions did not converge")
 end

@@ -40,11 +40,21 @@ wrappers for their parameters, and do not call `Pkg.activate`: the
 environment is chosen with `--project`. To change a run, edit the parameter
 at the top.
 
-Not yet converted, and to be converted when next edited:
-`run_chang_isolated_wing.jl` and two structural checks in the case
-`validation` folders still call `Pkg.activate`; several `dev` scripts still
-call `Pkg.activate` or define `main()`; the `PAZY_*_RUN` flags in `dev/pazy`
-let a test include a script without running it.
+Functions that a test or another script also needs go in their own file, and
+the run script includes that file: a case `src` file (for example
+`wing_propeller_aeroelastic/src/shaft_trim.jl`, run by `run_trim.jl`) or a
+module file in `dev` (for example `dev/pazy/PazyLCOSweep.jl`, run by
+`run_pazy_LCO.jl`). Tests include that file, not the run script. A few `dev`
+files that define a study for its tests, such as
+`chang_convergence_aeroelastic.jl`, keep their parameters at the top and run
+only under `if abspath(PROGRAM_FILE) == @__FILE__`.
+
+Two uses of `ARGS` remain, and neither sets a run parameter: test-suite
+options (`--full`, `--keep-output`, `--plots`), and the arguments a study
+passes to the worker process it starts (`run_chang_convergence_monitored.jl`,
+`dev/pazy/wake_interface/run_study.jl`). `dev/studies/setup.jl` activates the
+studies environment in order to install it. `run_chang_isolated_wing.jl` still
+calls `Pkg.activate`; convert it when it is next edited.
 
 Run-script parameters use `camelCase` without unit suffixes (`freestreamSpeed`,
 `azimuthStep`); the unit is in the header or the comment. Case-file keys keep

@@ -1,7 +1,14 @@
 # Isolate AeroBeams: same Pazy beam, time step and Newton settings, no UVLM.
 # A short smooth force/moment pulse is followed by free vibration.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/dev/pazy/audit_pazy_dry_structure.jl
 using LinearAlgebra,Dates
 include(joinpath(@__DIR__,"..","..","examples","pazy_aerobeams_coupled","PazyWingUVLMCoupling.jl"))
+
+# Time step and duration, as in the coupled runs
+timeStepChords = 0.25 # dt = timeStepChords * chord / referenceAirspeed
+referenceAirspeed = 50.0 # m/s
+duration = 3.0 # s
 
 function energy(model)
     sum(model.assemblyData.elements) do e
@@ -10,12 +17,12 @@ function energy(model)
     end
 end
 
-function main()
+function audit_pazy_dry_structure(; timeStepChords,referenceAirspeed,duration)
     BLAS.set_num_threads(1)
     pazy = create_pazy_uvlm_structure()
     model,ne,chord = pazy.model,pazy.n_elements,pazy.chord
-    dt = 0.25 * chord / 50
-    times = collect(0:round(Int,3 / dt)) .* dt
+    dt = timeStepChords * chord / referenceAirspeed
+    times = collect(0:round(Int,duration / dt)) .* dt
     nr = AeroBeams.create_NewtonRaphson(maxIter=20,
         absTol=1e-6,
         relTol=1e-6,
@@ -68,4 +75,4 @@ function main()
     end
     println(report,"Saved ",folder)
 end
-main()
+audit_pazy_dry_structure(; timeStepChords,referenceAirspeed,duration)

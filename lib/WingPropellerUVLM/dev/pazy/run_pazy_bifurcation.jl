@@ -1,4 +1,6 @@
-# Independent constant-speed runs; edit this configuration before a full study.
+# Pazy time-domain bifurcation: independent constant-speed runs.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/dev/pazy/run_pazy_bifurcation.jl
 if !isdefined(@__MODULE__,:PazyBifurcation)
     include(joinpath(@__DIR__,"PazyBifurcation.jl"))
 end
@@ -11,7 +13,8 @@ if !isdefined(PazyBifurcation,:BIFURCATION_API_VERSION) || PazyBifurcation.BIFUR
 end
 using .PazyBifurcation
 
-#if abspath(PROGRAM_FILE) == @__FILE__
+# Study settings; speeds in m/s, times in s.
+checkConfig = false # true: check the runner keywords only; no models, simulations or outputs.
 bifurcation = (
     enabled=true,
     U_min=40.0,U_max=60.0,dU=0.5,
@@ -35,11 +38,10 @@ bifurcation = (
         figure_size=(1100,860),panel_size=(550,420),dpi=300,gridalpha=0.18),
     zoom_limits=(40.0,50.0)
 )
-if "--check-config" in ARGS
+if checkConfig
     # Keyword dispatch is checked, but enabled=false constructs no models or outputs.
     bifurcation_results = PazyBifurcation.run_pazy_bifurcation(; bifurcation...,enabled=false)
     println("Pazy bifurcation runner keywords accepted; no simulations were run.")
 else
     bifurcation_results = PazyBifurcation.run_pazy_bifurcation(; bifurcation...)
 end
-#end

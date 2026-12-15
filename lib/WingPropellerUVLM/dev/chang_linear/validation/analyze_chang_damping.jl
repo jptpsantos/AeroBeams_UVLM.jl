@@ -1,14 +1,18 @@
 # Fit a simple exponential envelope to a saved Chang response history.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/dev/chang_linear/validation/analyze_chang_damping.jl
 
 using DelimitedFiles
 using Statistics
 
-length(ARGS) >= 1 || error(
-    "Usage: julia analyze_chang_damping.jl HISTORY.csv [fit_start_s] [fit_end_s]"
-)
-history_path = abspath(ARGS[1])
-fit_start = length(ARGS) >= 2 ? parse(Float64,ARGS[2]) : 0.7
-fit_end = length(ARGS) >= 3 ? parse(Float64,ARGS[3]) : Inf
+# History CSV written by run_chang_linear_aeroelastic.jl and fit window (s)
+historyFile = joinpath(@__DIR__,"..","..","..","examples","chang_linear_aeroelastic","output","chang_linear_imperial_uvlm_history.csv")
+fitStart = 0.7
+fitEnd = Inf
+
+history_path = abspath(historyFile)
+fit_start = fitStart
+fit_end = fitEnd
 fit_end >= fit_start || error("fit_end_s must not precede fit_start_s")
 
 raw,header = readdlm(history_path,',',header=true)

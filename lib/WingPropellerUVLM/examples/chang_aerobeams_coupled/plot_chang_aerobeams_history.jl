@@ -1,8 +1,8 @@
 # Plot a nonlinear history CSV in the style of the linear Chang plot
 # (chang_linear_aeroelastic/src/chang_plotting.jl, single-propeller layout).
 #
-# Usage:
-#   julia --project=lib/WingPropellerUVLM/examples plot_chang_aerobeams_history.jl HISTORY.csv [time_limit_s]
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/examples/chang_aerobeams_coupled/plot_chang_aerobeams_history.jl
 #
 # The linear model subtracts the trim loads, so its histories oscillate about
 # zero. The nonlinear wing starts from its mean (loaded) equilibrium. To match
@@ -11,6 +11,10 @@
 
 using DelimitedFiles
 using Plots
+
+# History and time axis
+historyFile = nothing # nothing: the newest output/*_history.csv
+timeLimit = nothing # s; nothing: the whole history
 
 function plot_chang_aerobeams_history(path; time_limit_s=nothing,span_length=7.5,
     output_path=replace(path,"_history.csv" => "_history_linear_style.png"))
@@ -58,7 +62,9 @@ function plot_chang_aerobeams_history(path; time_limit_s=nothing,span_length=7.5
     return figure
 end
 
-if abspath(PROGRAM_FILE) == @__FILE__
-    plot_chang_aerobeams_history(ARGS[1];
-        time_limit_s=length(ARGS) > 1 ? parse(Float64,ARGS[2]) : nothing)
+if isnothing(historyFile)
+    histories = filter(endswith("_history.csv"),readdir(joinpath(@__DIR__,"output"); join=true))
+    isempty(histories) && error("No output/*_history.csv; run run_chang_aerobeams.jl first")
+    historyFile = argmax(mtime,histories)
 end
+plot_chang_aerobeams_history(historyFile; time_limit_s=timeLimit)

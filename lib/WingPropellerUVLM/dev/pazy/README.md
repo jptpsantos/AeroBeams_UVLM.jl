@@ -64,8 +64,7 @@ The two-panel PNG and PDF use solid lines for native AeroBeams, dashed lines
 for AeroBeams + UVLM, and diamonds for the repository wind-tunnel measurements.
 Displacement data are from [Avin et al. (2022)][s0-avin]; twist data at 5 and
 7 degrees are the estimates of [Riso and Cesnik (2023)][s0-riso] used by the
-native script. `--plot-only` regenerates the figure. The existing `--beam-rod`
-switch remains accepted and selects the same updated model.
+native script. `plotOnly = true` at the top of the runner regenerates the figure.
 
 The native correction interpolates
 `test/referenceData/sweptPazy/tipLossFunction_VLM_tan_fixed.csv`.
@@ -92,7 +91,8 @@ Displacement and strain markers, including uncertainties, come from each wing's
 uses refined element 12 and the 2.25 mm spar thickness, exactly as in `dev/Pazy`.
 Tip AoA uses the `steady_tipaoa_aoa*.txt` digitized series selected by those scripts.
 [S10 wind-tunnel data][s10-data] and [S20 wind-tunnel data][s20-data] document the
-campaigns. `--plot-only` regenerates the figure from the paired results CSV.
+campaigns. `plotOnly = true` at the top of the runner regenerates the figure from
+the paired results CSV.
 
 Run the independent source verification after both benchmarks:
 

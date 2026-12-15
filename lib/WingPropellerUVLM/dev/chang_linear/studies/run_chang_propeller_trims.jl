@@ -4,10 +4,8 @@
 #
 # A parameter left as nothing takes the value of chang_case.jl.
 
-import Pkg
 const EXAMPLE_DIR = normpath(joinpath(@__DIR__,".."))
 const CASE_DIR = normpath(joinpath(EXAMPLE_DIR,"..","..","examples","chang_linear_aeroelastic"))
-Pkg.activate(normpath(joinpath(EXAMPLE_DIR,"..","..")))
 
 using DelimitedFiles
 using Printf

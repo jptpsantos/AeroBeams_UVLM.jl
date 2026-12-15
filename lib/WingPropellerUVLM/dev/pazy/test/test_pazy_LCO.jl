@@ -3,13 +3,7 @@ const PAZY_EXAMPLE_DIR = normpath(joinpath(@__DIR__,".."))
 # Short physical regression; all generated CSVs and plots use a temporary folder.
 # julia --startup-file=no --compiled-modules=existing --project=. <this file>
 using Test
-previous_run = get(ENV,"PAZY_LCO_RUN",nothing)
-ENV["PAZY_LCO_RUN"] = "false"
-try
-    include(joinpath(PAZY_EXAMPLE_DIR,"run_pazy_LCO.jl"))
-finally
-    isnothing(previous_run) ? delete!(ENV,"PAZY_LCO_RUN") : (ENV["PAZY_LCO_RUN"] = previous_run)
-end
+include(joinpath(PAZY_EXAMPLE_DIR,"PazyLCOSweep.jl"))
 
 @testset "Independent linear sweeps from coupled equilibria" begin
     _,_,chord,_ = AeroBeams.geometrical_properties_Pazy()

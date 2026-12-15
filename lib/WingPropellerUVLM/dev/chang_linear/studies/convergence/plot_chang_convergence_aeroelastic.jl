@@ -1,8 +1,14 @@
 # Plot archived damping results without loading a study or rerunning simulations.
-# julia --project=lib/WingPropellerUVLM/dev/studies path/to/this_script.jl [results_directory]
-# Add --current to plot the latest root run instead of the two archived cases.
-# Add --mesh-case1 to combine Mesh_case1 with the latest root run (or Mesh_case2).
-# Add --reference-style for compact serif figures: pitch above yaw, mesh directions across.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/plot_chang_convergence_aeroelastic.jl
+# Other scripts and tests include this file without running it.
+
+# Results and figure selection
+resultsDirectory = nothing # nothing: output/convergence_aeroelastic_explicit
+current = false # true: plot the latest root run instead of the two archived cases.
+meshCase1 = false # true: combine Mesh_case1 with the latest root run (or Mesh_case2).
+referenceStyle = false # true: compact serif figures, pitch above yaw, mesh directions across.
+
 module ChangConvergenceAeroelasticPlots
 using DelimitedFiles,Plots,Printf,TOML
 
@@ -652,11 +658,7 @@ end
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
-    current = "--current" in ARGS
-    meshCase1 = "--mesh-case1" in ARGS
-    referenceStyle = "--reference-style" in ARGS
-    directories = filter(arg -> !(arg in ("--current","--mesh-case1","--reference-style")),ARGS)
-    directory = isempty(directories) ? ChangConvergenceAeroelasticPlots.DEFAULT_DIRECTORY : only(directories)
+    directory = isnothing(resultsDirectory) ? ChangConvergenceAeroelasticPlots.DEFAULT_DIRECTORY : resultsDirectory
     if meshCase1
         ChangConvergenceAeroelasticPlots.plot_current_convergence(directory;
             case_names=ChangConvergenceAeroelasticPlots.mesh_case_names(directory),reference_style=referenceStyle)

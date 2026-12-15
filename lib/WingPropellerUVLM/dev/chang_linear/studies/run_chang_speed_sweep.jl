@@ -1,4 +1,6 @@
 # Chang airspeed stability sweep.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/dev/chang_linear/studies/run_chang_speed_sweep.jl
 
 """
 Run consecutive Chang aeroelastic cases and stop at the first divergent case.
@@ -448,7 +450,7 @@ function print_case_result(result)
     println("        reason: $(result.reason)")
 end
 
-function main()
+function run_chang_speed_sweep()
     speed_step = speedStep
     requested_end_time = requestedEndTime
     fit_start_s = fitStart
@@ -503,7 +505,4 @@ function main()
     return results
 end
 
-# Start when launched as a script. From an included REPL session, call main().
-if abspath(PROGRAM_FILE) == @__FILE__
-    main()
-end
+speed_sweep_results = run_chang_speed_sweep()

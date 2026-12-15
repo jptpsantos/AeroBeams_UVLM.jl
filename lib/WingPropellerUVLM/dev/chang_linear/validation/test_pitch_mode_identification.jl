@@ -1,6 +1,7 @@
 # Standalone numerical checks for pitch-mode postprocessing; no simulation runs.
+# The reviewer case set is run by ../analyze_pitch_phase.jl with reviewerCases = true.
 using Test
-include(joinpath(@__DIR__,"..","analyze_pitch_phase.jl"))
+include(joinpath(@__DIR__,"..","pitch_phase_analysis.jl"))
 
 @testset "Common-frequency pitch amplitude and phase" begin
     time = collect(0.0:0.002:5.0)
@@ -32,8 +33,4 @@ include(joinpath(@__DIR__,"..","analyze_pitch_phase.jl"))
     @test_throws ErrorException identify_pitch_mode(time,wing[1:end-1],propeller)
     @test_throws ErrorException identify_pitch_mode(reverse(time),wing,propeller)
     @test_throws ErrorException identify_pitch_mode(time,zero.(wing),propeller)
-end
-
-if "--results" in ARGS
-    run_pitch_reviewer_analysis()
 end

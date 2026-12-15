@@ -1,9 +1,8 @@
 # Verify the Chang structural discretization against published modal data.
-
-import Pkg
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/validation/verify_chang_structural_model.jl
 
 const EXAMPLE_DIR = normpath(joinpath(@__DIR__,".."))
-Pkg.activate(normpath(joinpath(EXAMPLE_DIR,"..","..")))
 
 using LinearAlgebra
 include(joinpath(EXAMPLE_DIR,"src","ChangAeroelastic.jl"))

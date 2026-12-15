@@ -154,9 +154,7 @@ The recommended first dynamic comparison is B0 versus the already-running B1, us
 The following prepares B0 from the repository root, without changing the original runner's defaults. This is an executable configuration example, not a simulation performed during this review. It starts a full independent analysis when its final call is executed, so it should be scheduled deliberately alongside the current long-running job.
 
 ```julia
-ENV["PAZY_LCO_RUN"] = "false"
-include("lib/WingPropellerUVLM/dev/pazy/run_pazy_LCO.jl")
-delete!(ENV, "PAZY_LCO_RUN")
+include("lib/WingPropellerUVLM/dev/pazy/PazyLCOSweep.jl")
 
 matched_independent = run_pazy_linear_LCO(;
     initial_speed=35.0, peak_speed=52.0, downsweep_initial_speed=52.0,

@@ -1,6 +1,13 @@
 # Plot the whirl-like mode represented by a saved single-propeller history.
 # Propeller coordinates are relative pylon angles, not absolute hub angles.
-include(joinpath(@__DIR__,"analyze_pitch_phase.jl"))
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/dev/chang_linear/plot_whirl_mode.jl
+include(joinpath(@__DIR__,"pitch_phase_analysis.jl"))
+
+# History and fit window (s)
+historyFile = joinpath(@__DIR__,"..","..","examples","chang_linear_aeroelastic","output","multi_prop","single_propeller_history.txt")
+startTime = 3.0
+endTime = 4.9
 
 function plot_whirl_mode(path,start_time,end_time)
     lines = readlines(path)
@@ -84,10 +91,4 @@ function plot_whirl_mode(path,start_time,end_time)
     println(read(report,String))
 end
 
-if abspath(PROGRAM_FILE) == @__FILE__
-    default_path=joinpath(@__DIR__,"..","..","examples","chang_linear_aeroelastic","output","multi_prop","single_propeller_history.txt")
-    path=length(ARGS)>=1 ? ARGS[1] : default_path
-    start_time=length(ARGS)>=2 ? parse(Float64,ARGS[2]) : 3.0
-    end_time=length(ARGS)>=3 ? parse(Float64,ARGS[3]) : 4.9
-    plot_whirl_mode(path,start_time,end_time)
-end
+plot_whirl_mode(historyFile,startTime,endTime)

@@ -1,7 +1,7 @@
 # CSV-only plotting; including this file never loads an aeroelastic solver.
 module PazySteppedBifurcationPlots
 using Plots,DelimitedFiles
-include(joinpath(@__DIR__,"plot_pazy_bifurcation_interpolated.jl"))
+include(joinpath(@__DIR__,"PazyInterpolatedBifurcation.jl"))
 import .PazyInterpolatedBifurcation as Interpolation
 const Paper = Interpolation.Paper
 export plot_stepped_bifurcation
@@ -139,9 +139,3 @@ function plot_stepped_bifurcation(runDirectory; linewidth=2.8,markersize=3.4,
     end
 end
 end # module
-
-if abspath(PROGRAM_FILE) == @__FILE__
-    length(ARGS) == 1 || error("Usage: julia --project=. PazySteppedBifurcationPlots.jl path/to/stepped_run")
-    ENV["GKSwstype"] = get(ENV,"GKSwstype","100")
-    foreach(println,PazySteppedBifurcationPlots.plot_stepped_bifurcation(only(ARGS)))
-end

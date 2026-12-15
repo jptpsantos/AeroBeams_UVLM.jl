@@ -14,13 +14,14 @@ its own checks stay in its `validation/` folder.
 | `investigate_twin_propeller_order.jl` | Read-only audit of propeller ordering in twin runs ([review](TWIN_PROPELLER_ORDER_REVIEW.md)) |
 | `benchmark_chang_threaded_wake.jl` | Threaded wake commit: timing and exact equality with serial (`--threads=4`) |
 | `compare_theta_chord_fix.jl` | Twin-propeller response before and after the `theta_chord` sign fix |
-| `test_pitch_mode_identification.jl` | Pitch-mode identification of `../analyze_pitch_phase.jl` |
+| `test_pitch_mode_identification.jl` | Pitch-mode identification of `../pitch_phase_analysis.jl` |
 | `verify_independent_convergence.jl` | Smoke run of the two convergence entries |
 | `conservative_lumped_modal/` | Evidence and regression tests for the adopted inertia remap |
 
 The virtual-work, investigation, and load-comparison scripts run
-or construct a case themselves. The damping tool takes a history CSV path as
-its first argument. See [the moment-transfer review](WING_MOMENT_TRANSFER_REVIEW.md)
+or construct a case themselves. The damping tool, the twin-propeller audit and
+the theta_chord comparison read the history files set at the top of each
+script. See [the moment-transfer review](WING_MOMENT_TRANSFER_REVIEW.md)
 for the Euler-axis projection and its validation.
 
 Run the pylon frequency comparison from the repository root with the studies

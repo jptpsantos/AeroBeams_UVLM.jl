@@ -12,14 +12,13 @@ nonlinear AeroBeams/UVLM coupling without changing existing files.
 From the repository root:
 
 ```powershell
-# Validate the configuration; no simulations or output files:
-julia --project=. lib/WingPropellerUVLM/dev/pazy/run_pazy_stepped_bifurcation.jl --check-config
-
 # Run the configured study:
 julia --project=. lib/WingPropellerUVLM/dev/pazy/run_pazy_stepped_bifurcation.jl
 ```
 
-Configure the NEW `run_pazy_stepped_bifurcation.jl` file. Its defaults are 5 degrees,
+Set the study with the parameters at the top of `run_pazy_stepped_bifurcation.jl`;
+`dry_run = true` validates the configuration without simulations or output files.
+The defaults are 5 degrees,
 40:1:50 m/s, 10 seconds per plateau, and extrema from the final two seconds.
 There are 22 plateaus and 220 seconds of simulated time. The reversal speed is
 held twice, once per direction, just as the propeller script solves its highest
@@ -94,10 +93,11 @@ Outputs go into a fresh directory under `output/bifurcation_stepped`:
   AeroBeams incidence colors are retained; solid/open marks identify the upsweep,
   dashed/filled marks identify the downsweep, and crosses mark unverified samples.
 
-CSV-only replotting, always into a new figure directory:
+CSV-only replotting of the most recent run (or `runDirectory` set at the top of
+the script), always into a new figure directory:
 
 ```powershell
-julia --project=. lib/WingPropellerUVLM/dev/pazy/PazySteppedBifurcationPlots.jl path/to/stepped_run
+julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/dev/pazy/plot_pazy_stepped_bifurcation.jl
 ```
 
 Each direction is interpolated separately. Missing static equilibria remain NaN;

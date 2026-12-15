@@ -4,7 +4,7 @@ using LinearAlgebra: BLAS
 using Printf: @sprintf
 
 module StagedPitchFit
-include(joinpath(@__DIR__,"..","..","..","analyze_pitch_phase.jl"))
+include(joinpath(@__DIR__,"..","..","..","pitch_phase_analysis.jl"))
 end
 
 struct StagedDeadline <: Exception end

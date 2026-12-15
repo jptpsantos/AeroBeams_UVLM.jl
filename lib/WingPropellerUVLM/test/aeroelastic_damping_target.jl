@@ -23,7 +23,7 @@ end
     @test wing.settings.outputDirectory != propeller.settings.outputDirectory
     @test wing.settings.families == propeller.settings.families
     @test_throws ArgumentError E.create_study(; dampingTarget=:unknown)
-    @test_throws ArgumentError E.cli_main(["--damping-target=unknown","--dry-run"])
+    @test_throws ArgumentError E.run_convergence_study(; dampingTarget=:unknown,dryRun=true)
     @test_throws ArgumentError C.Damping.response_channels("wing")
     base = settings(:wing)
     oldDamping = (; (k => v for (k,v) in pairs(base.damping) if k != :target)...)

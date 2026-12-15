@@ -1,4 +1,4 @@
-# Included by run_pazy_LCO.jl after the coupling and plotting helpers.
+# Included by PazyLCOSweep.jl after the coupling and plotting helpers.
 include(joinpath(@__DIR__,"plot_pazy_LCO.jl"))
 if !isdefined(@__MODULE__,:run_pazy_wing_uvlm_static)
     include(joinpath(@__DIR__,"..","..","examples","pazy_aerobeams_coupled","PazyWingUVLMStatic.jl"))

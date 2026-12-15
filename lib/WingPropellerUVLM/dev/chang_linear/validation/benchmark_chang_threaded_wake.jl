@@ -46,7 +46,7 @@ function measure_commit(f,input,workspace,dt,active_rows)
     return (; seconds=stats.time,system)
 end
 
-function main()
+function benchmark_threaded_wake()
     BLAS.set_num_threads(1)
     config = C.load_chang_configuration()
     model = C.build_chang_model(config)
@@ -73,5 +73,5 @@ function main()
     @printf("Median wake-commit speedup: %.2fx\n",median(serial) / median(threaded))
 end
 
-main()
+benchmark_threaded_wake()
 end # module

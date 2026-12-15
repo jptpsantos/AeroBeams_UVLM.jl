@@ -1,5 +1,6 @@
 # Read-only model/history audit; no simulation outputs or case settings are changed.
-# Run with --project=lib/WingPropellerUVLM. Optional argument: history CSV path.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/dev/chang_linear/validation/investigate_twin_propeller_order.jl
 using LinearAlgebra,DelimitedFiles,Statistics,StaticArrays
 using WingPropellerUVLM: imperial_nodal_forces,imperial_nodal_positions
 const EXAMPLE = normpath(joinpath(@__DIR__,".."))
@@ -7,7 +8,10 @@ include(joinpath(EXAMPLE,"..","..","examples","chang_linear_aeroelastic","src","
 using .ChangAeroelastic
 BLAS.set_num_threads(1)
 
-function main()
+# Twin-propeller history CSV to audit
+historyFile = joinpath(EXAMPLE,"output","chang_linear_imperial_uvlm_history.csv")
+
+function investigate_twin_propeller_order(historyFile)
     config = load_chang_configuration()
     model = build_chang_model(config)
     p,s = model.parameters,model.structural
@@ -76,7 +80,7 @@ function main()
             errors[nw+1:end]
         )
     end
-    path = isempty(ARGS) ? joinpath(EXAMPLE,"output","chang_linear_imperial_uvlm_history.csv") : abspath(ARGS[1])
+    path = abspath(historyFile)
     raw,header = readdlm(path,',',header=true)
     headers = vec(header)
     time = Float64.(raw[:,1])
@@ -101,4 +105,4 @@ function main()
         end
     end
 end
-main()
+investigate_twin_propeller_order(historyFile)

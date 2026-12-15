@@ -22,11 +22,11 @@ to the nearest timestep, with the original `dt = 0.25 * chord / U`.
 
 ```powershell
 $sweep = 'lib/WingPropellerUVLM/dev/pazy/run_pazy_swept_flutter.jl'
-julia --startup-file=no --compiled-modules=existing --threads=10 --project=. $sweep --check-config
 julia --startup-file=no --compiled-modules=existing --threads=10 --project=. $sweep
 ```
 
-Use `--native-only` or `--uvlm-only CENTER_MPS` to run one method. For a smaller grid
+Set `dry_run = true` at the top of the runner to check the configuration, and
+`run_method = :native` or `:uvlm` (with `uvlm_center_mps`) to run one method. For a smaller grid
 or custom output directory, include the script in a Julia session started
 with the repository project and call the runner directly.
 
@@ -42,7 +42,7 @@ minus native speed difference when both estimates resolve.
 `S10_flutter_onset_vs_aoa.png` and `S20_flutter_onset_vs_aoa.png` show
 flutter onset speed and frequency against root pitch angle with LE and
 TE curves for UVLM, native AeroBeams, and the experimental reference data.
-Use `--plot-only PATH` with a run directory to regenerate the figures from
+Set `plot_only_directory` to a run directory to regenerate the figures from
 its comparison CSV.
 
 UVLM interpolates resolved sign changes at the configured timestep and wake.
@@ -65,17 +65,15 @@ from 0° through 10° in 1° steps by default. Run from the repository root.
 
 ```powershell
 $sweep = 'lib/WingPropellerUVLM/dev/pazy/run_pazy_flutter_sweep.jl'
-$results = 'output/Pazy Flutter/aoa5'
-julia --startup-file=no --compiled-modules=existing --threads=10 --project=. $sweep --check-config --angle 5 --output-directory $results
-# Fixed-speed flutter sweep at 5 deg.
-julia --startup-file=no --compiled-modules=existing --threads=10 --project=. $sweep --angle 5 --output-directory $results
-# Fixed-speed flutter sweep at all configured angles.
-julia --startup-file=no --compiled-modules=existing --threads=10 --project=. $sweep --output-directory 'output/Pazy Flutter/full-grid'
+julia --startup-file=no --compiled-modules=existing --threads=10 --project=. $sweep
 ```
 
-Set `--output-directory` to the new directory for that run. Absolute paths
+Set the run with the parameters at the top of the runner: `stage`, `angle`
+(one configured incidence, for example `angle = 5`), `outputDirectory` and
+`checkConfig` (print the schedule only). Set `outputDirectory` to a new
+directory for each run, for example `"output/Pazy Flutter/aoa5"`. Absolute paths
 are supported, and relative paths are resolved from the current directory.
-The runner creates any missing parent directories. Omit the option for a
+The runner creates any missing parent directories. Leave it as `nothing` for a
 fresh `output/flutter_sweep/run_*/` directory beside the runner. Julia's thread
 count is set at startup. The runner uses one BLAS thread during the sweep.
 
@@ -83,12 +81,11 @@ Edit `pazy_flutter_configuration()` in the runner. Each entry in `slices` specif
 the incidence, numerical pilot speed, independent pulse test speeds, LCO seed
 and LCO speed limits. The starting configuration explicitly uses the refined
 structural mesh with the current native Pazy stiffness data for both trim and dynamics.
-`--equilibrium` explicitly selects the default sweep. `--lco` runs the stepped
-LCO paths, and `--all` runs both sweeps. `--pilot` runs the standalone timestep
-and wake check at 5°. Add `--angle DEG` to select one configured incidence for
-any of these modes or to inspect its schedule with `--check-config`. Each
-simulation invocation creates a new output directory. In an IDE Julia REPL,
-include the runner and call `main_pazy_flutter_sweep(["--angle","5"])`.
+`stage = :equilibrium` selects the default sweep. `:lco` runs the stepped
+LCO paths, and `:all` runs both sweeps. `:pilot` runs the standalone timestep
+and wake check at 5°. `angle` selects one configured incidence for
+any of these stages or for the schedule printed with `checkConfig = true`. Each
+simulation invocation creates a new output directory.
 
 The initial sweep uses a 0.2 ms timestep. At 5° and 45 m/s, this setting
 reached trim in the saved diagnostic, while both 0.1 ms wakes exceeded the
@@ -108,7 +105,7 @@ The 8°–10° grids and LCO seeds are exploratory. The 0° LCO paths initially
 search up to 90 m/s. Extend the speed limit if oscillations persist there
 and a higher-speed extinction bracket is needed.
 
-- **Numerical pilot.** `--pilot` compares the two finer timesteps and a longer
+- **Numerical pilot.** `stage = :pilot` compares the two finer timesteps and a longer
   wake at the slice's `pilot_speed`. `pilot.csv` records agreement in signed
   modal growth, frequency, bending/twist signature, and trim.
 - **Equilibrium flutter.** Each fixed-speed case starts from a converged trim
@@ -125,7 +122,7 @@ and a higher-speed extinction bracket is needed.
   verified quiet response at the outer speeds and traverse the full range.
   Each path carries beam and wake state and receives one initial pulse.
   Classification compares two separate late windows for amplitude, frequency,
-  and waveform repetition. In `--all`, a fixed-speed control at the LCO seed
+  and waveform repetition. With `stage = :all`, a fixed-speed control at the LCO seed
   speed can raise the configured amplitude floors. A finer speed path reruns
   from the original preparation and adds points inside coarse brackets. All
   LCO transitions are reported as speed intervals.

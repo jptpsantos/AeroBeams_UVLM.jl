@@ -1,11 +1,8 @@
-# Aerodynamic convergence. Edit camelCase settings in create_study().
-# Including this file defines the entry only. Use the studies project in the REPL.
-studiesProject = normpath(joinpath(@__DIR__,"..","..","..","studies"))
-if Base.find_package("WingPropellerUVLMStudies") === nothing
-    import Pkg
-    Pkg.activate(studiesProject)
-end
-
+# Aerodynamic convergence of the Chang propeller CT and CQ. Edit the camelCase
+# settings in create_study().
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/chang_convergence_aerodynamic.jl
+# Including this file defines the study only.
 module ChangConvergenceAerodynamic
 import WingPropellerUVLMStudies
 const Convergence = WingPropellerUVLMStudies.Convergence
@@ -77,11 +74,11 @@ end
 
 # Legacy settings access retains the original schema for existing scripts.
 aerodynamic_study() = WingPropellerUVLMStudies.legacy_settings(create_study())
-main() = WingPropellerUVLMStudies.solve!(create_study()).results
+run_study() = WingPropellerUVLMStudies.solve!(create_study()).results
 end
 
 
 if abspath(PROGRAM_FILE) == @__FILE__
-    ChangConvergenceAerodynamic.main()
+    ChangConvergenceAerodynamic.run_study()
 end
 

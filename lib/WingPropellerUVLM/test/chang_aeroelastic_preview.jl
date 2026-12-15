@@ -29,7 +29,7 @@ const C = E.Convergence
     @test full.settings.coupling.scheme == :loose_explicit
     @test full.settings.response.finalTime == 4.0
     @test_throws ArgumentError E.create_study(runMode=:unknown)
-    @test_throws ArgumentError E.cli_main(["--unknown"])
+    @test_throws ArgumentError E.run_convergence_study(; runMode=:unknown,dryRun=true)
 
     s = E.aeroelastic_study(runMode=:preview)
     # Own the planning fixture's operating point; the editable preset may vary.

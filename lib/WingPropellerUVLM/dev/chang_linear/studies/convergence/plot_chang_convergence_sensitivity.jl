@@ -1,5 +1,12 @@
 # Read one saved aeroelastic campaign and plot its sampled growth rates and
 # successive differences in the VFS plot_sensitivity style.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/plot_chang_convergence_sensitivity.jl
+# record_chang_component_damping.jl includes this file without running it.
+
+# Saved aeroelastic campaign folder
+sensitivityDirectory = nothing # Set to a campaign folder in output.
+
 using DelimitedFiles,Printf,TOML
 get!(ENV,"GKSwstype","100")
 using Plots
@@ -184,5 +191,6 @@ function save_sensitivity_plots(groups,output,airspeed)
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
-    println(plot_saved_sensitivity(abspath(only(ARGS))))
+    isnothing(sensitivityDirectory) && error("Set sensitivityDirectory to a saved aeroelastic campaign folder")
+    println(plot_saved_sensitivity(abspath(sensitivityDirectory)))
 end

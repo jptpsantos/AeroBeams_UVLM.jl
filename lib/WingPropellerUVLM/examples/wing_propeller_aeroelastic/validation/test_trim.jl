@@ -1,5 +1,5 @@
 using Test
-include(joinpath(@__DIR__,"..","run_trim.jl"))
+include(joinpath(@__DIR__,"..","src","shaft_trim.jl"))
 
 @testset "Wing-propeller shaft trim" begin
     controls = (; azimuth_step_deg=30.0,simulated_revolutions=2,

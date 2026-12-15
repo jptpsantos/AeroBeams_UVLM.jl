@@ -148,62 +148,55 @@ end
             joinpath(root,name) => read(joinpath(root,name))
             for (root,_,names) in walkdir(legacy) for name in names
         )
-        previous_run = get(ENV,"PAZY_LCO_DOWNSWEEP_PULSE_RUN",nothing)
-        ENV["PAZY_LCO_DOWNSWEEP_PULSE_RUN"] = "true"
-        try
-            for (runNumber,driver) in enumerate(("run_pazy_LCO_strains.jl","run_pazy_LCO_downsweep_pulse.jl"))
-                path = joinpath(PAZY_EXAMPLE_DIR,driver)
-                for degrees in (3.0,7.0)
-                    low,high = degrees == 3.0 ? (40.0,61.0) : (32.0,50.0)
-                    # Keep the real entry-point configuration/control flow, routing
-                    # its output into the temporary test tree and selecting the angle.
-                    source = replace(read(path,String),
-                        r"include\(joinpath\(@__DIR__,\s*\"PazyLinearLCOSweep.jl\"\)\)" => "",
-                        r"angle_of_attack_deg\s*=\s*[0-9.]+" => "angle_of_attack_deg = $degrees",
-                        r"sweep_initial_speed\s*=\s*[0-9.]+" => "sweep_initial_speed = $low",
-                        r"sweep_peak_speed\s*=\s*[0-9.]+" => "sweep_peak_speed = $high",
-                        r"(?m)^(\s*)run_branches\s*=\s*:[a-z]+" => s"\1run_branches = :both",
-                        r"(?m)^(\s*)pulse_speed\s*=\s*[0-9.]+" => s"\1pulse_speed = 49.0",
-                        r"joinpath\(@__DIR__,\s*\"output\",\s*output_name\)" => repr(legacy))
-                    callsBefore = length(LCOSweepOutputHarness.requested_angles)
-                    Base.include_string(LCOSweepOutputHarness,source,path)
-                    result = Base.invokelatest(getproperty,LCOSweepOutputHarness,:pulse_lco_results)
-                    expected = joinpath(legacy,"AoA$(Int(degrees))","run_" * lpad(string(runNumber),3,'0'))
-                    @test result.output_directory == expected
-                    angles = LCOSweepOutputHarness.requested_angles[callsBefore+1:end]
-                    @test length(angles) == 4 # initialization + dynamics in each branch
-                    @test all(angle -> angle ≈ deg2rad(degrees),angles)
-                    settings = read(joinpath(expected,"pazy_linear_LCO_settings.txt"),String)
-                    @test occursin("Root incidence [deg]: $(rad2deg(deg2rad(degrees)))",settings)
-                    @test isfile(joinpath(expected,"pazy_linear_LCO_upsweep.csv"))
-                    @test isfile(joinpath(expected,"pazy_linear_LCO_downsweep.csv"))
-                    @test isfile(joinpath(expected,"pazy_linear_LCO_root_strain_vs_airspeed.png"))
-                    @test isfile(joinpath(expected,"pazy_linear_LCO_root_strain_history.png"))
-                    for (branch,expected_rate) in ((result.upsweep,0.425),(result.downsweep,-0.85))
-                        @test all(
-                            isapprox.(diff(branch.result.airspeed_history) ./ diff(branch.result.time),
-                                expected_rate; atol=1e-12)
-                        )
-                    end
-                    @test Base.invokelatest(getproperty,LCOSweepOutputHarness,:pulse_start) ≈ (high - 49.0) / 0.85
-
-                    # Plot-only must resolve this angle's existing run, not allocate one.
-                    plotSource = replace(source,"plot_only = false" => "plot_only = true")
-                    Base.include_string(LCOSweepOutputHarness,plotSource,path)
-                    @test Base.invokelatest(getproperty,LCOSweepOutputHarness,:output_directory) == expected
-                    @test length(LCOSweepOutputHarness.requested_angles) == callsBefore + 4
+        for (runNumber,driver) in enumerate(("run_pazy_LCO_strains.jl","run_pazy_LCO_downsweep_pulse.jl"))
+            path = joinpath(PAZY_EXAMPLE_DIR,driver)
+            for degrees in (3.0,7.0)
+                low,high = degrees == 3.0 ? (40.0,61.0) : (32.0,50.0)
+                # Keep the real entry-point configuration/control flow, routing
+                # its output into the temporary test tree and selecting the angle.
+                source = replace(read(path,String),
+                    r"include\(joinpath\(@__DIR__,\s*\"PazyLinearLCOSweep.jl\"\)\)" => "",
+                    r"angle_of_attack_deg\s*=\s*[0-9.]+" => "angle_of_attack_deg = $degrees",
+                    r"sweep_initial_speed\s*=\s*[0-9.]+" => "sweep_initial_speed = $low",
+                    r"sweep_peak_speed\s*=\s*[0-9.]+" => "sweep_peak_speed = $high",
+                    r"(?m)^(\s*)run_branches\s*=\s*:[a-z]+" => s"\1run_branches = :both",
+                    r"(?m)^(\s*)pulse_speed\s*=\s*[0-9.]+" => s"\1pulse_speed = 49.0",
+                    r"joinpath\(@__DIR__,\s*\"output\",\s*output_name\)" => repr(legacy))
+                callsBefore = length(LCOSweepOutputHarness.requested_angles)
+                Base.include_string(LCOSweepOutputHarness,source,path)
+                result = Base.invokelatest(getproperty,LCOSweepOutputHarness,:pulse_lco_results)
+                expected = joinpath(legacy,"AoA$(Int(degrees))","run_" * lpad(string(runNumber),3,'0'))
+                @test result.output_directory == expected
+                angles = LCOSweepOutputHarness.requested_angles[callsBefore+1:end]
+                @test length(angles) == 4 # initialization + dynamics in each branch
+                @test all(angle -> angle ≈ deg2rad(degrees),angles)
+                settings = read(joinpath(expected,"pazy_linear_LCO_settings.txt"),String)
+                @test occursin("Root incidence [deg]: $(rad2deg(deg2rad(degrees)))",settings)
+                @test isfile(joinpath(expected,"pazy_linear_LCO_upsweep.csv"))
+                @test isfile(joinpath(expected,"pazy_linear_LCO_downsweep.csv"))
+                @test isfile(joinpath(expected,"pazy_linear_LCO_root_strain_vs_airspeed.png"))
+                @test isfile(joinpath(expected,"pazy_linear_LCO_root_strain_history.png"))
+                for (branch,expected_rate) in ((result.upsweep,0.425),(result.downsweep,-0.85))
+                    @test all(
+                        isapprox.(diff(branch.result.airspeed_history) ./ diff(branch.result.time),
+                            expected_rate; atol=1e-12)
+                    )
                 end
+                @test Base.invokelatest(getproperty,LCOSweepOutputHarness,:pulse_start) ≈ (high - 49.0) / 0.85
+
+                # Plot-only must resolve this angle's existing run, not allocate one.
+                plotSource = replace(source,"plot_only = false" => "plot_only = true")
+                Base.include_string(LCOSweepOutputHarness,plotSource,path)
+                @test Base.invokelatest(getproperty,LCOSweepOutputHarness,:output_directory) == expected
+                @test length(LCOSweepOutputHarness.requested_angles) == callsBefore + 4
             end
-            callsBefore = length(LCOSweepOutputHarness.requested_angles)
-            @test_throws ArgumentError LCOSweepOutputHarness.run_pazy_linear_LCO(;
-                angle_of_attack=deg2rad(7.0),output_directory=legacy)
-            @test length(LCOSweepOutputHarness.requested_angles) == callsBefore
-            for (path,contents) in original
-                @test read(path) == contents
-            end
-        finally
-            isnothing(previous_run) ? delete!(ENV,"PAZY_LCO_DOWNSWEEP_PULSE_RUN") :
-            (ENV["PAZY_LCO_DOWNSWEEP_PULSE_RUN"] = previous_run)
+        end
+        callsBefore = length(LCOSweepOutputHarness.requested_angles)
+        @test_throws ArgumentError LCOSweepOutputHarness.run_pazy_linear_LCO(;
+            angle_of_attack=deg2rad(7.0),output_directory=legacy)
+        @test length(LCOSweepOutputHarness.requested_angles) == callsBefore
+        for (path,contents) in original
+            @test read(path) == contents
         end
     end
 end

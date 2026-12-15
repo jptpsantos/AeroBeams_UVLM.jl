@@ -15,16 +15,14 @@ was run. This is postprocessing only, and does not load an aeroelastic solver.
 PNG, SVG and processing settings are written into the selected run's
 `spectrograms` folder, keeping angles and simulation runs separate.
 
-To process both independently saved branches:
+To process both independently saved branches, set `plot_branches = :both` (and
+`input_directory` for another run) at the top of the script and run it as above.
 
-```powershell
-julia --project=. lib/WingPropellerUVLM/dev/pazy/plot_pazy_LCO_spectrogram.jl lib/WingPropellerUVLM/examples/pazy_aerobeams_coupled/output/LCO_downsweep_pulse both
-```
-
-From a Julia REPL or the IDE, include the file and call the function explicitly:
+From a Julia REPL or the IDE, include the module file and call the function explicitly:
 
 ```julia
-include("lib/WingPropellerUVLM/dev/pazy/plot_pazy_LCO_spectrogram.jl")
+include("lib/WingPropellerUVLM/dev/pazy/PazyLCOSpectrogram.jl")
+using .PazyLCOSpectrogram: plot_pazy_LCO_spectrogram
 results = plot_pazy_LCO_spectrogram(;
     angle_of_attack_deg=3.0,      # newest saved 3-degree run; use 5.0 or 7.0 as needed
     plot_branches=:upsweep,       # :upsweep, :downsweep, or :both

@@ -1,4 +1,6 @@
 # Replay the measurements used by dev/Pazy/S0/S0MatchingAirspeedSweep.jl.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/dev/pazy/run_pazy_s0_matching_airspeed_sweep.jl
 ENV["GKSwstype"] = get(ENV,"GKSwstype","100")
 include(joinpath(@__DIR__,"run_pazy_s10_matching_airspeed_sweep.jl"))
 
@@ -14,6 +16,9 @@ runPart = :full
 
 # Mesh: :nominal or :refined
 mesh = :nominal
+
+# Replot a saved comparison.jld2 instead of running (path), or nothing to run
+plotOnlyFile = nothing
 
 # Simulated duration from the start of the selected part [s]; nothing = whole part
 duration = nothing
@@ -323,14 +328,8 @@ function run_pazy_s0_matching_airspeed_sweep(;
     return results_file
 end
 
-# Run with the parameters at the top of this file. Optional command-line overrides:
-#   julia run_pazy_s0_matching_airspeed_sweep.jl [testName [runPart [mesh]]]
-#   julia run_pazy_s0_matching_airspeed_sweep.jl --plot-only path/to/comparison.jld2
-if abspath(PROGRAM_FILE) == @__FILE__
-    if length(ARGS) == 2 && ARGS[1] == "--plot-only"
-        plot_pazy_s0_matching_airspeed_sweep(ARGS[2])
-    else
-        run_pazy_s0_matching_airspeed_sweep(; test_name=get(ARGS,1,testName),
-            run_part=Symbol(get(ARGS,2,string(runPart))),mesh=Symbol(get(ARGS,3,string(mesh))))
-    end
+if isnothing(plotOnlyFile)
+    run_pazy_s0_matching_airspeed_sweep(; test_name=testName,run_part=runPart,mesh)
+else
+    plot_pazy_s0_matching_airspeed_sweep(plotOnlyFile)
 end

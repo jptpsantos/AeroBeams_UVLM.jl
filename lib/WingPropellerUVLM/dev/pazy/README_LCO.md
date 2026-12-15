@@ -82,7 +82,8 @@ allowing earlier short numerical diagnostics and fixed-duration comparisons.
 Spectrograms follow the selected run and are saved in its `spectrograms` folder:
 
 ```julia
-include("lib/WingPropellerUVLM/dev/pazy/plot_pazy_LCO_spectrogram.jl")
+include("lib/WingPropellerUVLM/dev/pazy/PazyLCOSpectrogram.jl")
+using .PazyLCOSpectrogram: plot_pazy_LCO_spectrogram
 plot_pazy_LCO_spectrogram(; angle_of_attack_deg=3.0, plot_branches=:both)
 plot_pazy_LCO_spectrogram(; angle_of_attack_deg=7.0, plot_branches=:both)
 ```
@@ -122,9 +123,9 @@ the simulation finishes. Branch CSVs share exactly one peak-speed sample;
 `time_s` is global (0-40 s up, 40-60 s down), and `branch_time_s` starts at zero
 for each branch. A single global time/airspeed/strain plot shows the reversal.
 
-Set `PAZY_CONTINUOUS_LCO_RUN=false` before including the continuous runner to
-load its functions without executing a simulation. The independent runner uses
-its own `PAZY_LCO_RUN` switch.
+The functions of the continuous runner are in `PazyContinuousLCOSweep.jl`, and
+those of the independent runner in `PazyLCOSweep.jl`; include those files to
+load the functions without running a simulation.
 
 To regenerate the continuous strain-versus-speed figure from its saved CSVs,
 run `plot_pazy_continuous_LCO.jl` directly, or use:
@@ -192,13 +193,11 @@ reset to zero. Equilibrium and dynamic timesteps, wake capacities, operating
 points, meshes and UVLM settings are checked for compatibility. The static
 initialization is preserved separately for inspection.
 
-Edit the parameter block at the bottom of `run_pazy_LCO.jl`, or load without
-execution and call the driver:
+Edit the parameter block at the top of `run_pazy_LCO.jl`, or load the
+functions from `PazyLCOSweep.jl` and call the driver:
 
 ```julia
-ENV["PAZY_LCO_RUN"] = "false"
-include("lib/WingPropellerUVLM/dev/pazy/run_pazy_LCO.jl")
-delete!(ENV, "PAZY_LCO_RUN")
+include("lib/WingPropellerUVLM/dev/pazy/PazyLCOSweep.jl")
 
 lco_results = run_pazy_linear_LCO(;
     initial_speed=35.0, peak_speed=52.0,
@@ -221,8 +220,8 @@ With `pulse_branches=:downsweep`, this runner performs the 35 -> 52 m/s upsweep 
 then an independently initialized 52 -> 35 m/s downsweep in 20 s with a tip
 pulse triggered at 49 m/s. Edit `pulse_speed`, `pulse_coefficient`, and
 `pulse_duration` in that file. It saves under `output/LCO_downsweep_pulse/AoA<degrees>/run_NNN` and
-does not include or execute `run_pazy_LCO.jl`. Set
-`PAZY_LCO_DOWNSWEEP_PULSE_RUN=false` before including it to load without running.
+does not include or execute `run_pazy_LCO.jl`; it loads the functions from
+`PazyLinearLCOSweep.jl`.
 
 Set `pulse_branches=:both` to excite both independently initialized branches,
 `:upsweep` to excite only the upsweep, or `:none` for an unforced control.
@@ -411,8 +410,8 @@ and compares linear and dynamic-stall aerodynamic models. The dashed steady
 reference curve requires separate converged static solutions over the speed
 range, using the same strain reconstruction. A dynamic mean is not that curve.
 
-The earlier staircase analysis remains available as `run_pazy_LCO()` after
-loading with execution disabled, and writes to `output/LCO_sweep`.
+The earlier staircase analysis remains available as `run_pazy_LCO()` of
+`PazyLCOSweep.jl`, and writes to `output/LCO_sweep`.
 
 ## Constant-speed diagnostic
 

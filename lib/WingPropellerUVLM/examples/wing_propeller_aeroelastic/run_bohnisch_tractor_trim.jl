@@ -1,7 +1,13 @@
 # Rigid installed-rotor trim for the single-rotor Bohnisch tractor flutter setup.
-include(joinpath(@__DIR__,"run_trim.jl"))
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/examples/wing_propeller_aeroelastic/run_bohnisch_tractor_trim.jl
+include(joinpath(@__DIR__,"src","shaft_trim.jl"))
 using WingPropellerUVLM: initialize_wing_propeller_uvlm_system, Uniform,
     update_propeller_grids!, commit_wake_rows!
+
+# Airspeeds (m/s) and the reference blade pitch at 75% radius (deg) that brackets each trim
+referencePitch = Dict(155.0=>42.55,160.0=>43.46,165.0=>44.35,170.0=>45.20)
+speeds = nothing # nothing: every speed of referencePitch, in increasing order
 
 function bohnisch_tractor_loads(freestreamSpeed,beta75; revolutions=4)
     revolutions >= 2 || throw(ArgumentError("At least two revolutions are required to check wake drift"))
@@ -112,12 +118,8 @@ function trim_bohnisch_tractor(freestreamSpeed,referencePitch)
         thrusting=solve(r -> r.thrust-750.0,1.0))
 end
 
-if abspath(PROGRAM_FILE) == abspath(@__FILE__)
-    referencePitch = Dict(155.0=>42.55,160.0=>43.46,165.0=>44.35,170.0=>45.20)
-    speeds = isempty(ARGS) ? sort!(collect(keys(referencePitch))) : parse.(Float64,ARGS)
-    for speed in speeds
-        result = trim_bohnisch_tractor(speed,referencePitch[speed])
-        println(result)
-        flush(stdout)
-    end
+for speed in (isnothing(speeds) ? sort!(collect(keys(referencePitch))) : speeds)
+    result = trim_bohnisch_tractor(speed,referencePitch[speed])
+    println(result)
+    flush(stdout)
 end

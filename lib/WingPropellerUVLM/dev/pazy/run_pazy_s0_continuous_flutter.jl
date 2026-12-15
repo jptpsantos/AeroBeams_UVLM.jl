@@ -1,7 +1,7 @@
 # Rectangular (S0) Pazy wing: one UVLM integration through both speed sweeps.
 # From the repository root:
 # julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/dev/pazy/run_pazy_s0_continuous_flutter.jl
-# Add --smoke for a short execution check, which cannot identify flutter.
+# Set smoke = true for a short execution check, which cannot identify flutter.
 println("Loading the coupled UVLM solver...")
 flush(stdout)
 # Establish the examples dependency graph before the plotting helpers load.
@@ -29,8 +29,8 @@ wake_length_chords = 5.0
 core_radius = 1e-6                   # m, same as run_pazy_wing_uvlm.jl
 perturbation_amplitude = 0.01        # N, small initial tip pulse to seed motion
 perturbation_duration = 0.1          # s; no additional pulse at reversal
+smoke = false                        # true: short execution check; cannot identify flutter
 
-smoke = "--smoke" in ARGS
 if smoke
     # Keep the physical model and UVLM mesh; only shorten the speed excursion.
     peak_speed = 35.01

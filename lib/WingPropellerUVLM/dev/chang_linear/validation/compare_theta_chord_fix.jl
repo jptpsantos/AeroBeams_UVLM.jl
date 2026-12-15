@@ -1,8 +1,8 @@
 # Compare the twin-propeller response before and after the 2026-12-09
 # theta_chord sign fix (THETA_CHORD_SIGN_FIX.md).
 #
-# Usage:
-#   julia --project=lib/WingPropellerUVLM compare_theta_chord_fix.jl LEGACY.csv CORRECTED.csv OUTDIR
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/dev/chang_linear/validation/compare_theta_chord_fix.jl
 #
 # Both CSV files are history files written by run_chang_linear_aeroelastic.jl.
 
@@ -13,6 +13,13 @@ using LinearAlgebra
 push!(LOAD_PATH,normpath(joinpath(@__DIR__,"..","..","..","examples")))
 using Plots
 pop!(LOAD_PATH)
+
+# Histories written by run_chang_linear_aeroelastic.jl (THETA_CHORD_SIGN_FIX.md) and output folder
+caseOutput = joinpath(@__DIR__,"..","..","..","examples","chang_linear_aeroelastic","output")
+legacyFile = joinpath(caseOutput,"twin_propeller",
+    "chang_linear_imperial_uvlm_BD_82.0mps_1232.63301527rpm_interaction_off_history.csv")
+correctedFile = nothing # Set to the corrected history CSV.
+outputDirectory = joinpath(caseOutput,"tcf","comparison")
 
 function read_history(path)
     data,header = readdlm(path,','; header=true)
@@ -96,6 +103,5 @@ function compare_theta_chord_fix(legacyPath,correctedPath,outputDirectory)
     return table
 end
 
-if abspath(PROGRAM_FILE) == @__FILE__
-    compare_theta_chord_fix(ARGS[1],ARGS[2],ARGS[3])
-end
+isnothing(correctedFile) && error("Set correctedFile to the corrected history CSV")
+compare_theta_chord_fix(legacyFile,correctedFile,outputDirectory)

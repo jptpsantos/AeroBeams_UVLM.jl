@@ -1,3 +1,5 @@
+# Worker of run_study.jl, run in a separate process on the patched UVLM copy;
+# its arguments are the copy folder and the cases ("all", "rigid" or "coupled").
 import AeroBeams
 import WingPropellerUVLM
 using DelimitedFiles, LinearAlgebra, Printf

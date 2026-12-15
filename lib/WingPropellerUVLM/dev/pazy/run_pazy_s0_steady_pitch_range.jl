@@ -1,10 +1,16 @@
 # Steady S0 benchmark following dev/Pazy/S0/S0PitchRange.jl.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/dev/pazy/run_pazy_s0_steady_pitch_range.jl
+# validation/verify_pazy_steady_sources.jl includes this file without running it.
 ENV["GKSwstype"] = get(ENV,"GKSwstype","100")
 include(joinpath(@__DIR__,"..","..","examples","pazy_aerobeams_coupled","PazyWingUVLMStatic.jl"))
 include(joinpath(@__DIR__,"PazySteadyNativeReference.jl"))
 using DelimitedFiles
 import Plots
 import Plots: grid
+
+# Run settings
+plotOnly = false # true: replot the saved results without running
 
 const S0_PITCH_RANGE = (3,5,7)
 const S0_STUDY_DIRECTORY = joinpath(@__DIR__,"output","s0_steady_pitch_range")
@@ -205,14 +211,11 @@ function s0_caption(label,size)
 end
 
 if abspath(PROGRAM_FILE) == abspath(@__FILE__)
-    all(arg -> arg in ("--plot-only","--beam-rod"),ARGS) ||
-        error("Usage: run_pazy_s0_steady_pitch_range.jl [--beam-rod] [--plot-only]")
-    beamRod = "--beam-rod" in ARGS
-    outputDirectory = beamRod ? S0_BEAM_ROD_DIRECTORY : S0_STUDY_DIRECTORY
-    modelOptions = beamRod ? S0_BEAM_ROD_OPTIONS : S0_MODEL_OPTIONS
+    outputDirectory = S0_STUDY_DIRECTORY
+    modelOptions = S0_MODEL_OPTIONS
     modelLabel = "S0 refined beam with 16-element tip rod"
     failures = 0
-    if !("--plot-only" in ARGS)
+    if !plotOnly
         LinearAlgebra.BLAS.set_num_threads(1)
         failures = run_s0_steady_pitch_range(; outputDirectory,modelOptions)
     end

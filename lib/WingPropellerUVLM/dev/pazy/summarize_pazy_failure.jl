@@ -1,7 +1,20 @@
-# Summarize the diagnostic histories; does not rerun either solver.
+# Summarize the diagnostic histories of audit_pazy_failure.jl; does not rerun either solver.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/dev/pazy/summarize_pazy_failure.jl
 using DelimitedFiles,LinearAlgebra,Statistics
 include(joinpath(@__DIR__,"..","..","examples","pazy_aerobeams_coupled","PazyWingUVLMCoupling.jl"))
 const Plots = AeroBeams.Plots
+
+# Audit folders; nothing takes the newest output/failure_audit_*_loose or _strong.
+looseFolder = nothing
+strongFolder = nothing
+
+function latest_failure_audit(mode)
+    folders = filter(name -> startswith(name,"failure_audit_") && endswith(name,"_" * mode),
+        readdir(joinpath(@__DIR__,"output")))
+    isempty(folders) && error("No output/failure_audit_*_",mode," folder; run audit_pazy_failure.jl first")
+    return joinpath(@__DIR__,"output",last(sort(folders)))
+end
 
 function load_history(folder)
     data,header = readdlm(joinpath(folder,"history.tsv"),'\t',Float64; header=true)
@@ -42,8 +55,7 @@ function summarize_history(io,data,name)
     )
 end
 
-function main()
-    looseFolder,strongFolder = ARGS
+function summarize_pazy_failure(looseFolder,strongFolder)
     loose,strong = load_history(looseFolder),load_history(strongFolder)
     report_path = joinpath(looseFolder,"comparison_summary.txt")
     open(report_path,"w") do io
@@ -77,4 +89,5 @@ function main()
     Plots.savefig(figure,path)
     println("Saved ",path)
 end
-main()
+summarize_pazy_failure(isnothing(looseFolder) ? latest_failure_audit("loose") : looseFolder,
+    isnothing(strongFolder) ? latest_failure_audit("strong") : strongFolder)

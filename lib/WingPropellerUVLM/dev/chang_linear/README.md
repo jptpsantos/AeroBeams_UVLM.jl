@@ -44,7 +44,7 @@ The convergence entries run in the studies environment
 | `validation/benchmark_chang_threaded_wake.jl` | Threaded wake commit: timing and exact equality with serial (`--threads=4`) |
 | `validation/compare_theta_chord_fix.jl` | Response before and after the `theta_chord` sign fix |
 | `validation/analyze_chang_damping.jl` | Exponential-envelope fit of a saved history |
-| `validation/test_pitch_mode_identification.jl` | Pitch-mode identification of `analyze_pitch_phase.jl` |
+| `validation/test_pitch_mode_identification.jl` | Pitch-mode identification of `pitch_phase_analysis.jl` |
 | `validation/verify_independent_convergence.jl` | Smoke run of the two convergence entries |
 | `validation/conservative_lumped_modal/` | Evidence and tests for the adopted inertia remap |
 
@@ -53,11 +53,12 @@ The convergence entries run in the studies environment
 ## Plots of saved histories
 
 These read `output/multi_prop/single_propeller_history.txt` from the case
-folder (written by `export_chang_organized_history`) unless a path is given.
+folder (written by `export_chang_organized_history`) unless `historyFile` at
+the top of the script names another one.
 
 | Script | Plot |
 |:--|:--|
-| `analyze_pitch_phase.jl` | Pitch amplitude and phase fits (also used by the convergence study) |
+| `analyze_pitch_phase.jl` | Pitch amplitude and phase fits; the fits are in `pitch_phase_analysis.jl`, also used by the convergence study |
 | `plot_pitch_amplitude_phase.jl`, `plot_pitch_amplitude_phase_history.jl` | Pitch amplitude and phase |
 | `plot_hub_pitch_mode.jl` | Wing and hub pitch from a history with attachment twist |
 | `plot_whirl_mode.jl` | Whirl-like mode of a single-propeller history |

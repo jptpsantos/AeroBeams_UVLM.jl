@@ -1,5 +1,12 @@
-# Run from PowerShell with --threads=10 and the local studies project.
+# Aeroelastic convergence campaign in a separate worker process, with progress
+# monitoring and per-case tables.
+# Run from the repository root with
+# julia --threads=10 --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/run_chang_convergence_monitored.jl
 using Dates,DelimitedFiles,Printf
+
+# Campaign
+dryRun = false # true: write the case plan only.
+dampingTarget = :propeller # :propeller (pitch/yaw) or :wing (tip bending/twist)
 
 const ENTRY = joinpath(@__DIR__,"chang_convergence_aeroelastic.jl")
 const OUTPUT = normpath(joinpath(@__DIR__,"..","..","output"))
@@ -117,7 +124,7 @@ function monitor_campaign(io,directory,worker;dryRun=false)
 end
 
 function run_monitored(;dryRun=false,dampingTarget=:propeller)
-    dampingTarget in (:wing,:propeller) || throw(ArgumentError("Use --damping-target=wing or --damping-target=propeller"))
+    dampingTarget in (:wing,:propeller) || throw(ArgumentError("dampingTarget must be :wing or :propeller"))
     mkpath(OUTPUT)
     prefix = "convergence_aeroelastic_$(Threads.nthreads())threads_$(Dates.format(now(),"yyyymmdd_HHMMSS"))_"
     directory = mktempdir(OUTPUT;prefix,cleanup=false)
@@ -142,22 +149,8 @@ function run_monitored(;dryRun=false,dampingTarget=:propeller)
     return directory
 end
 
-function monitored_cli(args=ARGS)
-    dryRun = false
-    dampingTarget = :propeller
-    for arg in args
-        if arg == "--dry-run"
-            dryRun = true
-        elseif startswith(arg,"--damping-target=")
-            dampingTarget = Symbol(last(split(arg,'=';limit=2)))
-        else
-            throw(ArgumentError("Unknown argument $arg. Use --dry-run or --damping-target=wing|propeller."))
-        end
-    end
-    return run_monitored(;dryRun,dampingTarget)
-end
-
 if abspath(PROGRAM_FILE) == @__FILE__
+    # The campaign starts this file again as its worker process, with these arguments.
     if !isempty(ARGS) && first(ARGS) == "--worker"
         get!(ENV,"GKSwstype","100")
         include(ENTRY)
@@ -167,6 +160,6 @@ if abspath(PROGRAM_FILE) == @__FILE__
         study = C.create_study(settings; outputDirectory=ARGS[2])
         C.WingPropellerUVLMStudies.solve!(study)
     else
-        monitored_cli()
+        run_monitored(; dryRun,dampingTarget)
     end
 end

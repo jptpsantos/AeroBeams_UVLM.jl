@@ -7,8 +7,8 @@
 # nodal loads used by the production aeroelastic driver.
 #
 # Internal backend. The independent chang_convergence_aerodynamic.jl entry
-# supplies explicit options. Run this file directly for one case with the default
-# options, or call main(; options, outputDirectory, plotResults).
+# supplies explicit options. Call run_coupled_aerodynamic_case(; options,
+# outputDirectory, plotResults) for one case.
 
 using Dates
 using DelimitedFiles
@@ -460,12 +460,12 @@ function write_coefficient_plot(result,output_directory,history_path,revolution_
 end
 
 """
-    main(; options=ChangCoupledAerodynamicOptions(), outputDirectory=nothing, plotResults=true)
+    run_coupled_aerodynamic_case(; options=ChangCoupledAerodynamicOptions(), outputDirectory=nothing, plotResults=true)
 
 Run one rigid coupled aerodynamic case and write its results. `outputDirectory=nothing`
 writes to a time-stamped folder under `dev/chang_linear/output/`.
 """
-function main(; options=ChangCoupledAerodynamicOptions(),outputDirectory=nothing,plotResults=true)
+function run_coupled_aerodynamic_case(; options=ChangCoupledAerodynamicOptions(),outputDirectory=nothing,plotResults=true)
     result = simulate_coupled_aerodynamics(options)
     runStamp = Dates.format(now(),"yyyymmdd_HHMMSS")
     output_directory = abspath(something(outputDirectory,
@@ -481,8 +481,4 @@ function main(; options=ChangCoupledAerodynamicOptions(),outputDirectory=nothing
     println("  history: $(paths.history_path)")
     println("  plot:    $(paths.plot_path)")
     return result
-end
-
-if abspath(PROGRAM_FILE) == @__FILE__
-    main()
 end

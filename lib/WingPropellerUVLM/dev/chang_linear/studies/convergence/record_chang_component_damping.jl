@@ -1,8 +1,13 @@
 # Apply the recorded moving-block settings to wing sweeps, using the saved
 # wing-tip histories. Blade, wake and azimuth sweeps use pylon pitch and yaw.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/record_chang_component_damping.jl
 import WingPropellerUVLMStudies as Studies
 include(joinpath(@__DIR__,"plot_chang_convergence_sensitivity.jl"))
 const Convergence = Studies.Convergence
+
+# Saved aeroelastic campaign folder
+recordDirectory = nothing # Set to a campaign folder in output.
 
 component_target(family) = family in (:wing_span,:wing_chord) ? :wing : :propeller
 decode_optional(value) = value == "nothing" ? nothing : value
@@ -111,6 +116,5 @@ function record_damping_by_component(directory)
     return save_sensitivity_plots(collect(groups),output,settings["physical"]["speed_mps"])
 end
 
-if abspath(PROGRAM_FILE) == @__FILE__
-    println(record_damping_by_component(abspath(only(ARGS))))
-end
+isnothing(recordDirectory) && error("Set recordDirectory to a saved aeroelastic campaign folder")
+println(record_damping_by_component(abspath(recordDirectory)))

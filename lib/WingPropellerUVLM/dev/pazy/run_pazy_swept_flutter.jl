@@ -1,3 +1,6 @@
+# Swept Pazy wings (S10, S20): native AeroBeams and UVLM flutter onset versus root pitch.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/dev/pazy/run_pazy_swept_flutter.jl
 if !isdefined(@__MODULE__,:PazyFlutterSweep)
     include(joinpath(@__DIR__,"PazyFlutterSweep.jl"))
 end
@@ -105,6 +108,12 @@ trim_rtol = 0.02
 save_histories = false
 plot_slice_boundaries = false
 plot_comparison = true
+
+# Run
+run_method = :both                    # :both, :native or :uvlm
+uvlm_center_mps = nothing             # :uvlm only: centre of the UVLM onset search, m/s
+dry_run = false                       # true: check the configuration only
+plot_only_directory = nothing         # path: replot a saved run instead of running
 
 function swept_uvlm_settings()
     stepChords = match_wake_panel_chord ? 1/chordwise_panels : time_step_chords
@@ -428,16 +437,14 @@ function write_swept_flutter_plots(directory)
     return paths
 end
 
+# Runs only when this file is executed directly; including it loads the functions.
 if abspath(PROGRAM_FILE) == abspath(@__FILE__)
-    if length(ARGS) == 2 && first(ARGS) == "--plot-only"
-        plot_pazy_swept_flutter(last(ARGS))
-    elseif length(ARGS) == 2 && first(ARGS) == "--uvlm-only"
-        center = tryparse(Float64,last(ARGS))
-        run_pazy_swept_flutter(; method=:uvlm,uvlm_center_mps=center)
+    if !isnothing(plot_only_directory)
+        plot_pazy_swept_flutter(plot_only_directory)
+    elseif run_method == :uvlm
+        run_pazy_swept_flutter(; method=:uvlm,uvlm_center_mps)
     else
-        all(in(("--check-config","--native-only")),ARGS) ||
-            throw(ArgumentError("Use --check-config, --native-only, --uvlm-only CENTER_MPS or --plot-only DIRECTORY"))
-        method = "--native-only" in ARGS ? :native : :both
-        run_pazy_swept_flutter(; method,dry_run="--check-config" in ARGS)
+        run_method in (:both,:native) || throw(ArgumentError("run_method must be :both, :native or :uvlm"))
+        run_pazy_swept_flutter(; method=run_method,dry_run)
     end
 end

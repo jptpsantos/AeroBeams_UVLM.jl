@@ -1,4 +1,11 @@
-# Run from any directory with Julia 1.13. The source and project copies are temporary.
+# Wake-interface core correction, run on a temporary copy of the UVLM source.
+# Run from the repository root with
+# julia lib/WingPropellerUVLM/dev/pazy/wake_interface/run_study.jl
+# It runs analyze.jl in a separate Julia process with the patched source.
+
+# Cases: "all", "rigid" or "coupled"
+mode = "all"
+
 const package_root = normpath(joinpath(@__DIR__,"..","..",".."))
 const repo_root = normpath(joinpath(package_root,"..",".."))
 const original_project = joinpath(package_root,"examples")
@@ -33,13 +40,13 @@ function write_experiment_environment(scratch)
     return env
 end
 
-function run_study(args)
+function run_study(mode)
     parent = mkpath(joinpath(repo_root,"tmp"))
     mktempdir(parent) do scratch
         env = write_experiment_environment(scratch)
         runner = joinpath(@__DIR__,"analyze.jl")
-        run(`$(Base.julia_cmd()) --startup-file=no --compiled-modules=existing --project=$env --threads=2 $runner $scratch $args`)
+        run(`$(Base.julia_cmd()) --startup-file=no --compiled-modules=existing --project=$env --threads=2 $runner $scratch $mode`)
     end
 end
 
-run_study(ARGS)
+run_study(mode)

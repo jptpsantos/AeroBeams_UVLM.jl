@@ -1,5 +1,10 @@
-# Run with the repository's examples project in a separate Julia process.
+# Stability sweep from a saved spanwise Cn-alpha profile, baseline or corrected.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/dev/pazy/wake_interface/analyze_stability.jl
 using AeroBeams, DelimitedFiles, LinearAlgebra, Printf
+
+# Profile: "baseline" (static_spanwise_cn_cm study) or "corrected" (output of run_study.jl)
+profileSource = "corrected"
 
 const example = normpath(joinpath(@__DIR__,".."))
 const output = mkpath(joinpath(@__DIR__,"output"))
@@ -86,4 +91,4 @@ function run_stability(tag)
     export_stability(tag,speeds,frequencies,growth,tip_deflections)
 end
 
-run_stability(only(ARGS))
+run_stability(profileSource)

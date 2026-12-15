@@ -5,10 +5,11 @@ import WingPropellerUVLMStudies as S
 const EXAMPLE = normpath(joinpath(@__DIR__,"..","..","..","examples","chang_linear_aeroelastic"))
 include(joinpath(@__DIR__,"..","..","chang_linear","studies","convergence","chang_convergence_aerodynamic.jl"))
 include(joinpath(@__DIR__,"..","..","chang_linear","studies","convergence","chang_convergence_aeroelastic.jl"))
-include(joinpath(EXAMPLE,"..","prescribed_wing.jl"))
+include(joinpath(EXAMPLE,"..","prescribed_wing.jl")) # Runs the example; defines problem.
+prescribedWingProblem = problem
 
 @testset "Executable examples and Chang facade parity" begin
-    @test PrescribedWingExample.main().results.completed
+    @test prescribedWingProblem.results.completed
     C = S.Convergence
     a = ChangConvergenceAerodynamic.aerodynamic_study()
     # Fix the reference operating point independently of editable study inputs.

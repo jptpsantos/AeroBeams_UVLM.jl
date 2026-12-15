@@ -1,7 +1,12 @@
-# Run from VS Code or with:
-# julia --project=lib/WingPropellerUVLM/examples path/to/plot_wing_mesh_damping.jl
-# Add --differences for successive percentage variations, as for the propeller.
-# Only saved tables are read; no simulations or damping fits are rerun.
+# Wing damping versus each wing mesh direction, as for the propeller. Only saved
+# tables are read; no simulations or damping fits are rerun.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/plot_wing_mesh_damping.jl
+
+# Results and figures
+wingMeshDirectory = nothing # nothing: output/convergence_aeroelastic_wing
+differences = false # true: successive percentage variations.
+
 if !isinteractive()
     get!(ENV,"GKSwstype","140")
 end
@@ -144,8 +149,6 @@ end
 end
 
 if abspath(PROGRAM_FILE) == (@__FILE__) || isinteractive()
-    differences = "--differences" in ARGS
-    directories = filter(!=("--differences"),ARGS)
-    directory = isempty(directories) ? ChangWingMeshDampingPlots.DEFAULT_DIRECTORY : only(directories)
+    directory = isnothing(wingMeshDirectory) ? ChangWingMeshDampingPlots.DEFAULT_DIRECTORY : wingMeshDirectory
     wing_mesh_damping = ChangWingMeshDampingPlots.plot_wing_mesh_damping(directory; differences)
 end

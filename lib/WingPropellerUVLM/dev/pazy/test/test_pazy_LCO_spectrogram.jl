@@ -4,7 +4,8 @@ const PAZY_EXAMPLE_DIR = normpath(joinpath(@__DIR__,".."))
 # julia --project=. lib/WingPropellerUVLM/dev/pazy/test/test_pazy_LCO_spectrogram.jl
 using Test
 using DelimitedFiles
-include(joinpath(PAZY_EXAMPLE_DIR,"plot_pazy_LCO_spectrogram.jl"))
+include(joinpath(PAZY_EXAMPLE_DIR,"PazyLCOSpectrogram.jl"))
+using .PazyLCOSpectrogram: pazy_strain_stft,plot_pazy_LCO_spectrogram
 
 @testset "Calibrated strain STFT" begin
     time = collect(0:0.001:1.999)

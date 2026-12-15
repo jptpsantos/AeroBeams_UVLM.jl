@@ -1,5 +1,6 @@
-import Pkg
-Pkg.activate(normpath(joinpath(@__DIR__,"..","..","..")))
+# Check the Xu, Bohnisch and Chang structural models against reference matrices.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/examples/wing_propeller_aeroelastic/validation/verify_structural_models.jl
 
 using LinearAlgebra
 using Printf

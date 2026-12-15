@@ -1,6 +1,13 @@
 # Diagnostic only: test the discrete-time rotational chain rule against
 # independently finite-differenced residuals. Production files are unchanged.
-include(joinpath(@__DIR__,"replay_pazy_failure.jl"))
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/dev/pazy/audit_pazy_dynamic_tangent.jl
+using LinearAlgebra,Serialization
+include(joinpath(@__DIR__,"..","..","examples","pazy_aerobeams_coupled","PazyWingUVLMCoupling.jl"))
+
+# Checkpoint written by audit_pazy_failure.jl; nothing takes the newest
+# output/failure_audit_*/failure.jls.
+checkpoint = nothing
 
 function add_time_chain_rule!(p)
     for e in p.model.assemblyData.elements
@@ -85,8 +92,14 @@ function tangent_audit(data)
     end
 end
 
-data = deserialize(only(ARGS))
-path = joinpath(dirname(only(ARGS)),"dynamic_tangent_audit.txt")
+if isnothing(checkpoint)
+    checkpoints = filter(isfile,joinpath.(@__DIR__,"output",
+        filter(startswith("failure_audit_"),readdir(joinpath(@__DIR__,"output"))),"failure.jls"))
+    isempty(checkpoints) && error("No output/failure_audit_*/failure.jls; run audit_pazy_failure.jl first")
+    checkpoint = last(sort(checkpoints))
+end
+data = deserialize(checkpoint)
+path = joinpath(dirname(checkpoint),"dynamic_tangent_audit.txt")
 open(path,"w") do io
     redirect_stdout(io) do
         Base.invokelatest(tangent_audit,data)

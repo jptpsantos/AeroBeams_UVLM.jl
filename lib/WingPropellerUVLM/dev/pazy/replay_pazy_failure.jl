@@ -1,7 +1,13 @@
 # Replay the SAME failing physical step from audit_pazy_failure.jl's checkpoint.
 # No time advance, load clipping, or changes to the production solvers.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/dev/pazy/replay_pazy_failure.jl
 using LinearAlgebra,Serialization
 include(joinpath(@__DIR__,"..","..","examples","pazy_aerobeams_coupled","PazyWingUVLMCoupling.jl"))
+
+# Checkpoint written by audit_pazy_failure.jl; nothing takes the newest
+# output/failure_audit_*/failure.jls.
+checkpoint = nothing
 
 function replay_failure_data(data)
     ctx = data.before
@@ -53,16 +59,19 @@ function replay_failure_data(data)
     end
 end
 
-if abspath(PROGRAM_FILE) == @__FILE__
-    checkpoint = only(ARGS)
-    data = deserialize(checkpoint)
-    # Deserializing user-defined motion functions can introduce new methods.
-    # Enter their world before calling the structural assembly routines.
-    path = joinpath(dirname(checkpoint),"step_replay.txt")
-    open(path,"w") do io
-        redirect_stdout(io) do
-            Base.invokelatest(replay_failure_data,data)
-        end
-    end
-    print(read(path,String))
+if isnothing(checkpoint)
+    checkpoints = filter(isfile,joinpath.(@__DIR__,"output",
+        filter(startswith("failure_audit_"),readdir(joinpath(@__DIR__,"output"))),"failure.jls"))
+    isempty(checkpoints) && error("No output/failure_audit_*/failure.jls; run audit_pazy_failure.jl first")
+    checkpoint = last(sort(checkpoints))
 end
+data = deserialize(checkpoint)
+# Deserializing user-defined motion functions can introduce new methods.
+# Enter their world before calling the structural assembly routines.
+path = joinpath(dirname(checkpoint),"step_replay.txt")
+open(path,"w") do io
+    redirect_stdout(io) do
+        Base.invokelatest(replay_failure_data,data)
+    end
+end
+print(read(path,String))

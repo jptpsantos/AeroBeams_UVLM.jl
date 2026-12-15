@@ -345,14 +345,15 @@ when an older module is already retained in the IDE REPL.
 
 After updating the source, start a fresh Julia process to replace any cached
 older definitions. Check the runner's keyword compatibility without starting
-simulations or creating result folders:
+simulations or creating result folders: set `checkConfig = true` at the top of
+the runner and run
 
 ```powershell
-julia --startup-file=no --project=. lib/WingPropellerUVLM/dev/pazy/run_pazy_bifurcation.jl --check-config
+julia --startup-file=no --project=. lib/WingPropellerUVLM/dev/pazy/run_pazy_bifurcation.jl
 ```
 
 This checks the entry-point keyword dispatch with `enabled=false`; it does not
-solve a structural model or verify numerical convergence. Omit `--check-config`
+solve a structural model or verify numerical convergence. Set `checkConfig = false`
 to run the configured study. Do not remove the plotting/extrema keywords to
 work around a stale session, since they control the requested outputs.
 

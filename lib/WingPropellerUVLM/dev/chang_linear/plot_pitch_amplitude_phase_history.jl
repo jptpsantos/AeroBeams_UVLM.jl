@@ -1,9 +1,14 @@
 # Moving-window pitch amplitude and phase comparison from a recorded history.
-# From the repository root:
-# julia --project=. lib/WingPropellerUVLM/dev/chang_linear/plot_pitch_amplitude_phase_history.jl [history.txt or .csv]
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/dev/chang_linear/plot_pitch_amplitude_phase_history.jl
+
+# History (txt or csv) and output folder (nothing: pitch_phase_analysis next to the history)
+historyFile = joinpath(@__DIR__,"..","..","examples","chang_linear_aeroelastic","output","multi_prop","single_propeller_history.txt")
+outputDirectory = nothing
+
 module PitchAmplitudePhaseHistory
 
-include(joinpath(@__DIR__,"analyze_pitch_phase.jl"))
+include(joinpath(@__DIR__,"pitch_phase_analysis.jl"))
 
 function read_pitch_pair(path; wing_location=:tip,propeller_pitch=:auto)
     lines = readlines(path)
@@ -243,8 +248,4 @@ end
 
 end
 
-if abspath(PROGRAM_FILE) == @__FILE__
-    path = isempty(ARGS) ? joinpath(@__DIR__,"..","..","examples","chang_linear_aeroelastic","output","multi_prop","single_propeller_history.txt") : ARGS[1]
-    output = length(ARGS) >= 2 ? ARGS[2] : nothing
-    PitchAmplitudePhaseHistory.plot_pitch_amplitude_phase_history(path; output_directory=output)
-end
+PitchAmplitudePhaseHistory.plot_pitch_amplitude_phase_history(historyFile; output_directory=outputDirectory)

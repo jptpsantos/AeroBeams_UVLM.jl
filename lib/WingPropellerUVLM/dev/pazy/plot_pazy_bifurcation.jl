@@ -1,4 +1,6 @@
 # CSV-only plotting: this file does not load or run either aeroelastic solver.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/dev/pazy/plot_pazy_bifurcation.jl
 if !isdefined(@__MODULE__,:TimeDomainBifurcation)
     include(joinpath(@__DIR__,"..","..","examples","bifurcation","TimeDomainBifurcation.jl"))
 end
@@ -8,11 +10,15 @@ if !isdefined(@__MODULE__,:PazyBifurcationPlots)
 end
 using .PazyBifurcationPlots: plot_pazy_bifurcation
 
-if abspath(PROGRAM_FILE) == @__FILE__
-    isempty(ARGS) && error(
-        "Usage: julia --project=. plot_pazy_bifurcation.jl path/to/bifurcation_summary.csv [other_summary.csv ...]"
-    )
-    # Incidence comes from each run's settings.txt; accepts later 3°/7° overlays.
-    paths = plot_pazy_bifurcation(abspath.(ARGS))
-    foreach(println,paths)
+# Bifurcation summaries to overlay; nothing takes the newest
+# output/bifurcation/*/bifurcation_summary.csv. Incidence comes from each run's settings.txt.
+summaryFiles = nothing
+
+if isnothing(summaryFiles)
+    summaryFiles = filter(isfile,joinpath.(readdir(joinpath(@__DIR__,"output","bifurcation"); join=true),
+        "bifurcation_summary.csv"))
+    isempty(summaryFiles) && error("No output/bifurcation/*/bifurcation_summary.csv found")
+    summaryFiles = [last(sort(summaryFiles))]
 end
+paths = plot_pazy_bifurcation(abspath.(summaryFiles))
+foreach(println,paths)

@@ -1,6 +1,10 @@
 # Plot saved results without loading a study entry or rerunning simulations.
-# Run with --project=lib/WingPropellerUVLM/dev/studies; an optional first argument
-# selects a different results directory.
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/chang_linear/studies/convergence/plot_chang_convergence_aerodynamic.jl
+
+# Results directory; nothing: output/convergence_aerodynamic
+resultsDirectory = nothing
+
 module ChangConvergenceAerodynamicPlots
 using DelimitedFiles,Plots,Printf,TOML
 
@@ -183,9 +187,5 @@ function plot_saved_convergence(directory=DEFAULT_DIRECTORY)
 end
 end
 
-if abspath(PROGRAM_FILE) == @__FILE__
-    ChangConvergenceAerodynamicPlots.plot_saved_convergence(
-        isempty(ARGS) ?
-        ChangConvergenceAerodynamicPlots.DEFAULT_DIRECTORY : only(ARGS)
-    )
-end
+ChangConvergenceAerodynamicPlots.plot_saved_convergence(
+    isnothing(resultsDirectory) ? ChangConvergenceAerodynamicPlots.DEFAULT_DIRECTORY : resultsDirectory)

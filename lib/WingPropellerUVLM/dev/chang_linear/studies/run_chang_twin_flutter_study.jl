@@ -1,10 +1,14 @@
-# Run with --project=lib/WingPropellerUVLM and --threads=4 from the repository root.
-# Append timestep, core, or sweep to run a stage. With no argument, preview the cases.
+# Chang twin-propeller flutter study in three stages: time step, core radius, airspeed sweep.
+# Run from the repository root with
+# julia --threads=4 --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/dev/chang_linear/studies/run_chang_twin_flutter_study.jl
 using LinearAlgebra, Statistics, Dates
 
 include(joinpath(@__DIR__,"..","..","..","examples","chang_linear_aeroelastic","src","ChangAeroelastic.jl"))
 using .ChangAeroelastic
 using .ChangAeroelastic: export_chang_organized_history
+
+# Stage to run: :timestep, :core or :sweep; nothing lists the cases of each stage.
+stage = nothing
 
 # Set these after reviewing the timestep and core results.
 const AZIMUTH_STEP_DEG = 5
@@ -285,16 +289,14 @@ function report_timestep(results)
     println("No step passed the pilot comparison. Review modes.csv and refine the step range.")
 end
 
-function main(args=ARGS)
-    stages = isempty(args) ? (:timestep,:core,:sweep) : (Symbol(only(args)),)
-    if isempty(args)
-        for stage in stages
+function run_twin_flutter_study(stage)
+    if isnothing(stage)
+        for stage in (:timestep,:core,:sweep)
             println(stage,"  ",length(study_cases(stage))," cases")
         end
         return
     end
 
-    stage = only(stages)
     cases = study_cases(stage)
     directory = joinpath(abspath(joinpath(@__DIR__,"..",twin_study_defaults().output.directory)),
         string(stage,"_",Dates.format(now(),"yyyymmdd_HHMMSS")))
@@ -337,7 +339,4 @@ function main(args=ARGS)
     println("Results written to ",directory)
 end
 
-if abspath(PROGRAM_FILE) == @__FILE__
-    main()
-end
-
+run_twin_flutter_study(stage)

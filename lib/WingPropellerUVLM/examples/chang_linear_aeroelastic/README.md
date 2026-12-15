@@ -45,13 +45,13 @@ Run the standalone plotting script from the repository root; it reads saved
 histories without rerunning the simulation:
 
 ```powershell
-julia --project=. lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/plot_time_histories_csv.jl [input.csv] [output.pdf]
+julia --project=. lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/plot_time_histories_csv.jl
 ```
 
-The bracketed arguments are optional placeholders. With no arguments, the
-editable `INPUT_CSV` selects the isolated-wing V50 history. `OUTPUT_PDF = nothing`
-saves a PDF beside the effective input CSV, using the same basename; set it to
-a path or supply the second argument to choose another destination.
+Set the input and output at the top of the script. `INPUT_CSV` selects the
+isolated-wing V50 history by default. `OUTPUT_PDF = nothing` saves a PDF beside
+the input CSV, using the same basename; set it to a path to choose another
+destination.
 
 The defaults follow the plotting properties in `src/chang_plotting.jl`.
 `PANELS = :auto` detects complete `propeller_N_pitch_deg` and
@@ -99,7 +99,8 @@ giving percent span with the Chang sign convention. To plot metres, set the
 scale to `1.0`, update the label, and adjust the limits as needed. All CSV
 columns ending in `_deg` are already in degrees; do not convert them again.
 
-For repeated plotting in a Julia REPL, include the script and call its API:
+For repeated plotting in a Julia REPL, include the script (which plots
+`INPUT_CSV` once) and then call its API:
 
 ```julia
 include("lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/plot_time_histories_csv.jl")
