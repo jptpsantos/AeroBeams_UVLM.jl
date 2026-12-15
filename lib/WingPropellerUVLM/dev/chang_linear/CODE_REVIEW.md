@@ -8,7 +8,7 @@
 
 The follow-up [notation pass](../../CODE_STYLE.md) covers the whole custom
 package, including the backend, studies, Pazy and nonlinear Chang coupling.
-See [its validation report](../../NOTATION_VALIDATION.md). The line references
+See [its validation report](../../../../docs/history/notation_2026-11-10/NOTATION_VALIDATION.md). The line references
 below describe the earlier Chang correctness review, before the notation pass.
 
 The review covers the primary and fast Chang runners, configuration/model

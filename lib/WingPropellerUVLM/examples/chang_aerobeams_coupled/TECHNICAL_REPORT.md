@@ -240,12 +240,13 @@ Interface wrenches are `[Fx,Fy,Fz,Mx,My,Mz]` in `U`, with force in N and moment 
 
 *Updated 2026-12-09:* the nonlinear project no longer loads `chang_linear_aeroelastic`. The builder calls its own `ChangReference.resolve_chang_reference` and `build_chang_reference`. These supply the geometry, tabulated structural distributions, blade geometry/twist, support coefficients, operating point and aerodynamic settings.
 
-The definitions are project-owned copies in [src/reference](src/reference):
+*Updated 2026-12-15:* since the shared structural assembly (Phase 2a of the
+December reorganization), the frozen copies are gone and both Chang projects
+use one Chang definition:
 
 - Reference values (single propeller at 65% span, values of the 2026-11-10 verification) are the `wing`, `propeller`, `simulation`, `aerodynamic`, `wake` and `structural` groups of [chang_aerobeams_case.jl](chang_aerobeams_case.jl).
-- [ChangReference.jl](src/reference/ChangReference.jl): resolution, validation and aerodynamic options; no `CHANG_*` environment overrides are read.
-- [chang_model_parameters.jl](src/reference/chang_model_parameters.jl): physical and derived parameters (frozen copy).
-- [chang_structural_matrices.jl](src/reference/chang_structural_matrices.jl): reference reduced installed mass and gyro blocks (frozen copy).
+- [ChangReference.jl](src/ChangReference.jl): resolution, validation and aerodynamic options; no environment variables are read.
+- [chang_model_parameters.jl](../chang_linear_aeroelastic/src/chang_model_parameters.jl) and [chang_structural_model.jl](../chang_linear_aeroelastic/src/chang_structural_model.jl), included from the linear case: physical and derived parameters, and the reference reduced installed mass and gyro blocks through the package's `assemble_wing_propeller_structure`.
 
 The derivation of the coupling terms is in [FORMULATION.md](FORMULATION.md).
 

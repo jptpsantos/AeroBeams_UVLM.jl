@@ -107,8 +107,8 @@ Commands from the repository root, using the installed Julia 1.11.5:
 ```powershell
 julia --startup-file=no --compiled-modules=existing --pkgimages=existing --project=. test/efficiencyTests.jl
 julia --startup-file=no --compiled-modules=existing --pkgimages=existing --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/test/runtests.jl
-julia --startup-file=no --compiled-modules=existing --pkgimages=existing --project=. docs/reviews/efficiency_2026-10-19/compare_coupled.jl compare
-julia --startup-file=no --compiled-modules=existing --pkgimages=existing --project=. docs/reviews/efficiency_2026-10-19/measure_implementation.jl
+julia --startup-file=no --compiled-modules=existing --pkgimages=existing --project=. docs/history/efficiency_2026-10-19/compare_coupled.jl compare
+julia --startup-file=no --compiled-modules=existing --pkgimages=existing --project=. docs/history/efficiency_2026-10-19/measure_implementation.jl
 ```
 
 The cache flags avoid writes to package caches outside the workspace on this machine. They do not change the package's Julia 1.9 compatibility declaration. Only Julia 1.11.5 was exercised here.

@@ -1,6 +1,6 @@
 **Implementation review: Chang convergence, WingPropellerUVLM, and AeroBeams integration — 14 September 2026**
 
-**Follow-up:** The [full terminology and structure migration plan](../../plans/UVLM_AEROBEAMS_MIGRATION.md) defines the implementation sequence and acceptance gates. This review records the earlier snapshot: moving-block postprocessing and the aeroelastic entry's nested speed-override delegation were subsequently implemented, as noted in the plan.
+**Follow-up:** The [full terminology and structure migration plan](../migration_plan_2026-09/UVLM_AEROBEAMS_MIGRATION.md) defines the implementation sequence and acceptance gates. This review records the earlier snapshot: moving-block postprocessing and the aeroelastic entry's nested speed-override delegation were subsequently implemented, as noted in the plan.
 
 The reviewed time-marching and load-transfer path has a sound foundation, but the current automated damping acceptance can report a misleading result. Correct the damping estimator and project isolation before using `accepted=true` as the basis for final mesh or flutter conclusions. The speed override works through the new entry-level API; the older internal API still silently uses the original speed.
 
@@ -185,8 +185,8 @@ From the repository root:
 
 ```powershell
 julia --startup-file=no --compiled-modules=existing --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/test/runtests.jl
-julia --startup-file=no --compiled-modules=existing --project=lib/WingPropellerUVLM docs/reviews/uvlm_aerobeams_2026-09-14/reproduce_findings.jl
-julia --startup-file=no --compiled-modules=existing --project=lib/WingPropellerUVLM docs/reviews/uvlm_aerobeams_2026-09-14/coupled_smoke.jl
+julia --startup-file=no --compiled-modules=existing --project=lib/WingPropellerUVLM docs/history/uvlm_aerobeams_2026-09-14/reproduce_findings.jl
+julia --startup-file=no --compiled-modules=existing --project=lib/WingPropellerUVLM docs/history/uvlm_aerobeams_2026-09-14/coupled_smoke.jl
 ```
 
 The first command uses the user's normal depot; in the restricted review environment it was invoked through a wrapper that prepended a temporary depot. The smoke script already does that. The diagnostics require the currently available shared FFTW package to reproduce the estimator, then explicitly inspect isolated-project dependency resolution. No full aerodynamic convergence sweep, six-second damping study, flutter boundary, or actual AeroBeams–UVLM coupled solve was run as part of this review.

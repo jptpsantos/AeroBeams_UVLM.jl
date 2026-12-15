@@ -1,4 +1,4 @@
-> Implementation update (15 September 2026): the user authorized the terminology migration. The working facade APIs and shared convergence package are described in [the self-contained analysis guide](../migration/UVLM_ANALYSIS_GUIDE.tex). That guide identifies implemented behavior and remaining items; the P0--P11 list below remains the broader roadmap, including the future native AeroBeams structural bridge.
+> Implementation update (15 September 2026): the user authorized the terminology migration. The working facade APIs and shared convergence package are described in [the self-contained analysis guide](../migration_2026-09-15/UVLM_ANALYSIS_GUIDE.tex). That guide identifies implemented behavior and remaining items; the P0--P11 list below remains the broader roadmap, including the future native AeroBeams structural bridge.
 **UVLM migration to AeroBeams terminology and structure — implementation plan**
 
 Prepared 14 September 2026 against working tree based on `d0fe40bf7f58f174c49cac62c62e424e32b41586`, AeroBeams 0.8.1 and WingPropellerUVLM 0.1.0. This is a proposed implementation sequence. Names marked **proposed** below are design targets, not callable APIs today. No solver refactoring is performed by this document.
@@ -25,9 +25,9 @@ Use these decisions as the implementation baseline:
 | Compatibility | Translate old inputs at public boundaries and retain old output readers | Existing studies and archived results remain interpretable |
 | First coupled capability | Fixed-step dynamics, prescribed rotor speed, restricted supported attachments | Establish a small validated interface before adding adaptive stepping, hinges, or linearization |
 
-The preceding [implementation review](../reviews/uvlm_aerobeams_2026-09-14/REVIEW.md) is historical evidence. Two findings have since changed: the aeroelastic entry now uses `MovingBlockDamping.jl`, and its nested `Convergence.run_aeroelastic(settings)` delegates to the entry's speed-override path. The recorded 124 targeted checks passed after those changes; they do not establish that all earlier findings are resolved. FFT-bin resolution, raw-positive-peak offset sensitivity, dependency isolation, termination evidence, and broad fingerprints still need explicit treatment.
+The preceding [implementation review](../uvlm_aerobeams_2026-09-14/REVIEW.md) is historical evidence. Two findings have since changed: the aeroelastic entry now uses `MovingBlockDamping.jl`, and its nested `Convergence.run_aeroelastic(settings)` delegates to the entry's speed-override path. The recorded 124 targeted checks passed after those changes; they do not establish that all earlier findings are resolved. FFT-bin resolution, raw-positive-peak offset sensitivity, dependency isolation, termination evidence, and broad fingerprints still need explicit treatment.
 
-The older [coupling blueprint](../src/wing-propeller-uvlm-coupling.md) contains useful derivations and prototype interfaces. Use this plan for sequence, package ownership, and current terminology. Review prototype code before promoting it: its `UVLMAssembly` target becomes the model/state/workspace separation below, and its external-resultant equation map needs explicit restrictions for hinges and constrained nodes. The existing [library guide](../src/wing-propeller-uvlm-library-guide.md) must be updated with each completed public API phase.
+The older [coupling blueprint](../../src/wing-propeller-uvlm-coupling.md) contains useful derivations and prototype interfaces. Use this plan for sequence, package ownership, and current terminology. Review prototype code before promoting it: its `UVLMAssembly` target becomes the model/state/workspace separation below, and its external-resultant equation map needs explicit restrictions for hinges and constrained nodes. The existing [library guide](../../src/wing-propeller-uvlm-library-guide.md) must be updated with each completed public API phase.
 
 **2. Conventions to copy, with their actual meanings**
 
@@ -35,14 +35,14 @@ The local source is the authority for this checkout. AeroBeams distinguishes ste
 
 | Local AeroBeams evidence | Rule for UVLM |
 |---|---|
-| [Model.jl](../../src/Model.jl), `create_Model`; [Beam.jl](../../src/Beam.jl), `create_Beam` | Model constructors collect physical inputs, validate them, and build derived topology |
-| [Problem.jl](../../src/Problem.jl), `create_DynamicProblem` | Problem holds model, time grid, solver choice, current solve state, and tracked output |
-| [SystemSolver.jl](../../src/SystemSolver.jl), `create_NewtonRaphson` | Algorithm and tolerance configuration belong in a solver object |
-| [Element.jl](../../src/Element.jl), `ElementalStates` | Preserve the meaning and basis of `u,p,F,M,V,Ω,χ`; do not rename an unrelated vector to these symbols |
-| [Utilities.jl](../../src/Utilities.jl), `rotation_tensor_WM` | Use AeroBeams' deformation-rotation reconstruction and associated tangent operators |
-| [Problem.jl](../../src/Problem.jl), `trackingTimeSteps`, `trackingFrequency`, `savedTimeVector` | Expose predictable sampling and storage controls with corresponding time coordinates |
-| [UnitsSystem.jl](../../src/UnitsSystem.jl), constructor docstring | Unit labels only affect plotting; implement actual input conversions at the bridge boundary |
-| [AeroSolver.jl](../../src/AeroSolver.jl) and [AeroSurface.jl](../../src/AeroSurface.jl) | Existing solvers describe element-local aerodynamic models; a UVLM marker alone cannot provide the required global solve |
+| [Model.jl](../../../src/Model.jl), `create_Model`; [Beam.jl](../../../src/Beam.jl), `create_Beam` | Model constructors collect physical inputs, validate them, and build derived topology |
+| [Problem.jl](../../../src/Problem.jl), `create_DynamicProblem` | Problem holds model, time grid, solver choice, current solve state, and tracked output |
+| [SystemSolver.jl](../../../src/SystemSolver.jl), `create_NewtonRaphson` | Algorithm and tolerance configuration belong in a solver object |
+| [Element.jl](../../../src/Element.jl), `ElementalStates` | Preserve the meaning and basis of `u,p,F,M,V,Ω,χ`; do not rename an unrelated vector to these symbols |
+| [Utilities.jl](../../../src/Utilities.jl), `rotation_tensor_WM` | Use AeroBeams' deformation-rotation reconstruction and associated tangent operators |
+| [Problem.jl](../../../src/Problem.jl), `trackingTimeSteps`, `trackingFrequency`, `savedTimeVector` | Expose predictable sampling and storage controls with corresponding time coordinates |
+| [UnitsSystem.jl](../../../src/UnitsSystem.jl), constructor docstring | Unit labels only affect plotting; implement actual input conversions at the bridge boundary |
+| [AeroSolver.jl](../../../src/AeroSolver.jl) and [AeroSurface.jl](../../../src/AeroSurface.jl) | Existing solvers describe element-local aerodynamic models; a UVLM marker alone cannot provide the required global solve |
 
 Use PascalCase for types/files, `create_Type(; kwargs...)` for public keyword constructors, snake_case for operations, and `!` when an operation changes arguments. Use camelCase for public descriptive fields and keywords, with established mathematical symbols where their physical meaning is clear. Private numerical kernels may retain short mathematical names and existing backend names during migration.
 
@@ -335,7 +335,7 @@ The critical sequence is P0 → P1 → P2 → P3 → P4 → P5 → P7 → P8 →
 | Studies/provenance | Original selection unmodified; overridden point correctly nested; combined verification; stage-specific invalidation; changed excitation/solver/estimator prevents improper reuse |
 | Performance | Warm numerical sections separately from compilation and I/O; allocated bytes; history memory growth; per-case isolation |
 
-Use the current [smoke](../reviews/uvlm_aerobeams_2026-09-14/coupled_smoke.jl) and [summary](../reviews/uvlm_aerobeams_2026-09-14/smoke_summary.toml) as the starting Chang regression evidence. Its 38-step runs do not validate a six-second damping result. Preserve its virtual-work threshold of `1e-6` for that fixture; extend test coverage before applying the same threshold to other conditioning/scales.
+Use the current [smoke](../uvlm_aerobeams_2026-09-14/coupled_smoke.jl) and [summary](../uvlm_aerobeams_2026-09-14/smoke_summary.toml) as the starting Chang regression evidence. Its 38-step runs do not validate a six-second damping result. Preserve its virtual-work threshold of `1e-6` for that fixture; extend test coverage before applying the same threshold to other conditioning/scales.
 
 For rename/facade phases, aim for identical resolved inputs and deterministic outputs. If floating-point evaluation order changes, define scaled absolute/relative tolerances from fixture magnitudes and demonstrate that deviations are far below study acceptance thresholds. Do not loosen tests simply to pass a new result. AeroBeams replacement is a formulation change: compare converged physical observables and documented modeling assumptions rather than requiring bitwise agreement with the Chang integrator.
 

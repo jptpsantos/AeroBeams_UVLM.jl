@@ -1,54 +1,44 @@
-import Pkg
+# Rigid rectangular wing with a free wake (UVLM only).
+# Run from the repository root with
+# julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/examples/rectangular_wing_free_wake.jl
+#
+# Lengths in metres, time in seconds, angles in degrees.
 
-# Allow this example to be launched directly from an IDE or with
-# `julia path/to/rectangular_wing_free_wake.jl`. The package is local to this
-# repository and is therefore activated by path rather than installed from a
-# registry.
-Pkg.activate(normpath(joinpath(@__DIR__,"..")))
-
-using DelimitedFiles
 using WingPropellerUVLM
 
-"""
-Configuration for the rigid rectangular-wing free-wake demonstration.
+# Wing and flow condition
+span = 7.5
+chord = 1.0
+angleOfAttack = 5.0
+freestreamSpeed = 100.0 # m/s
+airDensity = 1.225 # kg/m^3
 
-The default temporal resolution convects the wake approximately one quarter
-chord per step. Environment variables documented in `examples/README.md` may be
-used for convergence studies without editing this file.
-"""
+# Lattice
+spanwisePanels = 30
+chordwisePanels = 4
+
+# Time marching, in chord-passage times (chord / freestreamSpeed)
+stepsPerConvectiveTime = 4 # About one quarter chord of wake convection per step.
+convectiveTimes = 15.0 # Simulated duration.
+averagingConvectiveTimes = 5.0 # Final part of the run used for the mean loads.
+
+# Output
+vtkStride = 5 # Physical steps between VTK frames.
+outputDirectory = joinpath(@__DIR__,"output","rectangular_wing_free_wake")
+
 Base.@kwdef struct RectangularWingCase
-    span::Float64 = 7.5
-    chord::Float64 = 1.0
-    angleOfAttackDegrees::Float64 = 5.0
-    freestreamSpeed::Float64 = 100.0
-    airDensity::Float64 = 1.225
-    spanwisePanels::Int = 30
-    chordwisePanels::Int = 4
-    stepsPerConvectiveTime::Int = 4
-    convectiveTimes::Float64 = 15.0
-    averagingConvectiveTimes::Float64 = 5.0
-    vtkStride::Int = 5
-    outputDirectory::String = joinpath(@__DIR__,"output","rectangular_wing_free_wake")
-end
-
-readEnv(::Type{T},name,default) where {T} = parse(T,get(ENV,name,string(default)))
-
-function caseFromEnvironment()
-    defaults = RectangularWingCase()
-    return RectangularWingCase(
-        span=readEnv(Float64,"UVLM_RECT_SPAN",defaults.span),
-        chord=readEnv(Float64,"UVLM_RECT_CHORD",defaults.chord),
-        angleOfAttackDegrees=readEnv(Float64,"UVLM_RECT_ALPHA_DEG",defaults.angleOfAttackDegrees),
-        freestreamSpeed=readEnv(Float64,"UVLM_RECT_VINF",defaults.freestreamSpeed),
-        airDensity=readEnv(Float64,"UVLM_RECT_RHO",defaults.airDensity),
-        spanwisePanels=readEnv(Int,"UVLM_RECT_NS",defaults.spanwisePanels),
-        chordwisePanels=readEnv(Int,"UVLM_RECT_NC",defaults.chordwisePanels),
-        stepsPerConvectiveTime=readEnv(Int,"UVLM_RECT_STEPS_PER_CHORD",defaults.stepsPerConvectiveTime),
-        convectiveTimes=readEnv(Float64,"UVLM_RECT_CONVECTIVE_TIMES",defaults.convectiveTimes),
-        averagingConvectiveTimes=readEnv(Float64,"UVLM_RECT_AVERAGING_TIMES",defaults.averagingConvectiveTimes),
-        vtkStride=readEnv(Int,"UVLM_RECT_VTK_STRIDE",defaults.vtkStride),
-        outputDirectory=get(ENV,"UVLM_RECT_OUTPUT_DIR",defaults.outputDirectory)
-    )
+    span::Float64
+    chord::Float64
+    angleOfAttackDegrees::Float64
+    freestreamSpeed::Float64
+    airDensity::Float64
+    spanwisePanels::Int
+    chordwisePanels::Int
+    stepsPerConvectiveTime::Int
+    convectiveTimes::Float64
+    averagingConvectiveTimes::Float64
+    vtkStride::Int
+    outputDirectory::String
 end
 
 function validate(case::RectangularWingCase)
@@ -291,7 +281,7 @@ function saveResults(
     )
 end
 
-function run(case::RectangularWingCase=caseFromEnvironment())
+function run_rectangular_wing(case::RectangularWingCase)
     validate(case)
     convectiveTime = case.chord / case.freestreamSpeed
     Δt = convectiveTime / case.stepsPerConvectiveTime
@@ -366,6 +356,9 @@ function run(case::RectangularWingCase=caseFromEnvironment())
     return results
 end
 
-if abspath(PROGRAM_FILE) == @__FILE__
-    run()
-end
+case = RectangularWingCase(;
+    span,chord,angleOfAttackDegrees=angleOfAttack,freestreamSpeed,airDensity,
+    spanwisePanels,chordwisePanels,stepsPerConvectiveTime,convectiveTimes,
+    averagingConvectiveTimes,vtkStride,outputDirectory
+)
+results = run_rectangular_wing(case)

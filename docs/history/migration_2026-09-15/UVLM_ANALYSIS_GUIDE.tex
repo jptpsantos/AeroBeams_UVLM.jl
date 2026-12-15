@@ -690,7 +690,7 @@ runner.
 \section{Verification and remaining migration work}
 
 Before edits, the existing suite passed 434 assertions. The original numerical
-fingerprint is recorded in \code{docs/migration/baseline.toml}. Migration tests
+fingerprint is recorded in \code{docs/history/migration_2026-09-15/baseline.toml}. Migration tests
 compare old one-call propagation to the new trial/commit path for circulation,
 temporal rates, forces and wake geometry, including a mature wake and capacity
 truncation. They check A--B--A trials, failed geometry, rollback, duplicate
@@ -714,7 +714,7 @@ julia --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/stud
 That runner restricts the package load path to the declared project and Julia
 standard libraries. The core library suite is separated from study/FFT tests
 so the aerodynamic package can also be tested in isolation. Validation results
-and any environment limits are recorded in \code{docs/migration/VALIDATION.md}.
+and any environment limits are recorded in \code{docs/history/migration_2026-09-15/VALIDATION.md}.
 
 This delivery introduces working facade objects and migrates shared studies.
 It does not claim completion of every item in the P0--P11 roadmap. Remaining

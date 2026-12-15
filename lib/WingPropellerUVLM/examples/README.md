@@ -1,24 +1,37 @@
 # Examples
 
-The nonlinear Pazy and Chang examples use AeroBeams 1.0 and Julia 1.13 or
-newer. Instantiate their shared environment from the repository root:
+Each case folder holds a case file with the reference values, run scripts with
+their parameters at the top (`nothing` takes the case-file value), and the
+case's own checks. Studies and investigations built on these cases are in
+[`../dev`](../dev).
+
+| Folder or file | Contents |
+|:--|:--|
+| [`wing_propeller_aeroelastic`](wing_propeller_aeroelastic) | Xu, Bohnisch and Chang wing–propeller cases run by one `run_case.jl`; trim scripts in `run_trim.jl` and `run_bohnisch_tractor_trim.jl` |
+| [`chang_linear_aeroelastic`](chang_linear_aeroelastic/README.md) | Chang wing with two propellers, linear structure, Imperial near-field loads, windmilling or thrusting trim |
+| [`chang_aerobeams_coupled`](chang_aerobeams_coupled/README.md) | Chang case with the nonlinear AeroBeams structure |
+| [`pazy_aerobeams_coupled`](pazy_aerobeams_coupled/README.md) | Pazy wing, AeroBeams structure coupled with the UVLM |
+| `rectangular_wing_free_wake.jl` | Rigid wing with a free wake; described below |
+| `prescribed_wing.jl` | Smallest prescribed-motion use of the model, operating-point and solver constructors |
+| `AeroBeamsCoupling.jl` | Structural checkpoint and nodal-wrench helpers shared by the AeroBeams-coupled cases |
+| `MovingBlockDamping.jl` | Moving-block damping estimator shared by the cases and the studies |
+| `bifurcation` | Time-domain bifurcation helpers |
+
+The AeroBeams-coupled cases (Chang nonlinear and Pazy) need AeroBeams 1.0 and
+Julia 1.13 or newer. Instantiate their shared environment once from the
+repository root:
 
 ```powershell
 julia +1.13 --project=lib/WingPropellerUVLM/examples -e 'using Pkg; Pkg.instantiate()'
 ```
 
-Run those coupled examples with `--project=lib/WingPropellerUVLM/examples`.
-This resolves AeroBeams, UVLM and automatic differentiation dependencies
-together. The standalone UVLM and linear Chang workflows retain their own
-package and study environments.
+and run them with `--project=lib/WingPropellerUVLM/examples`. The
+wing–propeller cases, the linear Chang case and the rigid UVLM scripts run in
+the package environment, `--project=lib/WingPropellerUVLM`.
 
-For package architecture, the public API, and a line-by-line explanation of
-the UVLM transaction used by both examples, see the
+For the package architecture, the public API and the UVLM time step used by
+the examples, see the
 [WingPropellerUVLM library guide](../../../docs/src/wing-propeller-uvlm-library-guide.md).
-
-The [`chang_linear_aeroelastic`](chang_linear_aeroelastic/README.md) directory
-contains the copied Chang linear structural model coupled to the current
-Imperial-load, free-wake `WingPropellerUVLM` implementation.
 
 ## Rigid rectangular wing with a free wake
 
@@ -39,12 +52,10 @@ step 4 must occur only after the coupled solution is accepted.
 From the repository root, run:
 
 ```powershell
-julia lib/WingPropellerUVLM/examples/rectangular_wing_free_wake.jl
+julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/examples/rectangular_wing_free_wake.jl
 ```
 
-The example activates the local `lib/WingPropellerUVLM/Project.toml`
-automatically, so the same file can also be launched with VS Code's **Run Julia
-File** command. On a fresh clone, instantiate its dependencies once with
+On a fresh clone, instantiate the package dependencies once with
 `julia --project=lib/WingPropellerUVLM -e "using Pkg; Pkg.instantiate()"`.
 
 The defaults define a 7.5 m by 1 m rectangular wing at 5 degrees angle of
@@ -75,30 +86,7 @@ times:
 The agreement of the two independently assembled lift coefficients is also
 checked by the package test suite at a smaller lattice size.
 
-The following environment variables support convergence and shorter smoke
-studies:
-
-| Variable | Default | Meaning |
-| --- | ---: | --- |
-| `UVLM_RECT_SPAN` | `7.5` | Full span in metres |
-| `UVLM_RECT_CHORD` | `1.0` | Chord in metres |
-| `UVLM_RECT_ALPHA_DEG` | `5.0` | Angle of attack in degrees |
-| `UVLM_RECT_VINF` | `100.0` | Freestream speed in m/s |
-| `UVLM_RECT_RHO` | `1.225` | Air density in kg/m^3 |
-| `UVLM_RECT_NS` | `30` | Spanwise panel count |
-| `UVLM_RECT_NC` | `4` | Chordwise panel count |
-| `UVLM_RECT_STEPS_PER_CHORD` | `4` | Steps per chord-passage time |
-| `UVLM_RECT_CONVECTIVE_TIMES` | `15` | Total chord-passage times |
-| `UVLM_RECT_AVERAGING_TIMES` | `5` | Final chord-passage times averaged |
-| `UVLM_RECT_VTK_STRIDE` | `5` | Physical steps between VTK frames |
-| `UVLM_RECT_OUTPUT_DIR` | package output directory | Output directory |
-
-For example, a fast smoke run is:
-
-```powershell
-$env:UVLM_RECT_NS = "8"
-$env:UVLM_RECT_NC = "2"
-$env:UVLM_RECT_CONVECTIVE_TIMES = "2"
-$env:UVLM_RECT_AVERAGING_TIMES = "1"
-julia lib/WingPropellerUVLM/examples/rectangular_wing_free_wake.jl
-```
+The wing, flow, lattice, time-marching and output parameters are set at the
+top of the script. For a fast smoke run, set `spanwisePanels = 8`,
+`chordwisePanels = 2`, `convectiveTimes = 2.0` and
+`averagingConvectiveTimes = 1.0`.

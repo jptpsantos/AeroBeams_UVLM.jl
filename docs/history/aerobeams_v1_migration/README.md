@@ -179,8 +179,8 @@ Preserve the old manifest outside the checkout before switching branches,
 because the migration report does not exist on the baseline branch:
 
 ```powershell
-Copy-Item docs/reviews/aerobeams_v1_migration/baseline-Manifest.toml "$env:TEMP/AeroBeams-baseline-Manifest.toml"
-Copy-Item docs/reviews/aerobeams_v1_migration/baseline-vscode-settings.json "$env:TEMP/AeroBeams-baseline-settings.json"
+Copy-Item docs/history/aerobeams_v1_migration/baseline-Manifest.toml "$env:TEMP/AeroBeams-baseline-Manifest.toml"
+Copy-Item docs/history/aerobeams_v1_migration/baseline-vscode-settings.json "$env:TEMP/AeroBeams-baseline-settings.json"
 git switch baseline-aerobeams-0.8.1
 Copy-Item "$env:TEMP/AeroBeams-baseline-Manifest.toml" Manifest.toml
 Copy-Item "$env:TEMP/AeroBeams-baseline-settings.json" .vscode/settings.json

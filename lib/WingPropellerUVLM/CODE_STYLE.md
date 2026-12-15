@@ -1,25 +1,106 @@
-# AeroBeams notation and implementation conventions
+# Code style and layout
 
-The custom code uses the local AeroBeams implementation as its reference,
-especially `src/Beam.jl`, `src/Model.jl`, `src/Element.jl`, `src/Core.jl`, and
-`src/SystemSolver.jl`. AeroBeams files themselves are excluded from this pass.
+WingPropellerUVLM follows the structure and notation of the AeroBeams code in
+this repository. The AeroBeams sources `src/Beam.jl`, `src/Model.jl`,
+`src/Element.jl`, `src/Core.jl` and `src/SystemSolver.jl` are the reference;
+they are not edited from here.
 
-The 2026-11-10 pass covers all 211 existing custom Julia files: the UVLM
-backend and facade, geometry and kinematics, structural integrators, study
-package, general wing–propeller examples, Pazy coupling, both Chang models,
-validation scripts, tests, and archived custom scripts. Scratch files and
-generated simulation results are not production source.
+## Layout
+
+| Folder | Contents | Rule |
+|:--|:--|:--|
+| `src` | The package: UVLM backend, wing–propeller geometry and kinematics, structural integrators | Public objects are built by `create_*` constructors and run by `solve!` |
+| `examples/<case>` | One folder per case: a case file with the reference values, run scripts, the case's own `src` and `validation` | A case never includes anything from `dev` |
+| `test` | Package tests and the example tests, laid out as in AeroBeams | See [Tests](#tests) |
+| `dev/<case>` | Studies, sweeps, investigations and their notes, built on the cases | May include the cases; produces nothing a case needs |
+| `dev/studies` | The `WingPropellerUVLMStudies` package (convergence workflow), with its own environment | Run with `--project=lib/WingPropellerUVLM/dev/studies` |
+
+Code shared by a case and the studies goes in `examples` (for example
+`examples/MovingBlockDamping.jl`), not in `dev`.
+
+Generated results go in an `output` folder of the case or study that writes
+them (`dev/studies` writes into `dev/chang_linear/output`). Every `output`
+folder under `lib/WingPropellerUVLM` is ignored by git.
+
+## Run scripts
+
+A run script is read from top to bottom like an AeroBeams example:
+
+1. a header comment with what it runs, the `julia --project=...` command, and
+   the units;
+2. the parameters, grouped under short comments, one per line with its unit
+   or allowed values in a trailing comment;
+3. the settings: the case-file values with the given parameters merged in
+   (`given_settings`, `override_settings`); a parameter left as `nothing`
+   keeps the case-file value;
+4. `create_*` of the problem, then `solve!`, then output and plots.
+
+Scripts take no environment variables, command-line flags or `main()`
+wrappers for their parameters, and do not call `Pkg.activate`: the
+environment is chosen with `--project`. To change a run, edit the parameter
+at the top.
+
+Not yet converted, and to be converted when next edited:
+`run_chang_isolated_wing.jl` and two structural checks in the case
+`validation` folders still call `Pkg.activate`; several `dev` scripts still
+call `Pkg.activate` or define `main()`; the `PAZY_*_RUN` flags in `dev/pazy`
+let a test include a script without running it.
+
+Run-script parameters use `camelCase` without unit suffixes (`freestreamSpeed`,
+`azimuthStep`); the unit is in the header or the comment. Case-file keys keep
+their unit suffixes (`freestream_speed_mps`, `end_time_s`, `azimuth_step_deg`).
+Inputs are SI with angles in degrees. The Pazy runner is the exception: its
+parameters follow the keywords of AeroBeams' `create_Pazy` and are converted
+at the parameter (`sweepAngle = deg2rad(10.0)`), as in the AeroBeams examples.
+The wing wake length is given in mean chords and the propeller wake length in
+rotor revolutions.
+
+## Tests
+
+Example tests follow AeroBeams:
+
+- `test/examples/<category>/<Name>.jl` is a small, fast case script;
+- `test/<category>Tests.jl` runs it with `include_example` and compares its
+  outputs with `matches_test_data`;
+- the reference data is in `test/newTestDataGenerators/<category>/<Name>/`.
+
+Reference data is regenerated only after an intended change of results, with
+`julia lib/WingPropellerUVLM/test/newTestDataGenerators/generateNewTestData.jl`,
+and the change is stated in the commit. A reorganization, a rename or a
+notation edit must leave every result unchanged.
+
+Before committing, run from the repository root the suites that cover the
+change (the same as CI):
+
+```powershell
+julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/test/runtests.jl
+julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/test/runtests.jl
+julia --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/studies/test/runtests.jl
+julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/examples/pazy_aerobeams_coupled/test/runtests.jl --full
+julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/examples/chang_aerobeams_coupled/validation/runtests.jl
+```
+
+Start a fresh Julia process after changing source; a running session keeps
+the methods it already loaded.
+
+## Names and layout of code
 
 | Item | Convention |
 |:--|:--|
 | Types/modules | `UpperCamelCase`, such as `UVLMDynamicProblem` |
-| Functions | `snake_case`; existing `create_TypeName` constructors follow AeroBeams |
-| Mutation | Retain `!` on established mutating operations |
-| Internal descriptive names | `camelCase`, such as `acceptedLoad`, `beamNodes`, `nodeIndex` |
+| Functions | `snake_case`; constructors are `create_TypeName`, as in AeroBeams |
+| Mutation | `!` on mutating functions |
+| Descriptive variables | `camelCase`, such as `acceptedLoad`, `beamNodes`, `nodeIndex` |
 | Main objects | Explicit `problem`, `model`, `workspace`, `aeroSolver`, `operatingPoint` |
-| Constants | Established uppercase names and mathematical constants |
+| Constants | Uppercase names and mathematical constants |
 | Layout | Four spaces, explicit loops, spaces around binary operators, compact comma-separated lists, `keyword=value` |
-| Algorithms | Preserve numerical expressions, accumulation order, tolerances, units and discretization |
+
+Keep code direct: no wrappers, configuration layers or dependencies added
+only for uniformity. Prefer a local, readable correction. When changing
+notation or organization, keep the numerical expressions, accumulation order,
+tolerances, units and discretization unchanged.
+
+## Mathematical notation
 
 Mathematical definitions take priority over a mechanical naming rule:
 
@@ -28,39 +109,24 @@ Mathematical definitions take priority over a mechanical naming rule:
 | `r`, `r_ref_A`, `r_spun_A` | Position vectors; the suffix identifies the stated basis/configuration |
 | `u`, `udot`, `uddot` | Translational displacement and its time derivatives where those are the actual quantities |
 | `p`, `pdot`, `pddot` | AeroBeams Wiener–Milenković rotation parameters and parameter derivatives; `pdot` is not automatically spatial angular velocity |
-| `θ`, `ψ`, existing Euler-angle names | Actual Euler/modal angles; retain the implemented rotation order and signs |
-| `q`, existing generalized-state names | Mixed structural coordinates; do not rename an entire mixed vector as a translational `u` or a rotation `p` |
+| `θ`, `ψ`, existing Euler-angle names | Actual Euler/modal angles; keep the implemented rotation order and signs |
+| `q`, existing generalized-state names | Mixed structural coordinates; do not rename a mixed vector as a translational `u` or a rotation `p` |
 | `F`, `M`, `V`, `Ω` | Forces, moments, velocities and angular velocities in their documented contexts |
-| Structural `M`, `C`, `K` | Existing assembled linear mass/damping/stiffness matrices; distinct from a moment vector `M` |
-| AeroBeams beam `S`, `I` | Sectional stiffness and inertia, passed through the original AeroBeams definitions |
+| Structural `M`, `C`, `K` | Assembled linear mass/damping/stiffness matrices; distinct from a moment vector `M` |
+| AeroBeams beam `S`, `I` | Sectional stiffness and inertia, passed through the AeroBeams definitions |
 | `Γ`, `dΓdt` | Circulation and its time derivative |
-| `_A`, `_b`, `_S`, `_U`, `_n`, `_np1`, `_n1`, `_n2` | Meaningful basis, time-level and node subscripts; retain them |
+| `_A`, `_b`, `_S`, `_U`, `_n`, `_np1`, `_n1`, `_n2` | Basis, time-level and node subscripts; keep them |
 
-The UVLM global basis is downstream/span/up. The linear Chang structural
-basis is span/downstream/down. Pazy's AeroBeams basis uses its existing
-`A_TO_UVLM` conversion. The nonlinear Chang adapter places its AeroBeams model
-in the UVLM global basis and separately maps sectional directors. A legacy
-UVLM `_A` suffix does not identify AeroBeams basis A merely by sharing a letter.
-The interface matrices and physical assumptions are unchanged.
+## Coordinate bases
 
-Existing public names are preserved by the user's explicit choice. Therefore
-backend properties, constructor keywords, case settings, named-tuple keys,
-environment variables, serialized names and CSV columns can retain
-`snake_case`. Locals used directly by property/keyword shorthand or generated
-diagnostic code may retain the same spelling. Those compatibility boundaries
-do not need a translation layer or duplicate API.
+The UVLM global basis is downstream/span/up. The linear Chang structural basis
+is span/downstream/down. Pazy's AeroBeams basis uses its `A_TO_UVLM`
+conversion. The nonlinear Chang adapter places its AeroBeams model in the UVLM
+global basis and maps sectional directors separately. A UVLM `_A` suffix does
+not identify AeroBeams basis A merely by sharing the letter.
 
-The pass standardized 956 descriptive internal names and clarified the object
-names in the core facade and study API. Propeller position vectors now use
-`r_*` instead of `p_*`. Julia syntax-tree comparisons check the numerical
-implementations against the pre-pass snapshot, allowing the recorded
-identifier changes and ignoring source-line metadata. The separately reviewed
-entry guards and diagnostic/test corrections are listed in the validation
-report. Public keys, case values and numerical expressions are preserved in
-the implementations. AeroBeams source/test/development file hashes are checked
-independently.
+Document every coordinate conversion at the interface where it happens, and
+keep its signs, axes and physical definitions.
 
-Validation results and the source inventory are recorded in
-`NOTATION_VALIDATION.md`. Start a fresh Julia process after changing source;
-existing simulations keep their already loaded methods, and study provenance
-checks still require the source corresponding to their saved metadata.
+The notation pass of 10 November 2026 that introduced these names is recorded
+in [docs/history/notation_2026-11-10](../../docs/history/notation_2026-11-10/NOTATION_VALIDATION.md).

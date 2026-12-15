@@ -4,7 +4,7 @@ The entries now expose camelCase settings through `create_study()`. The shared
 implementation is in `lib/WingPropellerUVLM/dev/studies/src`; local `src/` files
 forward to it for compatibility and provide the explicit aeroelastic entry
 wrapper. Run with the studies project. See the
-[complete LaTeX guide](../../../../../../docs/migration/UVLM_ANALYSIS_GUIDE.tex)
+[complete LaTeX guide](../../../../../../docs/history/migration_2026-09-15/UVLM_ANALYSIS_GUIDE.tex)
 and [studies setup](../../../studies/README.md). The snake_case examples below
 remain supported through the legacy `aerodynamic_study()` / `aeroelastic_study()`
 settings accessors. Including the aeroelastic entry defines its functions

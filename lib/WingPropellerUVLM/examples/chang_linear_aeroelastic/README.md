@@ -123,10 +123,11 @@ CSVTimeHistoryPlots.plot_time_histories("input.csv";
 | `validation/` | Case checks: structure, runner, settings, solver combinations, isolated wing |
 | `output/` | Generated results; everything except `.gitignore` is ignored |
 
-The [complete technical code walkthrough](TECHNICAL_CODE_WALKTHROUGH.md)
-traces every active model-building, UVLM, load-transfer, integration, coupling,
-wake, mutation, and output stage, including exact time levels and verification
-findings.
+The [technical code walkthrough](../../../../docs/history/chang_linear_walkthrough/TECHNICAL_CODE_WALKTHROUGH.md),
+kept as a dated record, traces every model-building, UVLM, load-transfer,
+integration, coupling, wake, mutation, and output stage, including exact time
+levels and verification findings, as of before the December 2026
+reorganization.
 
 The [library and coupling guide](../../../../docs/src/wing-propeller-uvlm-library-guide.md)
 documents the coordinate systems, accepted-state UVLM transaction, structural

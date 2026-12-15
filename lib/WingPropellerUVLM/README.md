@@ -1,9 +1,8 @@
 # WingPropellerUVLM
 
-Custom source, studies, examples and tests follow the
-[AeroBeams notation and coding conventions](CODE_STYLE.md), while retaining
-existing public names and saved-file schemas. AeroBeams files remain the
-read-only reference.
+Source, examples, tests and studies follow the
+[layout and coding conventions](CODE_STYLE.md) taken from AeroBeams. AeroBeams
+files remain the read-only reference.
 
 `WingPropellerUVLM` is the in-repository Julia package containing the modified
 VortexLattice backend and the reusable wing--propeller UVLM routines used by the
@@ -61,9 +60,15 @@ the structural and aerodynamic interface residuals converge, call
 
 The [complete library and time-marching guide](../../docs/src/wing-propeller-uvlm-library-guide.md)
 explains the package architecture, source files, public functions, Imperial
-load transfer, and the Chang partitioned generalized-alpha loop. The separate
+load transfer, and the Chang partitioned generalized-alpha loop. The
 [AeroBeams coupling blueprint](../../docs/src/wing-propeller-uvlm-coupling.md)
-covers the planned geometrically exact nonlinear integration.
+is the design of the geometrically exact nonlinear coupling, and the
+[Pazy walkthrough](../../docs/src/pazy-uvlm-aerobeams-walkthrough.md) follows
+the Pazy case through the code. The [examples README](examples/README.md)
+lists the cases, and each `dev/<case>/README.md` its studies.
+
+Reviews, plans and migration records are kept, by date, in
+[docs/history](../../docs/history/README.md).
 
 ## Near-field force convention
 

@@ -24,7 +24,7 @@ The aeroelastic entry's `dampingTarget=:wing` selects wing-tip bending displacem
 
 The standalone aerodynamic package exposes `create_UVLMModel`, `create_OperatingPoint`, `create_UVLMSolver`, `create_UVLMDynamicProblem`, and `solve!`. For a single Chang case, edit `examples/chang_linear_aeroelastic/chang_case.jl` and run `run_chang_linear_aeroelastic.jl`. The studies API also accepts those defaults through `canonical_settings` and `create_ChangModel`. Native AeroBeams structural coupling remains separate work.
 
-The complete self-contained LaTeX guide is [UVLM_ANALYSIS_GUIDE.tex](../../../../docs/migration/UVLM_ANALYSIS_GUIDE.tex). It explains every active code area, units, settings, execution and result interpretation, and embeds the actual entry code.
+The complete self-contained LaTeX guide is [UVLM_ANALYSIS_GUIDE.tex](../../../../docs/history/migration_2026-09-15/UVLM_ANALYSIS_GUIDE.tex). It explains every active code area, units, settings, execution and result interpretation, and embeds the actual entry code.
 
 `src/aerodynamic_backend.jl` can also run one rigid coupled aerodynamic case directly with the default `ChangCoupledAerodynamicOptions`; for other settings call `WingPropellerUVLMStudies.Convergence.Rigid.main(; options, outputDirectory, plotResults)`. It reads no environment variables and writes under `dev/chang_linear/output/` by default.
 

@@ -13,7 +13,7 @@ Production source files were unchanged during the original review. The accompany
 Run the bounded diagnostic from the repository root:
 
 ```powershell
-julia --startup-file=no --project=. docs/reviews/efficiency_2026-10-19/measure_allocations.jl
+julia --startup-file=no --project=. docs/history/efficiency_2026-10-19/measure_allocations.jl
 ```
 
 The reviewed machine uses Julia 1.11.5, one Julia thread and six BLAS threads. To avoid writing new package caches outside the workspace, the recorded run additionally used `--compiled-modules=existing --pkgimages=existing`. These particular cache flags are for the installed Julia version; they are not a proposed change to the package's Julia 1.9 compatibility.

@@ -26,9 +26,10 @@ The present status is important:
 - the rigid free-wake UVLM example is runnable;
 - the linear Chang structural model is coupled and runnable in the time domain;
 - the force calculation uses the Imperial near-field formulation;
-- the transactional APIs needed for nonlinear coupling exist; but
-- the final adapter to AeroBeams' geometrically exact nonlinear dynamic solver
-  is still an implementation step. The architecture for that step is described
+- the transactional APIs needed for nonlinear coupling exist; and
+- the Pazy wing and the nonlinear Chang case couple the UVLM with AeroBeams'
+  geometrically exact structure, in `examples/pazy_aerobeams_coupled` and
+  `examples/chang_aerobeams_coupled`. The original design of that coupling is
   in [Coupling AeroBeams with a wing--propeller UVLM](wing-propeller-uvlm-coupling.md).
 
 ## 2. Run the package locally
@@ -42,19 +43,20 @@ julia --project=lib/WingPropellerUVLM -e "using Pkg; Pkg.instantiate(); Pkg.test
 Run the rigid rectangular-wing case:
 
 ```powershell
-julia lib/WingPropellerUVLM/examples/rectangular_wing_free_wake.jl
+julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/examples/rectangular_wing_free_wake.jl
 ```
 
 Run the coupled Chang case:
 
 ```powershell
-julia lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/run_chang_linear_aeroelastic.jl
+julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/run_chang_linear_aeroelastic.jl
 ```
 
-Both input files call `Pkg.activate` with a path based on `@__DIR__`, so VS
-Code's **Run Julia File** command also uses the correct local project. Do not
-use `Pkg.add("WingPropellerUVLM")`: this package is not obtained from the Julia
-registry.
+The run parameters are set at the top of each script. The AeroBeams-coupled
+cases use the `lib/WingPropellerUVLM/examples` environment instead; the
+[examples README](../../lib/WingPropellerUVLM/examples/README.md) lists every
+case and its environment. Do not use `Pkg.add("WingPropellerUVLM")`: this
+package is not obtained from the Julia registry.
 
 To use it from a separate Julia project, develop the local path once:
 
@@ -231,8 +233,8 @@ step-level algorithm to `src/chang_simulation.jl`.
 
 The driver:
 
-1. activates the local package environment;
-2. reads the case and model parameters;
+1. merges the run-script parameters into the case settings;
+2. builds the model parameters from the case;
 3. assembles root-constrained structural `M`, `C`, and `K` matrices;
 4. asks `solve_chang_aeroelastic!` to initialize the structural histories;
 5. creates the global UVLM `System`, reference grids, wakes, interaction groups,
@@ -404,7 +406,7 @@ fixed-point pair.
 
 If convergence fails, the solver restores `aerodynamic_snapshot` and terminates
 without committing the step. Optional per-iteration residual output is enabled
-with `coupling.verbose=true` or `CHANG_COUPLING_VERBOSE=true`.
+with `coupling.verbose=true` in the case file.
 
 ### 7.7 Trim baseline and perturbation load
 
@@ -472,6 +474,11 @@ reassembling these arrays in an input file.
 |:--|:--|
 | `src/WingPropellerUVLM.jl` | Declares the module, loads dependencies and source files in dependency order, and defines the exported public API. |
 | `src/UVLMState.jl` | Transactional `UVLMSnapshot`, `snapshot_uvlm`, `restore_uvlm!`, `advance_uvlm_trial!`, and `commit_wake_rows!`. |
+| `src/UVLMModel.jl` | `create_UVLMModel` (reference grids), `create_UVLMSolver` (core radius, interaction, shedding fraction), and `create_PartitionedCoupling`. |
+| `src/OperatingPoint.jl` | `create_OperatingPoint`: airspeed, density, flow angles, and rotor speed in SI units. |
+| `src/UVLMProblem.jl` | `create_UVLMDynamicProblem` and `create_UVLMSteadyProblem`, the step functions `begin_time_step!`, `evaluate_trial!`, `commit_time_step!`, `rollback_time_step!`, and `solve!`. |
+| `src/RunSettings.jl` | `given_settings` and `override_settings`, which merge the run-script parameters into the case-file settings. |
+| `src/aeroelastic/WingPropellerStructure.jl` | `assemble_wing_propeller_structure`: six-DOF beam wing with directly attached pitch/yaw propeller nacelles, shared by the Chang and general wing–propeller cases. |
 | `src/aeroelastic/GeneralizedAlpha.jl` | Generalized-alpha parameters, kinematics, structural corrector, coupled equilibrium residual, options, validation, and fixed-point step. |
 | `src/aeroelastic/StructuralTimeIntegration.jl` | Newmark-beta equations, integrator/coupling validation, shared structural dispatch, loose-explicit exchange, and integrator-independent implicit predictor-corrector iteration. |
 | `src/aeroelastic/Excitations.jl` | Smooth Hann pulse scalar and generalized-load-vector helpers. |
@@ -513,21 +520,23 @@ reassembling these arrays in an input file.
 | File | Responsibility |
 |:--|:--|
 | `examples/rectangular_wing_free_wake.jl` | Rigid unsteady wing, accepted-state stepping, VTK series, lift history, and mean spanwise lift. |
-| `examples/README.md` | Rigid-case inputs, outputs, regression values, and environment overrides. |
+| `examples/README.md` | Index of the cases and their environments; rigid-case inputs, outputs, and regression values. |
 | `examples/chang_linear_aeroelastic/chang_case.jl` | All editable primary-case defaults, returned by `chang_case_defaults()`. |
-| `examples/chang_linear_aeroelastic/run_chang_linear_aeroelastic.jl` | Load one configuration and call `solve!(create_ChangProblem(config))`. |
+| `examples/chang_linear_aeroelastic/run_chang_linear_aeroelastic.jl` | Run parameters at the top, merged into the case settings; calls `solve!(create_ChangProblem(config))`. |
 | `examples/chang_linear_aeroelastic/src/ChangAeroelastic.jl` | Example API: build a model/workspace, solve, and return the run objects and results. |
-| `examples/chang_linear_aeroelastic/src/chang_configuration.jl` | Resolve all environment overrides and automatic settings into one validated configuration. |
+| `examples/chang_linear_aeroelastic/src/chang_configuration.jl` | Resolve the case settings and the derived values (wake rows, impulse start, output path) into one validated configuration. |
 | `examples/chang_linear_aeroelastic/src/chang_workspaces.jl` | Allocate mutable geometry, loads, and wake storage for one model. |
 | `examples/chang_linear_aeroelastic/src/chang_model_parameters.jl` | SI conversion and interpolation of Chang mass, inertia, stiffness, pylon, rotor, mesh, freestream, and time data. |
-| `examples/chang_linear_aeroelastic/src/chang_structural_matrices.jl` | Point-mass and 3-D beam-element matrices and global assembly; `inertia_reference=:beam_axis` retains the historical comparison. |
-| `examples/chang_linear_aeroelastic/src/chang_structural_model.jl` | High-level structural assembly, modal analysis/classification, and matrix diagnostics. |
+| `examples/chang_linear_aeroelastic/src/chang_structural_model.jl` | Chang inputs to the shared `assemble_wing_propeller_structure`, modal analysis/classification, and matrix diagnostics. |
 | `examples/chang_linear_aeroelastic/src/chang_uvlm_coupling.jl` | Chang-specific motion transfer, load transfer, and rollback-safe aerodynamic callback. |
 | `examples/chang_linear_aeroelastic/src/chang_simulation.jl` | Runtime options, coupled time marching, trim subtraction, accepted-wake commit, animation capture, and safety checks. |
-| `examples/chang_linear_aeroelastic/src/chang_postprocessing.jl` | CSV/summary output, validation flags, history extraction, and optional plotting. |
+| `examples/chang_linear_aeroelastic/src/chang_threaded_wake.jl` | Threaded wake convection, bit-identical to the serial `advance_wake!`; used when Julia runs with more than one thread. |
+| `examples/chang_linear_aeroelastic/src/chang_propeller_trim.jl` | Isolated-propeller trim solver for the windmilling and thrusting trims. |
+| `examples/chang_linear_aeroelastic/src/chang_postprocessing.jl` | CSV/summary output, validation flags, and history extraction. |
+| `examples/chang_linear_aeroelastic/src/chang_plotting.jl` | Standard response plots. |
 | `examples/chang_linear_aeroelastic/src/chang_animation.jl` | Opt-in accepted-state recorder and 3-D GIF renderer. |
-| `dev/chang_linear/studies/` | Trim, airspeed, and two-stage convergence entry points. |
-| `examples/chang_linear_aeroelastic/validation/` | Structural, virtual-work, force-model, damping, inertia-remap, and four-combination solver checks. |
+| `examples/chang_linear_aeroelastic/validation/` | Context, structural-model, isolated-wing, runner, and four-combination solver checks. |
+| `dev/chang_linear/` | Isolated-propeller trim RPM searches, airspeed and two-stage convergence studies, and the virtual-work, force-model, damping and inertia investigations. |
 
 `Project.toml` defines package dependencies and compatibility. `test/runtests.jl`
 contains package, force, snapshot/rollback, both structural integrators,
@@ -650,44 +659,50 @@ example and keep case-specific aliases outside the package.
 This optional aerodynamic correction is separate from the geometrically exact
 nonlinear structural model in AeroBeams.
 
+### 10.8 Problem constructors and run-script settings
+
+These follow the AeroBeams pattern of `create_*` constructors and `solve!`.
+
+| API | Use |
+|:--|:--|
+| `create_UVLMModel` | Reference vertex grids, coefficient reference, symmetry, and interaction groups. |
+| `create_UVLMSolver` | Finite-core radius, interaction on/off, and wake-shedding fraction. |
+| `create_OperatingPoint` | Airspeed, density, angle of attack, sideslip, and rotor speed. |
+| `create_PartitionedCoupling` | Iteration limit and tolerances of the partitioned structural coupling. |
+| `create_UVLMDynamicProblem`, `create_UVLMSteadyProblem` | Unsteady and steady problems; `solve!` runs either one. |
+| `begin_time_step!`, `evaluate_trial!`, `commit_time_step!`, `rollback_time_step!` | One coupled step: a trial never commits wake history; commit once after convergence, or roll back. |
+| `given_settings`, `override_settings` | Merge the run-script parameters into the nested case settings; a parameter left as `nothing` keeps the case-file value. |
+| `assemble_wing_propeller_structure` | Shared linear beam-wing and propeller-nacelle structural assembly. |
+
 ## 11. Chang runtime controls and outputs
 
-The coupled input recognizes these environment variables:
+The run script `run_chang_linear_aeroelastic.jl` sets its parameters at the
+top. A parameter left as `nothing` takes the value of `chang_case.jl`:
 
-| Variable | Default | Meaning |
-|:--|:--|:--|
-| `CHANG_END_TIME_S` | case `end_time_s` | Requested simulation duration |
-| `CHANG_PLOT_RESULTS` | `true` | Load Plots.jl and create/display the history PNG |
-| `CHANG_ANIMATE_WAKE` | `false` | Retain accepted wake states and create a GIF |
-| `CHANG_OUTPUT_DIR` | example `output` directory | Output directory |
-| `CHANG_OUTPUT_LABEL` | `chang_linear_imperial_uvlm` | Filename prefix |
-| `CHANG_TRIM_REVOLUTIONS` | `10` | Wake-development revolutions before the perturbation |
-| `CHANG_TRIM_AVERAGE_REVOLUTIONS` | `1` | Final revolutions used for mean baseline load |
-| `CHANG_IMPULSE_MAGNITUDE` | `1000` | Pitch generalized-force pulse amplitude |
-| `CHANG_IMPULSE_START_S` | end of trim | Explicit pulse start time |
-| `CHANG_IMPULSE_DURATION_S` | `0.15` | Pulse duration |
-| `CHANG_GA_RHO_INF` | `1.0` | High-frequency spectral radius |
-| `CHANG_COUPLING_MAX_ITER` | `10` | Maximum fixed-point iterations per physical step |
-| `CHANG_COUPLING_TOL_U` | `1e-5` | Scaled state residual tolerance |
-| `CHANG_COUPLING_TOL_F` | `1e-2` | Scaled load-change tolerance |
-| `CHANG_COUPLING_TOL_EQ` | `1e-10` | Linear corrector residual tolerance |
-| `CHANG_COUPLING_TOL_COUPLED_EQ` | `1e-4` | Complete coupled equilibrium tolerance |
-| `CHANG_COUPLING_RELAXATION` | `1.0` | Fixed displacement relaxation factor |
-| `CHANG_PLOT_END_TIME_S` | `5` | Plot x-axis endpoint |
-| `CHANG_ANIMATION_STRIDE` | `5` | Accepted physical steps between animation frames |
-| `CHANG_ANIMATION_FPS` | `15` | GIF playback frame rate |
+| Group | Parameters |
+|:--|:--|
+| Placement and operating condition | `placement`, `operatingCondition`, `attachmentEta`, `rpm`, `trimSpeed` |
+| Discretization | `wingSpanwisePanels`, `wingChordwisePanels`, `propellerRadialPanels`, `propellerChordwisePanels` |
+| Flow condition | `freestreamSpeed`, `airDensity`, `angleOfAttack`, `sideslip` |
+| UVLM | `interaction`, `coreRadius`, `segmentCoreFactor`, `chordCoreFactor`, `wakeWingChords`, `wakePropellerRevolutions` |
+| Pitch impulse | `impulsePropellers`, `impulseMagnitude`, `impulseDuration`, `impulseStart` |
+| Time | `azimuthStep`, `endTime` |
+| Integration and coupling | `timeIntegrator`, `newmarkAlpha`, `rhoInfinity`, `couplingScheme`, `couplingIterations`, `couplingRelaxation` |
+| Output | `outputDirectory`, `outputLabel`, `plotResults`, `animateWake` |
 
-GIF generation is opt-in with `CHANG_ANIMATE_WAKE=true` because retaining every
+The remaining settings are edited in the case file itself: the trim
+revolutions and baseline averaging (`excitation`), the coupling tolerances and
+`verbose` (`coupling`), the stop limits (`integration`), and the plot and
+animation details (`output`).
+
+GIF generation is opt-in with `animateWake = true` because retaining every
 selected surface/wake state can consume substantial memory and disk space.
 
-A short, plot-free smoke run is:
+For a short, plot-free smoke run, set `endTime = 0.012`, `impulseStart = 0.002`,
+`impulseDuration = 0.003` and `plotResults = false`, then run
 
 ```powershell
-$env:CHANG_END_TIME_S = "0.012"
-$env:CHANG_IMPULSE_START_S = "0.002"
-$env:CHANG_IMPULSE_DURATION_S = "0.003"
-$env:CHANG_PLOT_RESULTS = "false"
-julia lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/run_chang_linear_aeroelastic.jl
+julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/run_chang_linear_aeroelastic.jl
 ```
 
 The driver writes `<label>_history.csv` and `<label>_summary.txt`; plotting adds
@@ -738,7 +753,7 @@ solver iteration count.
 
 | Symptom | Likely cause and check |
 |:--|:--|
-| `Package WingPropellerUVLM not found` | Run the example directly, activate `lib/WingPropellerUVLM`, or `develop` its local path. |
+| `Package WingPropellerUVLM not found` | Start Julia with `--project=lib/WingPropellerUVLM` (or the `examples` environment for the AeroBeams-coupled cases), or `develop` the local path. |
 | Wake grows too quickly | Wake-row increment or propagation is inside the coupling iteration. Commit once after convergence. |
 | Result changes with maximum coupling iterations even at tight tolerance | A trial is not restoring the same snapshot, or a mutable field is missing from the snapshot. |
 | Large artificial damping/excitation | Check frame signs, rotation order, force/moment mapping, and moment reference points. |

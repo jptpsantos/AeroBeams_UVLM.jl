@@ -7,8 +7,8 @@ choice was to preserve existing public names and saved-file schemas.
 
 The primary references were the local AeroBeams `Beam.jl`, `Model.jl`,
 `Element.jl`, `Core.jl` and `SystemSolver.jl`. The resulting conventions and
-physical notation are documented in [CODE_STYLE.md](CODE_STYLE.md), with
-instructions for subsequent work in [AGENTS.md](AGENTS.md).
+physical notation are documented in [CODE_STYLE.md](../../../lib/WingPropellerUVLM/CODE_STYLE.md), with
+instructions for subsequent work in [AGENTS.md](../../../lib/WingPropellerUVLM/AGENTS.md).
 
 | Source audit | Result |
 |:--|:--|
@@ -76,9 +76,9 @@ in this workspace. No dependency installation was required.
 | Parse/name/layout and protected-source audit | Passed |
 | `git diff --check` | Passed |
 
-The [raw evidence directory](examples/chang_linear_aeroelastic/output/validation/notation_20261110_76208cfe/)
+The [raw evidence directory](../../../lib/WingPropellerUVLM/dev/chang_linear/output/validation/notation_20261110_76208cfe/)
 contains the pre-pass custom-source snapshot, the complete
-[211-file hash/rename inventory](examples/chang_linear_aeroelastic/output/validation/notation_20261110_76208cfe/notation_source_validation.toml),
+[211-file hash/rename inventory](../../../lib/WingPropellerUVLM/dev/chang_linear/output/validation/notation_20261110_76208cfe/notation_source_validation.toml),
 source-audit logs and regression logs. The initial Pazy batch log deliberately
 retains its two failed legacy exception expectations; the separate corrected
 subset log records the successful rerun. Those failures were test assumptions,

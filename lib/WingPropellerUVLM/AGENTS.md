@@ -1,25 +1,26 @@
-# AeroBeams conventions for custom code
+# Instructions for work in WingPropellerUVLM
 
-Use the repository's AeroBeams `src/Beam.jl`, `src/Model.jl`,
-`src/Element.jl`, `src/Core.jl`, and `src/SystemSolver.jl` as the primary
-notation and implementation references. Leave the AeroBeams files unchanged.
-These instructions cover this package, its studies, examples, and tests.
+Follow [CODE_STYLE.md](CODE_STYLE.md). It defines the layout, run scripts,
+tests, names and notation. The essentials:
 
-- Use `snake_case` for functions and `create_TypeName` for new public type
-  constructors when applicable. Use `camelCase` for new descriptive internal
-  variables. Preserve existing public function names, keyword arguments,
-  properties, record keys, environment variables, and output-file schemas.
-- Retain mathematical notation and basis/time/node subscripts. Use `r` for
-  position vectors and `p` for AeroBeams rotation parameters. Keep Euler angles
-  distinct from Wiener–Milenković parameters. Document coordinate conversions
-  at the interfaces; preserve their signs, axes, and physical definitions.
-- Use four-space indentation, explicit numerical operations and loops, compact
-  argument/index lists, and `keyword=value` as in AeroBeams. Keep the established
-  module and file organization. Avoid extra wrappers, configuration layers,
-  dependencies, or model changes for stylistic uniformity.
-- Prefer a local readable correction. Preserve operation order, solver
-  tolerances, units, discretization and numerical algorithms during notation
-  changes. Run relevant existing regression tests; do not change numerical
-  expectations to accommodate a notation edit.
-
-See [CODE_STYLE.md](CODE_STYLE.md) for definitions and compatibility boundaries.
+- AeroBeams (`src/`, `test/` and `docs/` at the repository root, except the
+  WingPropellerUVLM docs pages) is the reference for structure and notation.
+  Do not edit it from here.
+- Put package code in `src` with `create_*` constructors and `solve!`; cases
+  in `examples/<case>`; studies and investigations in `dev/<case>`. A case
+  never includes anything from `dev`.
+- Run scripts set their parameters at the top; `nothing` keeps the case-file
+  value. Do not add environment variables, command-line flags, `main()`
+  wrappers or `Pkg.activate`.
+- Use `snake_case` functions, `camelCase` descriptive variables, and keep the
+  mathematical notation and its basis, time and node subscripts. Use `r` for
+  positions and `p` for AeroBeams rotation parameters; keep Euler angles
+  distinct from Wiener–Milenković parameters.
+- Results must not change in a reorganization, rename or notation edit. Keep
+  operation order, tolerances, units, discretization and algorithms. Run the
+  suites listed in CODE_STYLE.md; do not edit reference data to make a test
+  pass. Regenerate it only for an intended change of results, and say so in
+  the commit.
+- Update the documentation that describes what you changed: the READMEs under
+  `lib/WingPropellerUVLM` and the pages in `docs/src`. `docs/history` holds
+  dated records; do not update them.

@@ -1,6 +1,6 @@
 # Bounded performance diagnostics; this does not run the LCO speed sweep.
 # Run from the repository root:
-#   julia --startup-file=no --project=. docs/reviews/efficiency_2026-10-19/measure_allocations.jl
+#   julia --startup-file=no --project=. docs/history/efficiency_2026-10-19/measure_allocations.jl
 using LinearAlgebra, Statistics, TOML, Profile
 # Load the root project before the example adds its local package environments.
 using AeroBeams

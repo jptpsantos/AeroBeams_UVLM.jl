@@ -1,5 +1,15 @@
 # Chang wing--propeller aeroelastic solver: complete code walkthrough
 
+> Dated record. This walkthrough describes the linear Chang case before the
+> December 2026 reorganization: the `run_chang_example()` entry point, the
+> `CHANG_*` environment overrides and `chang_structural_matrices.jl` no longer
+> exist. The run script now sets its parameters at the top, and the structure
+> is assembled by the package's `assemble_wing_propeller_structure`. The
+> physics, time levels and load transfer it traces are unchanged. For the
+> current code see the case
+> [README](../../../lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/README.md)
+> and the [library guide](../../src/wing-propeller-uvlm-library-guide.md).
+
 This document describes the code that is actually executed by the Chang time-domain example. It is intended to support an independent physical, mathematical, and numerical audit, not just explain how to run the example.
 
 The following labels are used throughout:
@@ -12,7 +22,7 @@ Paths in this document are relative to `examples/chang_linear_aeroelastic` unles
 
 ## 1. Scope and the normal entry point
 
-The normal executable is [`run_chang_linear_aeroelastic.jl`](run_chang_linear_aeroelastic.jl). It activates `lib/WingPropellerUVLM`, loads [`src/ChangAeroelastic.jl`](src/ChangAeroelastic.jl), obtains one resolved configuration, and calls `solve!(create_ChangProblem(config))`.
+The normal executable is [`run_chang_linear_aeroelastic.jl`](../../../lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/run_chang_linear_aeroelastic.jl). It activates `lib/WingPropellerUVLM`, loads [`src/ChangAeroelastic.jl`](../../../lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/src/ChangAeroelastic.jl), obtains one resolved configuration, and calls `solve!(create_ChangProblem(config))`.
 
 The main path is:
 
@@ -154,20 +164,20 @@ after successful loose/implicit solution:
 
 | File | Main responsibility and important definitions | Called by / dependencies | Category |
 |---|---|---|---|
-| [`run_chang_linear_aeroelastic.jl`](run_chang_linear_aeroelastic.jl) | User entry point; `run_chang_example()` activates the package and starts one case. | Loads `ChangAeroelastic`; calls configuration and run functions. | Analysis control |
-| [`chang_case.jl`](chang_case.jl) | `chang_case_defaults()` returns the editable nested `NamedTuple`: wing, propeller, flow, wake, excitation, integration, coupling, output, and structural data. | Read only by `chang_case_defaults()` in the module. | Input |
-| [`src/ChangAeroelastic.jl`](src/ChangAeroelastic.jl) | Defines module `ChangAeroelastic`, immutable `ChangModel`, `build_chang_model`, `ChangProblem`, `create_ChangProblem`, and `solve!`; includes the active example helpers. | Top-level script and studies. Depends on exported package routines and all files below. | Architecture/control |
-| [`src/chang_configuration.jl`](src/chang_configuration.jl) | Converts setting types, resolves automatic wake rows/output paths/impulse start, computes the fixed-advance-ratio rotor speed, validates settings. | `run_chang_example`, studies, `build_chang_model`. | Input/configuration |
-| [`src/chang_model_parameters.jl`](src/chang_model_parameters.jl) | Converts Chang tables to SI; builds structural/aero geometry, conservative spatial-inertia remap, distributed stiffness data, pylon/rotor properties, attachment weights, reference quantities, `Omega`, `dt`, and `t`. | `build_chang_model`. Uses package interpolation, blade data, `Freestream`, `Reference`. | Physical model/data |
-| [`src/chang_structural_matrices.jl`](src/chang_structural_matrices.jl) | Beam strain matrix and stiffness integration; nodal spatial masses; propeller/pylon modal, inertial and gyroscopic blocks; global `M`, `C`, `K`; clamped-root reduction. | Included by `chang_structural_model`. | Structural model |
-| [`src/chang_structural_model.jl`](src/chang_structural_model.jl) | Passes parameter data to the matrix assembler; provides isolated-wing modal analysis and matrix diagnostics. | `build_chang_model`, run diagnostics, validation scripts. | Structural model/verification |
-| [`src/chang_uvlm_coupling.jl`](src/chang_uvlm_coupling.jl) | Initializes the case-specific UVLM system; maps structural state to wing/blade panels; maps UVLM vertex forces back to wing and propeller generalized loads; defines the deterministic aerodynamic trial. | `build_chang_workspace`, time marcher. | Coordinates, mesh/load mapping |
-| [`src/chang_workspaces.jl`](src/chang_workspaces.jl) | `build_chang_workspace()` allocates fresh mutable aerodynamic and load-mapping storage for a model. | `create_ChangProblem`. | State allocation |
-| [`src/chang_simulation.jl`](src/chang_simulation.jl) | Converts settings into aerodynamic, excitation, integration and animation options; initializes structural history; performs the complete accepted-step loop; trim subtraction; wake commit; safety checks. | `solve!(::ChangProblem)`. Depends on coupling and package integrators. | Time marching/coupling |
-| [`src/chang_postprocessing.jl`](src/chang_postprocessing.jl) | Extracts tip and propeller channels, writes history CSV and summary, invokes optional plotting and animation. | `create_ChangProblem`. | Output |
-| [`src/chang_plotting.jl`](src/chang_plotting.jl) | Plots accepted displacement/angle histories. Loaded only if requested. | `load_chang_visualization`, postprocessing. | Visualization |
-| [`src/chang_animation.jl`](src/chang_animation.jl) | Copies accepted surface/wake frames, computes display limits, and writes a wake GIF. Loaded only if requested. | Simulation callback and postprocessing. | Visualization |
-| [`src/chang_propeller_trim.jl`](src/chang_propeller_trim.jl) | Separate rigid-propeller RPM trim utility. It simulates an isolated propeller and root-finds windmilling or thrusting RPM. | Trim study scripts only; **not called by the main coupled run**. | Separate propeller study |
+| [`run_chang_linear_aeroelastic.jl`](../../../lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/run_chang_linear_aeroelastic.jl) | User entry point; `run_chang_example()` activates the package and starts one case. | Loads `ChangAeroelastic`; calls configuration and run functions. | Analysis control |
+| [`chang_case.jl`](../../../lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/chang_case.jl) | `chang_case_defaults()` returns the editable nested `NamedTuple`: wing, propeller, flow, wake, excitation, integration, coupling, output, and structural data. | Read only by `chang_case_defaults()` in the module. | Input |
+| [`src/ChangAeroelastic.jl`](../../../lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/src/ChangAeroelastic.jl) | Defines module `ChangAeroelastic`, immutable `ChangModel`, `build_chang_model`, `ChangProblem`, `create_ChangProblem`, and `solve!`; includes the active example helpers. | Top-level script and studies. Depends on exported package routines and all files below. | Architecture/control |
+| [`src/chang_configuration.jl`](../../../lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/src/chang_configuration.jl) | Converts setting types, resolves automatic wake rows/output paths/impulse start, computes the fixed-advance-ratio rotor speed, validates settings. | `run_chang_example`, studies, `build_chang_model`. | Input/configuration |
+| [`src/chang_model_parameters.jl`](../../../lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/src/chang_model_parameters.jl) | Converts Chang tables to SI; builds structural/aero geometry, conservative spatial-inertia remap, distributed stiffness data, pylon/rotor properties, attachment weights, reference quantities, `Omega`, `dt`, and `t`. | `build_chang_model`. Uses package interpolation, blade data, `Freestream`, `Reference`. | Physical model/data |
+| `src/chang_structural_matrices.jl` (removed in December 2026; replaced by the package's `assemble_wing_propeller_structure`) | Beam strain matrix and stiffness integration; nodal spatial masses; propeller/pylon modal, inertial and gyroscopic blocks; global `M`, `C`, `K`; clamped-root reduction. | Included by `chang_structural_model`. | Structural model |
+| [`src/chang_structural_model.jl`](../../../lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/src/chang_structural_model.jl) | Passes parameter data to the matrix assembler; provides isolated-wing modal analysis and matrix diagnostics. | `build_chang_model`, run diagnostics, validation scripts. | Structural model/verification |
+| [`src/chang_uvlm_coupling.jl`](../../../lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/src/chang_uvlm_coupling.jl) | Initializes the case-specific UVLM system; maps structural state to wing/blade panels; maps UVLM vertex forces back to wing and propeller generalized loads; defines the deterministic aerodynamic trial. | `build_chang_workspace`, time marcher. | Coordinates, mesh/load mapping |
+| [`src/chang_workspaces.jl`](../../../lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/src/chang_workspaces.jl) | `build_chang_workspace()` allocates fresh mutable aerodynamic and load-mapping storage for a model. | `create_ChangProblem`. | State allocation |
+| [`src/chang_simulation.jl`](../../../lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/src/chang_simulation.jl) | Converts settings into aerodynamic, excitation, integration and animation options; initializes structural history; performs the complete accepted-step loop; trim subtraction; wake commit; safety checks. | `solve!(::ChangProblem)`. Depends on coupling and package integrators. | Time marching/coupling |
+| [`src/chang_postprocessing.jl`](../../../lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/src/chang_postprocessing.jl) | Extracts tip and propeller channels, writes history CSV and summary, invokes optional plotting and animation. | `create_ChangProblem`. | Output |
+| [`src/chang_plotting.jl`](../../../lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/src/chang_plotting.jl) | Plots accepted displacement/angle histories. Loaded only if requested. | `load_chang_visualization`, postprocessing. | Visualization |
+| [`src/chang_animation.jl`](../../../lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/src/chang_animation.jl) | Copies accepted surface/wake frames, computes display limits, and writes a wake GIF. Loaded only if requested. | Simulation callback and postprocessing. | Visualization |
+| [`src/chang_propeller_trim.jl`](../../../lib/WingPropellerUVLM/examples/chang_linear_aeroelastic/src/chang_propeller_trim.jl) | Separate rigid-propeller RPM trim utility. It simulates an isolated propeller and root-finds windmilling or thrusting RPM. | Trim study scripts only; **not called by the main coupled run**. | Separate propeller study |
 
 The `studies/` and `validation/` trees construct configurations and call the same model/run functions. They do not provide a second production time marcher. `studies/convergence/archive/` contains historical drivers and is not on the normal call path.
 
@@ -175,28 +185,28 @@ The `studies/` and `validation/` trees construct configurations and call the sam
 
 | File | Active role | Important definitions |
 |---|---|---|
-| [`../../src/WingPropellerUVLM.jl`](../../src/WingPropellerUVLM.jl) | Package include/export hub. | Loads backend, wing/propeller helpers, transaction support, time integrators, excitation, and generic problem API. |
-| [`../../src/wing_propeller/BladeGeometry.jl`](../../src/wing_propeller/BladeGeometry.jl) | Chang blade reference distribution. | `get_twist_deg_chang`, `get_nodal_properties_chang`. |
-| [`../../src/wing_propeller/GridUtilities.jl`](../../src/wing_propeller/GridUtilities.jl) | Interpolation and physical-grid construction. | `linear_interpolate_1d`, `generate_panel_grid_and_interpolate`, `generate_propeller_blades_grid`. |
-| [`../../src/wing_propeller/Kinematics.jl`](../../src/wing_propeller/Kinematics.jl) | Accepted/current geometry history helper. | `copy_surfaces_to_previous!` is active. The older generic wing/propeller update helpers are not used by the Chang adapter. |
-| [`../../src/wing_propeller/Initialization.jl`](../../src/wing_propeller/Initialization.jl) | Allocates and initializes the combined wing/blade `System`, interaction groups, wake capacity, and load buffers. | `initialize_bohnisch_uvlm_system`. |
-| [`../../src/backend/rotors.jl`](../../src/backend/rotors.jl) | Supplies `RotationMatrix(angle, axis)`. The package's generic rotor generator is not used here. | `RotationMatrix`. |
-| [`../../src/backend/panel.jl`](../../src/backend/panel.jl) | Immutable aerodynamic primitive types and their geometric accessors. | `SurfacePanel`, `WakePanel`. |
-| [`../../src/backend/geometry.jl`](../../src/backend/geometry.jl) | Wing physical grid and vortex-lattice panels. | `wing_to_grid`, `grid_to_surface_panels`, `repeated_trailing_edge_points`. |
-| [`../../src/backend/reference.jl`](../../src/backend/reference.jl) | Dimensional reference area/chord/span/point/speed/density. | `Reference`. |
-| [`../../src/backend/freestream.jl`](../../src/backend/freestream.jl) | Freestream vector and optional body-frame rotation velocity. | `Freestream`, `freestream_velocity`, `rotational_velocity`. |
-| [`../../src/backend/system.jl`](../../src/backend/system.jl) | The mutable-by-contained-arrays UVLM state/storage object. | `System`, `PanelProperties`. |
-| [`../../src/backend/induced.jl`](../../src/backend/induced.jl) | Regularized Biot--Savart kernels, bound/wake induced velocities, and AIC blocks. | `bound_induced_velocity`, `ring_induced_velocity`, `influence_coefficients!`, `induced_velocity`. |
-| [`../../src/backend/circulation.jl`](../../src/backend/circulation.jl) | Mesh-relative velocity and the no-penetration right-hand side. | `get_surface_velocities!`, `normal_velocity!`, `circulation!`. |
-| [`../../src/backend/analyses.jl`](../../src/backend/analyses.jl) | Orders one unsteady UVLM solve and optionally its wake update. | `propagate_system!`, `advance_wake!`. |
-| [`../../src/backend/nearfield.jl`](../../src/backend/nearfield.jl) | Production Imperial-style dimensional bound-segment and unsteady panel loads; transfer to vortex vertices. | `near_field_forces!`, `imperial_nodal_forces`, `imperial_nodal_positions`. |
-| [`../../src/backend/legacy_nearfield.jl`](../../src/backend/legacy_nearfield.jl) | Selectable compatibility force model. | `legacy_imperial_segment_forces!`; active only when configured. |
-| [`../../src/backend/wake.jl`](../../src/backend/wake.jl) | Shedding location, free-wake velocity, convection, circulation assignment, and fixed-capacity row rotation. | `update_wake_shedding_locations!`, `get_wake_velocities!`, `translate_wake!`, `shed_wake!`. |
-| [`../../src/UVLMState.jl`](../../src/UVLMState.jl) | Snapshot/restore transaction for repeated aerodynamic trials. | `UVLMSnapshot`, `snapshot_uvlm`, `restore_uvlm!`. |
-| [`../../src/aeroelastic/StructuralTimeIntegration.jl`](../../src/aeroelastic/StructuralTimeIntegration.jl) | Integrator dispatch and independent loose/implicit coupling. | Newmark routines, `structural_*`, `loose_explicit_aeroelastic_step`, `partitioned_aeroelastic_step`. |
-| [`../../src/aeroelastic/GeneralizedAlpha.jl`](../../src/aeroelastic/GeneralizedAlpha.jl) | Generalized-alpha equations, residual scaling, and coupling options. | `generalized_alpha_*`, `PartitionedCouplingOptions`. The older `partitioned_generalized_alpha_step` is retained but the Chang path uses the generic method-dispatched step. |
-| [`../../src/aeroelastic/Excitations.jl`](../../src/aeroelastic/Excitations.jl) | Smooth generalized-force pulse. | `smooth_hann_pulse`, `smooth_hann_pulse_load`. |
-| [`../../src/UVLMProblem.jl`](../../src/UVLMProblem.jl) | Generic aerodynamic-only transactional problem facade. | `UVLMDynamicProblem`, `begin_time_step!`, `evaluate_trial!`, `commit_time_step!`. **The Chang coupled solver does not call this facade**; it implements the analogous transaction explicitly so it can insert the structural fixed-point loop. |
+| [`../../src/WingPropellerUVLM.jl`](../../../lib/WingPropellerUVLM/src/WingPropellerUVLM.jl) | Package include/export hub. | Loads backend, wing/propeller helpers, transaction support, time integrators, excitation, and generic problem API. |
+| [`../../src/wing_propeller/BladeGeometry.jl`](../../../lib/WingPropellerUVLM/src/wing_propeller/BladeGeometry.jl) | Chang blade reference distribution. | `get_twist_deg_chang`, `get_nodal_properties_chang`. |
+| [`../../src/wing_propeller/GridUtilities.jl`](../../../lib/WingPropellerUVLM/src/wing_propeller/GridUtilities.jl) | Interpolation and physical-grid construction. | `linear_interpolate_1d`, `generate_panel_grid_and_interpolate`, `generate_propeller_blades_grid`. |
+| [`../../src/wing_propeller/Kinematics.jl`](../../../lib/WingPropellerUVLM/src/wing_propeller/Kinematics.jl) | Accepted/current geometry history helper. | `copy_surfaces_to_previous!` is active. The older generic wing/propeller update helpers are not used by the Chang adapter. |
+| [`../../src/wing_propeller/Initialization.jl`](../../../lib/WingPropellerUVLM/src/wing_propeller/Initialization.jl) | Allocates and initializes the combined wing/blade `System`, interaction groups, wake capacity, and load buffers. | `initialize_bohnisch_uvlm_system`. |
+| [`../../src/backend/rotors.jl`](../../../lib/WingPropellerUVLM/src/backend/rotors.jl) | Supplies `RotationMatrix(angle, axis)`. The package's generic rotor generator is not used here. | `RotationMatrix`. |
+| [`../../src/backend/panel.jl`](../../../lib/WingPropellerUVLM/src/backend/panel.jl) | Immutable aerodynamic primitive types and their geometric accessors. | `SurfacePanel`, `WakePanel`. |
+| [`../../src/backend/geometry.jl`](../../../lib/WingPropellerUVLM/src/backend/geometry.jl) | Wing physical grid and vortex-lattice panels. | `wing_to_grid`, `grid_to_surface_panels`, `repeated_trailing_edge_points`. |
+| [`../../src/backend/reference.jl`](../../../lib/WingPropellerUVLM/src/backend/reference.jl) | Dimensional reference area/chord/span/point/speed/density. | `Reference`. |
+| [`../../src/backend/freestream.jl`](../../../lib/WingPropellerUVLM/src/backend/freestream.jl) | Freestream vector and optional body-frame rotation velocity. | `Freestream`, `freestream_velocity`, `rotational_velocity`. |
+| [`../../src/backend/system.jl`](../../../lib/WingPropellerUVLM/src/backend/system.jl) | The mutable-by-contained-arrays UVLM state/storage object. | `System`, `PanelProperties`. |
+| [`../../src/backend/induced.jl`](../../../lib/WingPropellerUVLM/src/backend/induced.jl) | Regularized Biot--Savart kernels, bound/wake induced velocities, and AIC blocks. | `bound_induced_velocity`, `ring_induced_velocity`, `influence_coefficients!`, `induced_velocity`. |
+| [`../../src/backend/circulation.jl`](../../../lib/WingPropellerUVLM/src/backend/circulation.jl) | Mesh-relative velocity and the no-penetration right-hand side. | `get_surface_velocities!`, `normal_velocity!`, `circulation!`. |
+| [`../../src/backend/analyses.jl`](../../../lib/WingPropellerUVLM/src/backend/analyses.jl) | Orders one unsteady UVLM solve and optionally its wake update. | `propagate_system!`, `advance_wake!`. |
+| [`../../src/backend/nearfield.jl`](../../../lib/WingPropellerUVLM/src/backend/nearfield.jl) | Production Imperial-style dimensional bound-segment and unsteady panel loads; transfer to vortex vertices. | `near_field_forces!`, `imperial_nodal_forces`, `imperial_nodal_positions`. |
+| [`../../src/backend/legacy_nearfield.jl`](../../../lib/WingPropellerUVLM/src/backend/legacy_nearfield.jl) | Selectable compatibility force model. | `legacy_imperial_segment_forces!`; active only when configured. |
+| [`../../src/backend/wake.jl`](../../../lib/WingPropellerUVLM/src/backend/wake.jl) | Shedding location, free-wake velocity, convection, circulation assignment, and fixed-capacity row rotation. | `update_wake_shedding_locations!`, `get_wake_velocities!`, `translate_wake!`, `shed_wake!`. |
+| [`../../src/UVLMState.jl`](../../../lib/WingPropellerUVLM/src/UVLMState.jl) | Snapshot/restore transaction for repeated aerodynamic trials. | `UVLMSnapshot`, `snapshot_uvlm`, `restore_uvlm!`. |
+| [`../../src/aeroelastic/StructuralTimeIntegration.jl`](../../../lib/WingPropellerUVLM/src/aeroelastic/StructuralTimeIntegration.jl) | Integrator dispatch and independent loose/implicit coupling. | Newmark routines, `structural_*`, `loose_explicit_aeroelastic_step`, `partitioned_aeroelastic_step`. |
+| [`../../src/aeroelastic/GeneralizedAlpha.jl`](../../../lib/WingPropellerUVLM/src/aeroelastic/GeneralizedAlpha.jl) | Generalized-alpha equations, residual scaling, and coupling options. | `generalized_alpha_*`, `PartitionedCouplingOptions`. The older `partitioned_generalized_alpha_step` is retained but the Chang path uses the generic method-dispatched step. |
+| [`../../src/aeroelastic/Excitations.jl`](../../../lib/WingPropellerUVLM/src/aeroelastic/Excitations.jl) | Smooth generalized-force pulse. | `smooth_hann_pulse`, `smooth_hann_pulse_load`. |
+| [`../../src/UVLMProblem.jl`](../../../lib/WingPropellerUVLM/src/UVLMProblem.jl) | Generic aerodynamic-only transactional problem facade. | `UVLMDynamicProblem`, `begin_time_step!`, `evaluate_trial!`, `commit_time_step!`. **The Chang coupled solver does not call this facade**; it implements the analogous transaction explicitly so it can insert the structural fixed-point loop. |
 
 Backend files for VSP import, nonlinear lifting-line analysis, far-field drag, stability derivatives, and VTK output are loaded by the package but are not called by this analysis.
 

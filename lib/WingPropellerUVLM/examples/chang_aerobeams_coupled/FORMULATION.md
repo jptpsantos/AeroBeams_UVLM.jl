@@ -629,7 +629,7 @@ vector in $U$, $H=H_0=-he_x$, and $M=M_0$.
 Only $M_0\dot{\mathbf u}$ survives at first order. Mapping back with $Q^T$ gives
 $\begin{bmatrix}A&B^T\\B&M_\eta\end{bmatrix}$ in $S$. These are exactly Chang's
 $G_W$ block (wing–attachment), $F_W=\mathcal T^TB^T$ and $B_P=B\mathcal T$, and
-$M_P$ (`chang_structural_matrices.jl:assemble_structural_matrices`). The wing's own
+$M_P$ (`assemble_wing_propeller_structure` in the package's `src/aeroelastic/WingPropellerStructure.jl`). The wing's own
 inertia corresponds to $M_W$.
 
 ### 7.2 Gyroscopic blocks
