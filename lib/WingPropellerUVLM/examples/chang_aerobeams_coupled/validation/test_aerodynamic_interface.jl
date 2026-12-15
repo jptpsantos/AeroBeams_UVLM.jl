@@ -13,6 +13,8 @@ const COUPLED_ENVIRONMENT = normpath(joinpath(@__DIR__,"..","..",".."))
 COUPLED_ENVIRONMENT in LOAD_PATH || pushfirst!(LOAD_PATH,COUPLED_ENVIRONMENT)
 
 import WingPropellerUVLM as UVLM
+include(joinpath(@__DIR__,"..","..","AeroBeamsCoupling.jl"))
+using .AeroBeamsCoupling
 include(joinpath(@__DIR__,"..","src","ChangReference.jl"))
 const Chang = ChangReference
 include(joinpath(@__DIR__,"..","src","AerodynamicInterface.jl"))
@@ -240,4 +242,53 @@ end
     mapped_only = CAI.pylon_aerodynamic_loads(reference,poses,hubs,time,rotor_only,points; geometry)
     @test iszero(mapped_only.wing_loads)
     @test norm(mapped_only.pylon_loads) > 0
+end
+
+@testset "Analytic vertex velocities are the time derivative of the grids" begin
+    reference = interface_reference()
+    p = reference.parameters
+    rng = MersenneTwister(2026)
+    # Coarser structural stations, so wing stations blend two moving nodes.
+    nodes = [1,3,5]
+    span = p.span_nodes[nodes]
+    base = reference_poses(reference)
+    positions0 = base.positions[:,nodes] + 0.03randn(rng,3,3)
+    rotations0 = [exp(interface_skew(0.25randn(rng,3))) * CAI.CHANG_DIRECTORS_TO_U for _ in nodes]
+    velocities,omegas = randn(rng,3,3),2randn(rng,3,3)
+    # Rigid nodal motion with constant velocity and spatial angular velocity.
+    poses_at(t) = (; positions=positions0 + t * velocities,
+        rotations=[exp(t * interface_skew(omegas[:,i])) * rotations0[i] for i = 1:3])
+    eta0,eta_velocity = deg2rad.([4.0,3.0]),[1.5,-2.0]
+    time,h = 0.0123,1e-6
+    grids,geometry = CAI.coupled_grids(reference,poses_at(0.0),eta0,time; structural_span_nodes=span)
+    analytic = CAI.coupled_surface_velocities(reference,poses_at(0.0),(; velocities,omegas),
+        eta0,eta_velocity,grids,geometry)
+    plus,_ = CAI.coupled_grids(reference,poses_at(h),eta0 + h * eta_velocity,time + h; structural_span_nodes=span)
+    minus,_ = CAI.coupled_grids(reference,poses_at(-h),eta0 - h * eta_velocity,time - h; structural_span_nodes=span)
+    for s in eachindex(grids)
+        difference = (plus[s] - minus[s]) / (2h)
+        @test isapprox(analytic[s],difference; rtol=1e-6,atol=1e-6 * maximum(abs,difference))
+    end
+    # The wing part alone: a rigid translation gives the same velocity everywhere.
+    still = CAI.coupled_surface_velocities(reference,poses_at(0.0),
+        (; velocities=repeat([1.0,2.0,3.0],1,3),omegas=zeros(3,3)),eta0,zeros(2),grids,geometry)
+    @test all(still[1][:,k,j] ≈ [1.0,2.0,3.0] for k in axes(still[1],2),j in axes(still[1],3))
+
+    # Beam pylon: the rotor follows the pylon-tip node rigidly and spins.
+    pivot = base.positions[:,p.prop_attach_nodes[1]]
+    hub_velocity,hub_omega = randn(rng,3),randn(rng,3)
+    hubs_at(t) = (positions=reshape(pivot + [-p.L_pylon,0.0,0.0] + t * hub_velocity,3,1),
+        rotations=[exp(t * interface_skew(hub_omega)) * exp(interface_skew([0.12,-0.08,0.06]))])
+    wing_at(t) = (; positions=base.positions + t * repeat(velocities[:,1],1,p.nnodes),
+        rotations=[exp(t * interface_skew(omegas[:,1])) * r for r in base.rotations])
+    grids,geometry = CAI.pylon_coupled_grids(reference,wing_at(0.0),hubs_at(0.0),time)
+    analytic = CAI.pylon_surface_velocities(reference,wing_at(0.0),hubs_at(0.0),
+        (; velocities=repeat(velocities[:,1],1,p.nnodes),omegas=repeat(omegas[:,1],1,p.nnodes)),
+        (; velocities=reshape(hub_velocity,3,1),omegas=reshape(hub_omega,3,1)),grids,geometry)
+    plus,_ = CAI.pylon_coupled_grids(reference,wing_at(h),hubs_at(h),time + h)
+    minus,_ = CAI.pylon_coupled_grids(reference,wing_at(-h),hubs_at(-h),time - h)
+    for s in eachindex(grids)
+        difference = (plus[s] - minus[s]) / (2h)
+        @test isapprox(analytic[s],difference; rtol=1e-6,atol=1e-6 * maximum(abs,difference))
+    end
 end

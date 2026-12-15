@@ -54,6 +54,7 @@ endTime = nothing # Duration after initialization.
 # Fluid–structure coupling
 couplingIterations = nothing
 couplingRelaxation = nothing # Under-relaxation of the aerodynamic loads, in (0,1].
+surfaceVelocity = nothing # :finite_difference (grid difference) or :analytic (nodal and rotor rates, as in SHARPy).
 newtonIterations = nothing # Augmented beam/rotor Newton iterations per coupling iteration.
 
 # Output
@@ -75,7 +76,8 @@ configuration = override_settings(configuration;
     excitation=(; impulse_rotor=impulseRotor,impulse_magnitude_nm=impulseMagnitude,
         impulse_duration_s=impulseDuration,impulse_start_s=impulseStart),
     solver=(; speed_policy=speedPolicy,maximum_coupling_iterations=couplingIterations,
-        coupling_relaxation=couplingRelaxation,maximum_newton_iterations=newtonIterations),
+        coupling_relaxation=couplingRelaxation,maximum_newton_iterations=newtonIterations,
+        surface_velocity=surfaceVelocity),
     output=(; label=outputLabel,write_results=writeResults,plot_results=plotResults))
 
 # Problem

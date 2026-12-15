@@ -1,4 +1,6 @@
-using Test
+using Test,LinearAlgebra
+import Random
+import WingPropellerUVLM as UVLM
 include(joinpath(@__DIR__,"..","src","WingPropellerAeroelastic.jl"))
 using .WingPropellerAeroelastic
 
@@ -38,12 +40,68 @@ short_run(parameters) = merge(parameters,(; simulation=merge(parameters.simulati
                 @test rotor.beta75_deg == 35
                 @test grid[2,1,1] ≈ 0.125
                 @test grid[2,1,end] ≈ rotor.radius
+                # Hub 1.16 m ahead of the pivot on the elastic axis (Xu Table 9.4)
+                @test only(run.results.aerodynamic.last_kinematics[].hubs) -
+                      only(run.results.aerodynamic.last_kinematics[].attachments) ≈
+                      [-1.16,0,0] atol=1e-3
             elseif name == :chang
                 @test getproperty.(run.case.propellers,:attachment_node) == [14,26]
                 @test run.case.solver_options.coupling_scheme == :implicit_predictor_corrector
+                # Hub one pylon length (5.6 ft) ahead of the attachment, as in chang_linear_aeroelastic
+                kinematics = run.results.aerodynamic.last_kinematics[]
+                for index in eachindex(kinematics.hubs)
+                    @test kinematics.hubs[index] - kinematics.attachments[index] ≈
+                          [-5.6 * 0.3048,0,0] atol=1e-3
+                end
             end
         end
     end
+end
+
+@testset "Analytic surface velocities are the time derivative of the surfaces" begin
+    W = WingPropellerAeroelastic
+    points(surface) = [f(panel) for panel in surface for f in (UVLM.controlpoint,
+        UVLM.top_center,UVLM.bottom_center,UVLM.left_center,UVLM.right_center)]
+    rng = Random.MersenneTwister(3)
+    for (name,parameters,create_case) in ((:xu,xu_case_defaults(),create_Xu),
+        (:chang,chang_case_defaults(),create_Chang))
+        @testset "$name" begin
+            parameters = short_run(parameters)
+            problem = create_WingPropellerProblem(create_case(parameters),parameters)
+            (; case,structural,uvlm) = problem
+            q = 0.02 .* randn(rng,structural.ndof_free)
+            q_dot = randn(rng,structural.ndof_free)
+            t,h = 0.0123,1e-6
+            surfaces_at(s) = begin
+                W._update_general_uvlm_geometry!(case,structural,uvlm,q .+ s .* q_dot,t + s,uvlm.fcore)
+                [points(surface) for surface in uvlm.system.surfaces]
+            end
+            plus,minus = surfaces_at(h),surfaces_at(-h)
+            panels = W._general_uvlm_velocity_panels(uvlm,
+                W._general_uvlm_surface_velocities(case,structural,uvlm,q,q_dot,t))
+            scale = maximum(norm,reduce(vcat,points.(panels)))
+            @test scale > 1
+            for i in eachindex(panels)
+                @test maximum(norm.(points(panels[i]) .- (plus[i] .- minus[i]) ./ (2h))) < 1e-6 * scale
+            end
+        end
+    end
+end
+
+@testset "Analytic surface velocity runs" begin
+    for (name,parameters,create_case) in ((:xu,xu_case_defaults(),create_Xu),
+        (:chang,chang_case_defaults(),create_Chang))
+        @testset "$name ($(parameters.coupling.scheme))" begin
+            parameters = short_run(parameters)
+            parameters = merge(parameters,(; coupling=merge(parameters.coupling,(; surface_velocity=:analytic))))
+            run = solve!(create_WingPropellerProblem(create_case(parameters),parameters))
+            @test run.case.solver_options.surface_velocity == :analytic
+            @test all(state -> all(isfinite,state),run.results.displacement_history)
+        end
+    end
+    parameters = short_run(xu_case_defaults())
+    parameters = merge(parameters,(; coupling=merge(parameters.coupling,(; surface_velocity=:centered))))
+    @test_throws ArgumentError create_WingPropellerProblem(create_Xu(parameters),parameters)
 end
 
 @testset "Editable Bohnisch settings" begin

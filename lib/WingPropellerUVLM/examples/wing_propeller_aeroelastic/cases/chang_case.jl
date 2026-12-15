@@ -12,7 +12,9 @@ end
 
 # Return a fresh set of editable settings for one Chang case.
 function chang_case_defaults()
-    # Select one placement. B is the outboard station at 83% semispan.
+    # Default attachment of the propellers (create_case attachmentEta replaces it).
+    # B is the outboard station at 83% semispan. Entries given as (single=...,twin=...)
+    # below are chosen by the number of propellers actually attached.
     placement = :single  # :single, :BF, :BE, or :BD
 
     attachmentEta = (
@@ -21,7 +23,6 @@ function chang_case_defaults()
         BE=[0.28,0.83],
         BD=[0.42,0.83]
     )[placement]
-    twin = length(attachmentEta) == 2
 
     # 1. Wing geometry and mesh
     wing = (;
@@ -29,7 +30,7 @@ function chang_case_defaults()
         tip_chord_m=1.8,
         span_m=7.5,# Modelled span, from the clamped root to the tip.
         symmetric=false,# Wing + wing-wake images across y=0 (X-Z plane).
-        spanwise_panels=twin ? 30 : 20,# Also sets the number of structural beam elements.
+        spanwise_panels=(single=20,twin=30),# Default for both the structural element count and the UVLM spanwise panels; each can be set separately in create_case.
         chordwise_panels=10
     )
 
@@ -44,7 +45,7 @@ function chang_case_defaults()
         # condition is given at trim_speed_mps and scales with airspeed.
         operating_condition=:windmilling,# or :thrusting (twin placements)
         trim_rpm=(
-            single=(windmilling=1232.63301527,),
+            single=(windmilling=1232.63301527,thrusting=1333.10988393),
             twin=(windmilling=1232.63301527,thrusting=1333.10988393)
         ),
         trim_speed_mps=65.0,
@@ -63,7 +64,12 @@ function chang_case_defaults()
         end_time_s=5.0,
         # true: include wing–propeller and propeller–propeller aerodynamic influence.
         # false: isolate those groups; blades within each propeller still interact.
-        interaction_on=false
+        interaction_on=false,
+        # :total: full aerodynamic load on the undeformed wing from t = 0.
+        # :perturbation: as chang_linear_aeroelastic, the structure is held until
+        # impulse_start_s, then carries the aerodynamic load minus its mean over the
+        # trim_average_revolutions before impulse_start_s (plus the impulse).
+        structural_load=:perturbation
     )
 
     # 4. Aerodynamic finite core and load geometry
@@ -78,7 +84,7 @@ function chang_case_defaults()
 
     # 5. Retained wake length (one row is shed per time step)
     wake = (;
-        wing_chords=twin ? 1.75 : 1.2,# Wake length in mean wing chords (72 or 50 rows at 82 m/s).
+        wing_chords=(single=1.2,twin=1.75),# Wake length in mean wing chords (50 or 72 rows at 82 m/s).
         propeller_revolutions=1.0 # Wake length in rotor revolutions. Use 3.0 for the paper's wake cutoff.
     )
 
@@ -97,7 +103,10 @@ function chang_case_defaults()
         load_tolerance=1.0e-2,# Scaled change in aerodynamic load.
         equilibrium_tolerance=1.0e-10,# Structural linear-solve residual.
         coupled_equilibrium_tolerance=1.0e-4,# Equilibrium with the updated aero load.
-        relaxation=1.0 # 1 = full update; smaller values under-relax.
+        relaxation=1.0,# 1 = full update; smaller values under-relax.
+        # UVLM surface velocity: :finite_difference (accepted-to-trial surface difference)
+        # or :analytic (exact vertex velocities from the integrator state velocity).
+        surface_velocity=:finite_difference
     )
 
     # 8. Structural damping and pylon/rotor properties
@@ -116,7 +125,17 @@ function chang_case_defaults()
         blade_mass_kg=1.44
     )
 
-    return (; wing,propeller,simulation,aerodynamic,wake,integration,coupling,structural)
+    # 9. Pylon pitch-moment impulse (sin^2 pulse, as in chang_linear_aeroelastic)
+    excitation = (;
+        # In attachment_eta order: [1] inboard, [2] outboard, [1,2] both for [0.42,0.83].
+        impulse_propeller_indices=nothing,# nothing: the last propeller of attachment_eta.
+        impulse_magnitude_nm=0.0,# Peak pitch moment per selected propeller; 0 gives the unperturbed response.
+        impulse_start_s=0.1,# structural_load = :perturbation: also the end of the trim phase.
+        trim_average_revolutions=1.0,# Rotor revolutions averaged into the trim load (:perturbation).
+        impulse_duration_s=(single=0.15,twin=0.2)
+    )
+
+    return (; wing,propeller,simulation,aerodynamic,wake,integration,coupling,structural,excitation)
 end
 
 """
@@ -127,8 +146,8 @@ keywords override the mesh, attachment, operating-condition and advance-ratio
 settings of `parameters`.
 """
 function create_Chang(parameters=chang_case_defaults();
-    element_count::Integer=parameters.wing.spanwise_panels,
-    wing_spanwise_panels::Integer=element_count,
+    element_count=nothing,# nothing: wing.spanwise_panels for this number of propellers
+    wing_spanwise_panels=nothing,# nothing: element_count
     wing_chordwise_panels::Integer=parameters.wing.chordwise_panels,
     propeller_radial_panels::Integer=parameters.propeller.radial_panels,
     propeller_chordwise_panels::Integer=parameters.propeller.chordwise_panels,
@@ -136,17 +155,19 @@ function create_Chang(parameters=chang_case_defaults();
     operating_condition::Symbol=parameters.propeller.operating_condition,
     propeller_advance_ratio=nothing # nothing: from the trim RPM at trim_speed_mps
 )
-    element_count > 0 && wing_spanwise_panels > 0 && wing_chordwise_panels > 0 ||
-        throw(ArgumentError("wing element and panel counts must be positive"))
-    propeller_radial_panels > 0 && propeller_chordwise_panels > 0 ||
-        throw(ArgumentError("propeller panel counts must be positive"))
     attachment_eta =
         propeller_attachment_eta isa Real ?
         [Float64(propeller_attachment_eta)] : collect(Float64,propeller_attachment_eta)
     all(eta -> isfinite(eta) && 0 <= eta <= 1,attachment_eta) ||
         throw(ArgumentError("every propeller attachment eta must lie in [0, 1]"))
-    trimRpm = length(attachment_eta) == 2 ? parameters.propeller.trim_rpm.twin :
-              parameters.propeller.trim_rpm.single
+    element_count = Int(something(element_count,
+        setting_for_propellers(parameters.wing.spanwise_panels,length(attachment_eta))))
+    wing_spanwise_panels = Int(something(wing_spanwise_panels,element_count))
+    element_count > 0 && wing_spanwise_panels > 0 && wing_chordwise_panels > 0 ||
+        throw(ArgumentError("wing element and panel counts must be positive"))
+    propeller_radial_panels > 0 && propeller_chordwise_panels > 0 ||
+        throw(ArgumentError("propeller panel counts must be positive"))
+    trimRpm = setting_for_propellers(parameters.propeller.trim_rpm,length(attachment_eta))
     haskey(trimRpm,operating_condition) || throw(ArgumentError(
         "No Chang trim RPM for $operating_condition with $(length(attachment_eta)) propeller(s)"))
     # Propeller settings in the Chang linear format
@@ -164,7 +185,8 @@ function create_Chang(parameters=chang_case_defaults();
             radial_panels=Int(propeller_radial_panels),
             chordwise_panels=Int(propeller_chordwise_panels),
             attachment_eta)),
-        # The pitch impulse is not used here; the index only has to name a propeller.
+        # The Chang linear impulse settings are not used here (the excitation
+        # section above is applied by create_WingPropellerProblem); the index only has to name a propeller.
         simulation=merge(linear.simulation,parameters.simulation,
             (; impulse_propeller_indices=[length(attachment_eta)])),
         aerodynamic=merge(linear.aerodynamic,parameters.aerodynamic),
@@ -206,11 +228,18 @@ function create_Chang(parameters=chang_case_defaults();
         angle_of_attack=chang.alpha,
         sideslip=config.simulation.sideslip_deg * pi / 180
     )
+    # Rotor hub one pylon length ahead of the elastic-axis pivot; pylon pitch/yaw
+    # move the rotor and take its moment about the assumed-mode load point
+    # (hub_load_arm_factor * pylon length), as in chang_linear_aeroelastic.
+    changAerodynamic = ChangAeroelastic.chang_aerodynamic_options(config)
     aerodynamic = (;
         spanwise_panels=wing_spanwise_panels,
         chordwise_panels=wing_chordwise_panels,
         mirror=chang.mirror_wing,
-        symmetric=chang.symmetric_wing
+        symmetric=chang.symmetric_wing,
+        pivot_offset=changAerodynamic.propeller_pivot_offset_A,
+        hub_offset=changAerodynamic.physical_hub_center_A,
+        load_offset=changAerodynamic.load_center_A
     )
     return (; wing,propellers,operating_condition,aerodynamic,
         solver_options=solver_options_from(parameters),

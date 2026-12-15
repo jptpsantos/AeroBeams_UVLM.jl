@@ -777,8 +777,41 @@ pitch and yaw moments).
 ### 9.3 Mesh velocity
 
 The UVLM no-penetration condition uses the relative surface velocity
+$V_{\mathrm{rel}}=-\dot x$. The setting `solver.surface_velocity` selects how $\dot x$
+is obtained.
+
+With `:finite_difference` (the default), it is the backward difference
 $V_{\mathrm{rel}}=(r^{n}-r^{n+1})/\Delta t$ between the accepted grid and the trial grid.
-For a blade point this backward difference contains all of the following:
+This is the mean velocity over the step, half a step behind $t_{n+1}$.
+
+With `:analytic`, $\dot x$ at $t_{n+1}$ is the time derivative of (9.1)–(9.3), as in
+SHARPy. For the wing, with the nodal velocity $\dot r_i$ and spatial angular velocity
+$\omega_i$,
+
+$$
+\dot x_{fj}=\sum_iw_{ij}\bigl(\dot r_i+\omega_i\times o_{fi}\bigr).
+\tag{9.3a}
+$$
+
+For a blade point of the reduced support, with $\omega_A$ the angular velocity of the
+attachment node,
+
+$$
+\dot x_b=\dot r_A+\omega_A\times(x_b-r_A)+(\dot\theta\,a_\theta+\dot\psi\,a_\psi)\times(x_b-r_C)
++\omega_s\times(x_b-r_h),\qquad \omega_s=-\Omega\,D\,R_{\mathrm{rel}}e_x ,
+\tag{9.3b}
+$$
+
+with the axes $a_\theta$, $a_\psi$ of (9.5). For the beam pylon,
+$\dot x_b=\dot r_h+(\omega_h-\Omega\,D_he_x)\times(x_b-r_h)$. The nodal rates are those
+of the trapezoidal rule already used for the attachment node and $\eta$:
+$\dot u_{n+1}=2(u_{n+1}-u_n)/\Delta t-\dot u_n$, the same for the rotation parameters,
+with $\omega=\mathrm{vee}(\dot RR^{\mathsf T})$. The UVLM evaluates (9.3a)–(9.3b) at its
+control points and bound-vortex centers with the same linear weights as the panel
+points. The trailing-edge velocity that places the shed wake keeps the backward
+difference, so the wake stays attached to the grid.
+
+Either way, for a blade point the velocity contains all of the following:
 - spin $\Omega\times$ radius;
 - whirl, from $\dot\eta$ or $\omega_h$;
 - carrier motion, from wing bending/torsion rates through $\dot D$ and $\dot r_A$.

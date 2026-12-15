@@ -7,7 +7,7 @@ case's own checks. Studies and investigations built on these cases are in
 
 | Folder or file | Contents |
 |:--|:--|
-| [`wing_propeller_aeroelastic`](wing_propeller_aeroelastic) | Xu, Bohnisch and Chang wing–propeller cases run by one `run_case.jl`; trim scripts in `run_trim.jl` and `run_bohnisch_tractor_trim.jl` |
+| [`wing_propeller_aeroelastic`](wing_propeller_aeroelastic) | Xu, Bohnisch and Chang wing–propeller cases run by one `run_case.jl` (`surfaceVelocity`: `:finite_difference` or `:analytic` UVLM surface velocity); trim scripts in `run_trim.jl` and `run_bohnisch_tractor_trim.jl` |
 | [`chang_linear_aeroelastic`](chang_linear_aeroelastic/README.md) | Chang wing with two propellers, linear structure, Imperial near-field loads, windmilling or thrusting trim |
 | [`chang_aerobeams_coupled`](chang_aerobeams_coupled/README.md) | Chang case with the nonlinear AeroBeams structure |
 | [`pazy_aerobeams_coupled`](pazy_aerobeams_coupled/README.md) | Pazy wing, AeroBeams structure coupled with the UVLM |

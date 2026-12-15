@@ -206,8 +206,19 @@ when AeroBeams retries a Newton solve.
 The transfer helpers use reusable geometry and load buffers:
 
 - `wing_geometry!`: beam positions and rotations -> UVLM grid.
+- `wing_velocity!`: beam nodal rates -> UVLM vertex velocities, `A(u̇ + ω × o)`.
 - `beam_loads!`: UVLM forces -> beam forces and moments, using `arm × force`.
-- `PazySpanMap`: cached nonzero interpolation weights for both transfers.
+- `SectionMap` (from `examples/AeroBeamsCoupling.jl`, shared with the Chang
+  nonlinear case): cached nonzero interpolation weights for all transfers.
+
+`surface_velocity` sets the surface velocity seen by the UVLM.
+`:finite_difference` (default) differences the accepted and trial grids, which
+gives the mean velocity over the step. `:analytic` uses the beam nodal rates at
+the end of the step, from the structural integrator's own rule
+`u̇ₙ₊₁ = (uₙ₊₁ - uₙ)/(γΔt) - (1-γ)/γ u̇ₙ`, as in SHARPy. It requires the
+`:newmark` or `:gen_alpha` integrator. The trailing-edge velocity that places
+the shed wake keeps the grid difference. Set it at the top of
+`run_pazy_wing_uvlm.jl`.
 - `save_wing_frame!`: copy the accepted wing and wake for animation, including
   the final state even when the frame stride does not divide the step count.
 

@@ -1,0 +1,98 @@
+Julia 1.13.3, threads 6, BLAS threads 6, interaction false
+Wing inertia remap: control-volume spatial blocks, Ne=30, mass=177.32851668468288 kg, relative error=1.6027715091612784e-16, minimum block eigenvalue=0.0492331499096061
+Flexible-pylon modal structural definition:
+  L_pylon = 1.70688 m,  mP = 9.895328 kg
+  S_root = -13.360883, S_modal = -6.092233
+  I_root = 20.79742, I_cross = 9.896709
+  Ix = 2.631459  (positive axial inertia; Cgyro sign follows spin/yaw convention)
+Propeller P1 at η=0.42, y=3.15 m; structural node=14
+Propeller P2 at η=0.83, y=6.225 m; structural node=26
+Timestep based on propeller rotation: dt = 0.0005359008703384143 s
+Aerodynamic Interaction: false
+76 steps, dt = 0.0005359008703384144
+step 1/76 (1.3%), t = 0.0005359 s, coupling iterations 6, elapsed 53.0 s, remaining ~3974.1 s
+step 2/76 (2.6%), t = 0.001072 s, coupling iterations 6, elapsed 54.1 s, remaining ~2001.7 s
+step 3/76 (3.9%), t = 0.001608 s, coupling iterations 6, elapsed 55.4 s, remaining ~1347.4 s
+step 4/76 (5.3%), t = 0.002144 s, coupling iterations 5, elapsed 56.9 s, remaining ~1023.7 s
+step 5/76 (6.6%), t = 0.00268 s, coupling iterations 5, elapsed 58.0 s, remaining ~823.3 s
+step 6/76 (7.9%), t = 0.003215 s, coupling iterations 5, elapsed 59.4 s, remaining ~693.2 s
+step 7/76 (9.2%), t = 0.003751 s, coupling iterations 5, elapsed 60.6 s, remaining ~597.1 s
+step 8/76 (10.5%), t = 0.004287 s, coupling iterations 5, elapsed 62.0 s, remaining ~527.0 s
+step 9/76 (11.8%), t = 0.004823 s, coupling iterations 5, elapsed 63.1 s, remaining ~469.7 s
+step 10/76 (13.2%), t = 0.005359 s, coupling iterations 5, elapsed 64.3 s, remaining ~424.4 s
+step 11/76 (14.5%), t = 0.005895 s, coupling iterations 5, elapsed 65.8 s, remaining ~388.8 s
+step 12/76 (15.8%), t = 0.006431 s, coupling iterations 5, elapsed 67.7 s, remaining ~361.2 s
+step 13/76 (17.1%), t = 0.006967 s, coupling iterations 5, elapsed 69.3 s, remaining ~335.9 s
+step 14/76 (18.4%), t = 0.007503 s, coupling iterations 5, elapsed 70.8 s, remaining ~313.7 s
+step 15/76 (19.7%), t = 0.008039 s, coupling iterations 5, elapsed 72.3 s, remaining ~293.9 s
+step 16/76 (21.1%), t = 0.008574 s, coupling iterations 5, elapsed 73.7 s, remaining ~276.5 s
+step 17/76 (22.4%), t = 0.00911 s, coupling iterations 5, elapsed 75.1 s, remaining ~260.8 s
+step 18/76 (23.7%), t = 0.009646 s, coupling iterations 5, elapsed 76.4 s, remaining ~246.1 s
+step 19/76 (25.0%), t = 0.01018 s, coupling iterations 5, elapsed 77.9 s, remaining ~233.6 s
+step 20/76 (26.3%), t = 0.01072 s, coupling iterations 5, elapsed 79.4 s, remaining ~222.5 s
+step 21/76 (27.6%), t = 0.01125 s, coupling iterations 5, elapsed 81.2 s, remaining ~212.7 s
+step 22/76 (28.9%), t = 0.01179 s, coupling iterations 5, elapsed 82.8 s, remaining ~203.3 s
+step 23/76 (30.3%), t = 0.01233 s, coupling iterations 5, elapsed 84.7 s, remaining ~195.2 s
+step 24/76 (31.6%), t = 0.01286 s, coupling iterations 5, elapsed 86.7 s, remaining ~187.8 s
+step 25/76 (32.9%), t = 0.0134 s, coupling iterations 5, elapsed 88.4 s, remaining ~180.3 s
+step 26/76 (34.2%), t = 0.01393 s, coupling iterations 5, elapsed 90.5 s, remaining ~174.1 s
+step 27/76 (35.5%), t = 0.01447 s, coupling iterations 5, elapsed 93.4 s, remaining ~169.6 s
+step 28/76 (36.8%), t = 0.01501 s, coupling iterations 5, elapsed 96.0 s, remaining ~164.5 s
+step 29/76 (38.2%), t = 0.01554 s, coupling iterations 5, elapsed 98.4 s, remaining ~159.5 s
+step 30/76 (39.5%), t = 0.01608 s, coupling iterations 5, elapsed 101.1 s, remaining ~155.0 s
+step 31/76 (40.8%), t = 0.01661 s, coupling iterations 5, elapsed 103.9 s, remaining ~150.8 s
+step 32/76 (42.1%), t = 0.01715 s, coupling iterations 5, elapsed 107.4 s, remaining ~147.7 s
+step 33/76 (43.4%), t = 0.01768 s, coupling iterations 5, elapsed 110.3 s, remaining ~143.7 s
+step 34/76 (44.7%), t = 0.01822 s, coupling iterations 5, elapsed 113.6 s, remaining ~140.3 s
+step 35/76 (46.1%), t = 0.01876 s, coupling iterations 5, elapsed 116.6 s, remaining ~136.6 s
+step 36/76 (47.4%), t = 0.01929 s, coupling iterations 5, elapsed 119.3 s, remaining ~132.6 s
+step 37/76 (48.7%), t = 0.01983 s, coupling iterations 5, elapsed 122.3 s, remaining ~128.9 s
+step 38/76 (50.0%), t = 0.02036 s, coupling iterations 5, elapsed 125.5 s, remaining ~125.5 s
+step 39/76 (51.3%), t = 0.0209 s, coupling iterations 5, elapsed 128.9 s, remaining ~122.3 s
+step 40/76 (52.6%), t = 0.02144 s, coupling iterations 5, elapsed 132.0 s, remaining ~118.8 s
+step 41/76 (53.9%), t = 0.02197 s, coupling iterations 5, elapsed 135.3 s, remaining ~115.5 s
+step 42/76 (55.3%), t = 0.02251 s, coupling iterations 5, elapsed 138.6 s, remaining ~112.2 s
+step 43/76 (56.6%), t = 0.02304 s, coupling iterations 5, elapsed 142.4 s, remaining ~109.3 s
+step 44/76 (57.9%), t = 0.02358 s, coupling iterations 5, elapsed 145.3 s, remaining ~105.7 s
+step 45/76 (59.2%), t = 0.02412 s, coupling iterations 5, elapsed 148.3 s, remaining ~102.2 s
+step 46/76 (60.5%), t = 0.02465 s, coupling iterations 5, elapsed 151.2 s, remaining ~98.6 s
+step 47/76 (61.8%), t = 0.02519 s, coupling iterations 5, elapsed 154.8 s, remaining ~95.5 s
+step 48/76 (63.2%), t = 0.02572 s, coupling iterations 5, elapsed 158.2 s, remaining ~92.3 s
+step 49/76 (64.5%), t = 0.02626 s, coupling iterations 5, elapsed 161.7 s, remaining ~89.1 s
+step 50/76 (65.8%), t = 0.0268 s, coupling iterations 5, elapsed 165.6 s, remaining ~86.1 s
+step 51/76 (67.1%), t = 0.02733 s, coupling iterations 5, elapsed 169.1 s, remaining ~82.9 s
+step 52/76 (68.4%), t = 0.02787 s, coupling iterations 5, elapsed 173.5 s, remaining ~80.1 s
+step 53/76 (69.7%), t = 0.0284 s, coupling iterations 5, elapsed 177.0 s, remaining ~76.8 s
+step 54/76 (71.1%), t = 0.02894 s, coupling iterations 5, elapsed 180.8 s, remaining ~73.7 s
+step 55/76 (72.4%), t = 0.02947 s, coupling iterations 5, elapsed 184.3 s, remaining ~70.4 s
+step 56/76 (73.7%), t = 0.03001 s, coupling iterations 4, elapsed 187.5 s, remaining ~67.0 s
+step 57/76 (75.0%), t = 0.03055 s, coupling iterations 5, elapsed 191.6 s, remaining ~63.9 s
+step 58/76 (76.3%), t = 0.03108 s, coupling iterations 5, elapsed 195.6 s, remaining ~60.7 s
+step 59/76 (77.6%), t = 0.03162 s, coupling iterations 5, elapsed 199.6 s, remaining ~57.5 s
+step 60/76 (78.9%), t = 0.03215 s, coupling iterations 5, elapsed 203.7 s, remaining ~54.3 s
+step 61/76 (80.3%), t = 0.03269 s, coupling iterations 5, elapsed 208.0 s, remaining ~51.2 s
+step 62/76 (81.6%), t = 0.03323 s, coupling iterations 5, elapsed 213.8 s, remaining ~48.3 s
+step 63/76 (82.9%), t = 0.03376 s, coupling iterations 5, elapsed 218.9 s, remaining ~45.2 s
+step 64/76 (84.2%), t = 0.0343 s, coupling iterations 5, elapsed 223.6 s, remaining ~41.9 s
+step 65/76 (85.5%), t = 0.03483 s, coupling iterations 5, elapsed 227.9 s, remaining ~38.6 s
+step 66/76 (86.8%), t = 0.03537 s, coupling iterations 5, elapsed 232.7 s, remaining ~35.3 s
+step 67/76 (88.2%), t = 0.03591 s, coupling iterations 5, elapsed 237.3 s, remaining ~31.9 s
+step 68/76 (89.5%), t = 0.03644 s, coupling iterations 5, elapsed 243.3 s, remaining ~28.6 s
+step 69/76 (90.8%), t = 0.03698 s, coupling iterations 5, elapsed 248.6 s, remaining ~25.2 s
+step 70/76 (92.1%), t = 0.03751 s, coupling iterations 5, elapsed 254.3 s, remaining ~21.8 s
+step 71/76 (93.4%), t = 0.03805 s, coupling iterations 5, elapsed 260.0 s, remaining ~18.3 s
+step 72/76 (94.7%), t = 0.03858 s, coupling iterations 5, elapsed 265.7 s, remaining ~14.8 s
+step 73/76 (96.1%), t = 0.03912 s, coupling iterations 5, elapsed 270.7 s, remaining ~11.1 s
+step 74/76 (97.4%), t = 0.03966 s, coupling iterations 5, elapsed 276.1 s, remaining ~7.5 s
+step 75/76 (98.7%), t = 0.04019 s, coupling iterations 5, elapsed 281.4 s, remaining ~3.8 s
+step 76/76 (100.0%), t = 0.04073 s, coupling iterations 5, elapsed 287.2 s, remaining ~0.0 s
+solve!: 328.6 s for 76 steps (includes compilation)
+surfaces 9, Nb = 1100, Nw (active) = 7920, wake rows [72, 72, 72, 72, 72, 72, 72, 72, 72]
+threaded=false AIC    115.6 ms | RHS (wake->cp)    924.5 ms | near field   1747.4 ms | wake velocities   7800.9 ms
+threaded=true  AIC     14.1 ms | RHS (wake->cp)    134.4 ms | near field    509.8 ms | wake velocities   1760.4 ms
+LU solve, BLAS threads 1: 135.97 ms
+LU solve, BLAS threads 6: 77.00 ms
+AIC nonzero fraction 0.339
+full trial (threaded backend) 897.0 ms, backend wake commit 1779.7 ms
+bound_induced_velocity finite_core=false: 39.01 ns per segment (serial)
+bound_induced_velocity finite_core=true : 56.13 ns per segment (serial)

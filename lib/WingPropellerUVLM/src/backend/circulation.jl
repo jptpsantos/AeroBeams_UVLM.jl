@@ -39,6 +39,40 @@ function get_surface_velocities!(Vcp,Vh,Vv,Vte,current_surface,previous_surface,
 end
 
 """
+    set_surface_velocities!(Vcp, Vh, Vv, velocity_surface)
+
+Set the velocities experienced by the surface at the control points and at the
+horizontal and vertical bound vortex centers from prescribed surface velocities.
+`velocity_surface` holds panels built from a grid of vertex velocities, so each
+of its panel points is the velocity of the matching point of the surface: these
+points are linear in the grid vertices. As in [`get_surface_velocities!`](@ref),
+the experienced velocity is opposite to the surface velocity.
+"""
+function set_surface_velocities!(Vcp,Vh,Vv,velocity_surface)
+
+    nc,ns = size(velocity_surface)
+
+    for j = 1:ns,i = 1:nc
+        Vcp[i,j] = -controlpoint(velocity_surface[i,j])
+    end
+
+    for j = 1:ns
+        for i = 1:nc
+            Vh[i,j] = -top_center(velocity_surface[i,j])
+        end
+        Vh[end,j] = -bottom_center(velocity_surface[end,j])
+    end
+
+    for i = 1:nc
+        for j = 1:ns
+            Vv[i,j] = -left_center(velocity_surface[i,j])
+        end
+        Vv[i,end] = -right_center(velocity_surface[i,end])
+    end
+
+end
+
+"""
     normal_velocity!(w, surfaces, wakes, ref, fs; ...)
 
 Computes the downwash at the control points.

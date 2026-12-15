@@ -17,6 +17,7 @@ Documenter) and in the READMEs under `lib/WingPropellerUVLM`.
 | [`aerobeams_update_2026-11-11.md`](aerobeams_update_2026-11-11.md) | 11 Nov 2026 | Assessment before updating to AeroBeams 1.0 |
 | [`aerobeams_v1_migration`](aerobeams_v1_migration/README.md) | 12 Nov 2026 | The AeroBeams 1.0 migration, with its test logs and checks |
 | [`chang_linear_walkthrough`](chang_linear_walkthrough/TECHNICAL_CODE_WALKTHROUGH.md) | Before Dec 2026 | Line-by-line audit of the linear Chang case as it was before the reorganization |
+| [`uvlm_speedup_2026-12-15`](uvlm_speedup_2026-12-15/PLAN.md) | 15 Dec 2026 | Measured UVLM cost breakdown (Chang twin, Pazy) and the plan to speed up UVLM simulations |
 
 The December 2026 reorganization into `src`, `examples`, `test` and `dev` is
 recorded in the git history of branch `cleanup/wingpropelleruvlm`, one commit

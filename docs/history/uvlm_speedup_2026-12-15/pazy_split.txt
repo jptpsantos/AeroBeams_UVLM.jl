@@ -1,0 +1,19 @@
+Julia 1.13.3, threads 1, BLAS threads 6
+UVLM mesh: 10 x 20 panels
+dt = 0.00032534246575342465 s (U*dt/chord = 0.25); final time = 0.002928082191780822 s; steps = 9
+Wake capacity: 20 rows, nominal length = 5.0 chords (0.475 m)
+Retained wake age at capacity = 0.006506849315068493 s
+Airspeed ramp: 73.0 -> 73 m/s over 0.0 s; tip pulse starts at 0.0 s
+Coupling scheme: strong partitioned, maximum 300 iterations, relaxation = 0.5
+Animation frame capture disabled
+Step 9/9 (100.0%), t=0.0029 s, U=73.0 m/s, FSI=10, r_x=1.53e-6, r_F=5.23e-5
+UVLM mesh: 10 x 20 panels
+dt = 0.00032534246575342465 s (U*dt/chord = 0.25); final time = 0.0501027397260274 s; steps = 154
+Wake capacity: 20 rows, nominal length = 5.0 chords (0.475 m)
+Retained wake age at capacity = 0.006506849315068493 s
+Airspeed ramp: 73.0 -> 73 m/s over 0.0 s; tip pulse starts at 0.0 s
+Coupling scheme: strong partitioned, maximum 300 iterations, relaxation = 0.5
+Animation frame capture disabled
+Step 154/154 (100.0%), t=0.0501 s, U=73.0 m/s, FSI=9, r_x=2.01e-6, r_F=6.95e-5
+154 steps in 134.08 s (870.6 ms/step); coupling iterations mean 8.43, max 10
+iteration histogram: [0, 0, 0, 0, 0, 1, 10, 69, 70, 4]

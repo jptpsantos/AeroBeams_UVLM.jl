@@ -82,3 +82,38 @@ import WingPropellerUVLM as U
     @test create_PartitionedCoupling(; maximumIterations=3).maximum_iterations == 3
 end
 
+@testset "Prescribed surface velocities" begin
+    grid,_ = wing_to_grid([0.0,0.0],[0.0,1.0],[0.0,0.0],ones(2),zeros(2),zeros(2),3,4)
+    model = create_UVLMModel(; surfaces=[grid],reference=Reference(1.0,1.0,1.0,zeros(3),10.0))
+    op = create_OperatingPoint(; airspeed=10.0,angleOfAttack=deg2rad(3.0))
+    solver = create_UVLMSolver(; coreRadius=0.001)
+    dt = 0.01
+    makeproblem() = create_UVLMDynamicProblem(; model,operatingPoint=op,aeroSolver=solver,
+        timeVector=[0.0,dt,2dt],maximumWakeRows=4)
+    # A plunging and pitching trial grid: its vertices move by (moved - grid).
+    moved = copy(grid)
+    for j in axes(grid,3),k in axes(grid,2)
+        moved[3,k,j] += 0.002 + 0.01 * (grid[1,k,j] - 0.25) + 0.001 * grid[2,k,j]^2
+    end
+    finiteDifference = makeproblem()
+    begin_time_step!(finiteDifference)
+    reference = evaluate_trial!(finiteDifference; surfaces=[moved])
+    # Vertex velocities equal to the grid difference reproduce the backward
+    # difference at every panel point, which are linear in the vertices.
+    prescribed = makeproblem()
+    begin_time_step!(prescribed)
+    loads = evaluate_trial!(prescribed; surfaces=[moved],surface_velocities=[(moved .- grid) ./ dt])
+    @test prescribed.workspace.system.Vcp[1] ≈ finiteDifference.workspace.system.Vcp[1]
+    @test prescribed.workspace.system.Vh[1] ≈ finiteDifference.workspace.system.Vh[1]
+    @test prescribed.workspace.system.Vv[1] ≈ finiteDifference.workspace.system.Vv[1]
+    @test prescribed.workspace.system.Γ ≈ finiteDifference.workspace.system.Γ
+    @test all(loads.forces[1] .≈ reference.forces[1])
+    # Other velocities change the solution, but never the trailing-edge
+    # velocity that places the shed wake.
+    loads = evaluate_trial!(prescribed; surfaces=[moved],surface_velocities=[2 .* (moved .- grid) ./ dt])
+    @test !(prescribed.workspace.system.Γ ≈ finiteDifference.workspace.system.Γ)
+    @test prescribed.workspace.system.Vte[1] == finiteDifference.workspace.system.Vte[1]
+    @test_throws DimensionMismatch evaluate_trial!(prescribed; surfaces=[moved],surface_velocities=[zeros(3,2,2)])
+    @test_throws ArgumentError evaluate_trial!(prescribed; surfaces=[moved],surface_velocities=[fill(NaN,size(grid))])
+end
+

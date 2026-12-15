@@ -1,8 +1,107 @@
 module AeroBeamsCoupling
 
+using LinearAlgebra
 import AeroBeams as AB
 
 export prepare_structural_problem!,set_nodal_wrench!,structural_checkpoint,restore_structural_checkpoint!
+export SectionMap,create_SectionMap,section_points!,section_loads!,wm_spatial_angular_kinematics
+
+"""
+    SectionMap
+
+Rigid-section map between the beam nodes and the spanwise stations of a vortex
+lattice. Station `j` follows the nodes `nodes[j]` with the weights `weights[j]`,
+which sum to one. With the offset `o` of a section point from its node, rotated
+with the node, the lattice point, its velocity and the nodal loads are
+
+    x = Σ w (r + o),    ẋ = Σ w (ṙ + ω × o),    F = Σ w f,    M = Σ w o × f.
+
+The loads are the transpose of the motion map, so they do the same virtual work
+as the vertex forces. With one node per station (identity weights) this is the
+one-strip-per-node map of SHARPy.
+"""
+struct SectionMap
+    nodes::Vector{Vector{Int}}
+    weights::Vector{Vector{Float64}}
+    node_count::Int
+end
+
+"""Build a `SectionMap` from a station-by-node weight matrix; zero weights are dropped."""
+function create_SectionMap(weights::AbstractMatrix)
+    nodes = [findall(!iszero,view(weights,j,:)) for j in axes(weights,1)]
+    values = [Float64[weights[j,node] for node in nodes[j]] for j in axes(weights,1)]
+    return SectionMap(nodes,values,size(weights,2))
+end
+
+"""
+    section_points!(grid, map, point)
+
+Fill `grid[:,k,j] = Σ w point(k,j,node)` over the nodes of station `j`.
+`point(k,j,node)` is chordwise point `k` of station `j` carried by `node`: its
+position `r + o` for the lattice grid, or its velocity `ṙ + ω × o` for the
+vertex velocities.
+"""
+function section_points!(grid,map::SectionMap,point)
+    size(grid,1) == 3 && size(grid,3) == length(map.nodes) ||
+        throw(DimensionMismatch("The grid must have one spanwise station per map station"))
+    fill!(grid,0)
+    for j in eachindex(map.nodes),entry in eachindex(map.nodes[j])
+        node,weight = map.nodes[j][entry],map.weights[j][entry]
+        for k in axes(grid,2)
+            x = point(k,j,node)
+            for d = 1:3
+                grid[d,k,j] += weight * x[d]
+            end
+        end
+    end
+    return grid
+end
+
+"""
+    section_loads!(nodal_loads, map, force, arm, chordwise_count)
+
+Fill the 6-by-node wrenches `[F; M]` with `F = Σ w f` and `M = Σ w o × f`, the
+transpose of `section_points!`. `force(k,j)` is the force at chordwise point `k`
+of station `j` and `arm(k,j,node)` is its offset `o` from `node`, in the basis
+of the nodal loads.
+"""
+function section_loads!(nodal_loads,map::SectionMap,force,arm,chordwise_count)
+    size(nodal_loads) == (6,map.node_count) ||
+        throw(DimensionMismatch("Nodal loads must be 6 by the map node count"))
+    fill!(nodal_loads,0)
+    for j in eachindex(map.nodes),k = 1:chordwise_count
+        f = force(k,j)
+        for entry in eachindex(map.nodes[j])
+            node,weight = map.nodes[j][entry],map.weights[j][entry]
+            moment = cross(arm(k,j,node),f)
+            for d = 1:3
+                nodal_loads[d,node] += weight * f[d]
+                nodal_loads[d+3,node] += weight * moment[d]
+            end
+        end
+    end
+    return nodal_loads
+end
+
+_vee_skew(A) = [A[3,2] - A[2,3],A[1,3] - A[3,1],
+    A[2,1] - A[1,2]] ./ 2
+
+"""Spatial angular velocity/acceleration of an exact WM rotation.
+
+`pdot` and `pddot` are parameter rates, not angular vectors. Differentiating
+R(p) gives omega=vee(Rdot*R') and alpha=vee(Rddot*R'+Rdot*Rdot').
+"""
+function wm_spatial_angular_kinematics(p,pdot,pddot)
+    R = AB.rotation_tensor_WM(p)
+    rotationPath = t -> vec(AB.rotation_tensor_WM(
+        p .+ t .* pdot .+ (t^2 / 2) .* pddot))
+    Rdot = reshape(AB.ForwardDiff.derivative(rotationPath,0.0),3,3)
+    Rddot = reshape(AB.ForwardDiff.derivative(
+            t -> AB.ForwardDiff.derivative(rotationPath,t),0.0),3,3)
+    omega = _vee_skew(Rdot * R')
+    alpha = _vee_skew(Rddot * R' + Rdot * Rdot')
+    return (; omega,alpha)
+end
 
 """Prepare the v1 prescribed-data caches before a custom partitioned time loop."""
 function prepare_structural_problem!(problem)

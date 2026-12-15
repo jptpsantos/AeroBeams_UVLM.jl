@@ -18,7 +18,8 @@ function xu_case_defaults()
         inactive_stiffness_multiplier=1.0e4,
         structural_elements=20,
         spanwise_panels=20,
-        chordwise_panels=5
+        chordwise_panels=5,
+        symmetric=false # Wing + wing-wake images across y=0 (X-Z plane); propellers are not mirrored.
     )
 
     # 2. Propeller geometry, mesh, installation and speed (Tables 9.3 and 9.4)
@@ -44,7 +45,11 @@ function xu_case_defaults()
         pitch_yaw_inertia_kgm2=36.65,
         pitch_yaw_first_moment_kgm=-39.38,
         mounting_frequency_hz=7.0,# Pitch and yaw stiffness = I * (2 pi f)^2.
-        damping_ratio=0.005
+        damping_ratio=0.005,
+        # Pitch = yaw axis on the elastic axis (mid-chord, l_θ = l_ψ = 0); rotor hub
+        # e_θ = e_ψ = 1.16 m ahead of it (negative: upstream). Table 9.4.
+        pivot_from_ea_m=0.0,
+        hub_from_pivot_m=-1.16
     )
 
     # 4. Flow condition and simulation time
@@ -55,7 +60,12 @@ function xu_case_defaults()
         sideslip_deg=0.0,
         azimuth_step_deg=5.0,# Rotor angle advanced per time step.
         end_time_s=0.001,# Short smoke run; increase for response studies.
-        interaction_on=true # Wing–propeller aerodynamic interaction.
+        interaction_on=true,# Wing–propeller aerodynamic interaction.
+        # :total: full aerodynamic load on the undeformed wing from t = 0.
+        # :perturbation: as chang_linear_aeroelastic, the structure is held until
+        # impulse_start_s, then carries the aerodynamic load minus its mean over the
+        # trim_average_revolutions before impulse_start_s (plus the impulse).
+        structural_load=:total
     )
 
     # 5. Aerodynamic finite core
@@ -88,10 +98,22 @@ function xu_case_defaults()
         load_tolerance=1.0e-2,
         equilibrium_tolerance=1.0e-10,
         coupled_equilibrium_tolerance=1.0e-5,
-        relaxation=0.5
+        relaxation=0.5,
+        # UVLM surface velocity: :finite_difference (accepted-to-trial surface difference)
+        # or :analytic (exact vertex velocities from the integrator state velocity).
+        surface_velocity=:finite_difference
     )
 
-    return (; wing,propeller,structural,simulation,aerodynamic,wake,integration,coupling)
+    # 9. Pylon pitch-moment impulse (sin^2 pulse)
+    excitation = (;
+        impulse_propeller_indices=[1],
+        impulse_magnitude_nm=0.0,# Peak pitch moment per selected propeller; 0 gives the unperturbed response.
+        impulse_start_s=0.1,# structural_load = :perturbation: also the end of the trim phase.
+        trim_average_revolutions=1.0,# Rotor revolutions averaged into the trim load (:perturbation).
+        impulse_duration_s=0.15
+    )
+
+    return (; wing,propeller,structural,simulation,aerodynamic,wake,integration,coupling,excitation)
 end
 
 """
@@ -239,7 +261,10 @@ function create_Xu(parameters=xu_case_defaults();
         spanwise_panels=wing_spanwise_panels,
         chordwise_panels=wing_chordwise_panels,
         mirror=false,
-        symmetric=false
+        symmetric=parameters.wing.symmetric,
+        # Rigid nacelle: pitch/yaw rotate the rotor about the pivot, hub ahead of it
+        pivot_offset=SVector(Float64(nacelle.pivot_from_ea_m),0.0,0.0),
+        hub_offset=SVector(Float64(nacelle.hub_from_pivot_m),0.0,0.0)
     )
     return (; wing,propellers,operating_condition=operating_condition_from(parameters),
         aerodynamic,solver_options=solver_options_from(parameters))

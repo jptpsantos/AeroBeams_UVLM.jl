@@ -109,6 +109,7 @@ function chang_aerobeams_case_defaults(; support=:reduced,initialization_mode=:m
         newton_tolerance=1e-8,# Scaled mechanical residual.
         maximum_coupling_iterations=30,
         coupling_relaxation=0.6,# Under-relaxation of the aerodynamic loads, in (0,1].
+        surface_velocity=:finite_difference,# UVLM surface velocity: :finite_difference (grid difference) or :analytic (nodal and rotor rates).
         geometry_tolerance=1e-7,
         velocity_tolerance=1e-6,
         load_tolerance=1e-5,

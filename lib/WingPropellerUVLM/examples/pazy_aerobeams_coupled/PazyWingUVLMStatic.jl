@@ -64,7 +64,7 @@ function settle_static_uvlm(grid,offsets,weights,reference,operating_point,solve
     fmin = similar(nodal_loads)
     circulationWindow = Vector{Float64}[]
     gmax = gmin = Float64[]
-    spanMap = PazySpanMap(weights)
+    spanMap = create_SectionMap(weights)
     force_residual = circulation_residual = Inf
     converged = false
     performedSteps = 0

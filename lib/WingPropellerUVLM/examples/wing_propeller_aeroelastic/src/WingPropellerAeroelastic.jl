@@ -25,6 +25,7 @@ solver_options_from(parameters) = (;
     newmark_alpha=parameters.integration.newmark_alpha,
     generalized_alpha_rho_infinity=parameters.integration.generalized_alpha_rho_infinity,
     coupling_scheme=parameters.coupling.scheme,
+    surface_velocity=get(parameters.coupling,:surface_velocity,:finite_difference),
     coupling_maximum_iterations=parameters.coupling.maximum_iterations,
     coupling_state_tolerance=parameters.coupling.state_tolerance,
     coupling_load_tolerance=parameters.coupling.load_tolerance,
@@ -143,6 +144,11 @@ Run the common structural time integration/coupling machinery for a case. The
 caller supplies the aerodynamic load callback and wake transaction because the
 validated UVLM backend owns that mutable state. Configuration names never enter
 the integration path.
+
+At the start of each step `set_state_velocity(step,state_velocity)` receives
+the function `state_velocity(state)`, the velocity the integrator assigns to an
+end-of-step displacement `state`: its own kinematic rule from the step-`n`
+state, or that state's velocity for the lagged state of `:loose_explicit`.
 """
 function run_time_domain_analysis(
     case;
@@ -152,8 +158,11 @@ function run_time_domain_analysis(
     initial_displacement=nothing,
     initial_velocity=nothing,
     external_load=nothing,
+    perturbation=nothing,
     begin_step=(step,state,time) -> nothing,
-    commit_step=(step,state,time,time_step) -> nothing
+    commit_step=(step,state,time,time_step) -> nothing,
+    set_state_velocity=(step,state_velocity) -> nothing,
+    verbose::Bool=false
 )
     structural = build_structural_model(case)
     stateCount = length(time)
@@ -216,8 +225,23 @@ function run_time_domain_analysis(
         relaxation=solver_option(solver_options,:coupling_relaxation,0.5)
     )
 
+    # Perturbation formulation of chang_linear_aeroelastic (perturbation =
+    # (; trim_average_start_time,start_time)): no aerodynamic load on the
+    # structure before start_time; the full load accepted from
+    # trim_average_start_time to start_time is averaged into trim_load, and
+    # afterwards the structure carries the full load minus trim_load.
+    fullAerodynamicLoad = zeros(structural.ndof_free)
+    trim_load = zeros(structural.ndof_free)
+    trimLoadAccumulator = zeros(structural.ndof_free)
+    trimSampleCount = 0
+    haveTrimLoad = false
+
     effective_system = nothing
     previousTimeStep = nothing
+    # Progress report: about every 1% of the steps
+    stepCount = length(time_steps)
+    reportInterval = max(1,stepCount ÷ 100)
+    startClock = time_ns()
     for step in eachindex(time_steps)
         if isnothing(effective_system) || time_steps[step] != previousTimeStep
             effective_system = WingPropellerUVLM.structural_effective_system(
@@ -225,12 +249,25 @@ function run_time_domain_analysis(
                 time_steps[step],parameters)
             previousTimeStep = time_steps[step]
         end
+        # Velocity of an end-of-step displacement, from the step-n state
+        state_velocity = let q_n=displacement,v_n=velocity,a_n=acceleration,dt=time_steps[step]
+            state -> coupling_scheme == :loose_explicit && state == q_n ? v_n :
+                WingPropellerUVLM.structural_kinematics(solver_options.time_integrator,
+                    state,q_n,v_n,a_n,dt,parameters).velocity
+        end
+        set_state_velocity(step,state_velocity)
         begin_step(step,displacement,time[step])
         load_n = isnothing(external_load) ? zeros(structural.ndof_free) :
                  external_load(time[step],displacement)
         load_np1 = isnothing(external_load) ? zeros(structural.ndof_free) :
                    external_load(time[step+1],displacement)
-        load_at_state = state -> aerodynamic_load(state,step,time[step+1])
+        load_at_state = isnothing(perturbation) ?
+            state -> aerodynamic_load(state,step,time[step+1]) :
+            state -> begin
+                fullAerodynamicLoad .= aerodynamic_load(state,step,time[step+1])
+                return haveTrimLoad ? fullAerodynamicLoad .- trim_load :
+                       zeros(structural.ndof_free)
+            end
         solution = if coupling_scheme == :loose_explicit
             currentLoad = load_at_state(displacement)
             loose_explicit_aeroelastic_step(
@@ -266,6 +303,8 @@ function run_time_domain_analysis(
                 parameters,
                 load_at_state;
                 options=coupling,
+                # Before the trim load the structural load is zero
+                require_load_convergence=isnothing(perturbation) || haveTrimLoad,
                 effective_system
             )
         end
@@ -273,10 +312,35 @@ function run_time_domain_analysis(
         velocity = solution.velocity
         acceleration = solution.acceleration
         previousLoad = solution.trial_load
+        if !isnothing(perturbation) && !haveTrimLoad
+            acceptedTime = time[step+1]
+            if acceptedTime >= perturbation.trim_average_start_time - eps(acceptedTime) &&
+               acceptedTime <= perturbation.start_time + eps(acceptedTime)
+                trimLoadAccumulator .+= fullAerodynamicLoad
+                trimSampleCount += 1
+            end
+            if acceptedTime >= perturbation.start_time - eps(acceptedTime)
+                trimSampleCount > 0 || error("No aerodynamic samples were available for trim averaging")
+                trim_load .= trimLoadAccumulator ./ trimSampleCount
+                haveTrimLoad = true
+                previousLoad = zeros(structural.ndof_free)
+                verbose && println("trim load: average of $trimSampleCount steps up to t = ",
+                    "$(round(acceptedTime; sigdigits=4)) s; the structure is loaded from here")
+            end
+        end
         commit_step(step,displacement,time[step+1],time_steps[step])
         push!(displacement_history,copy(displacement))
         push!(velocity_history,copy(velocity))
         push!(acceleration_history,copy(acceleration))
+        if verbose && (step == 1 || step % reportInterval == 0 || step == stepCount)
+            elapsed = (time_ns() - startClock) / 1.0e9
+            remaining = elapsed / step * (stepCount - step)
+            println("step $step/$stepCount ($(round(100step / stepCount; digits=1))%), ",
+                "t = $(round(time[step+1]; sigdigits=4)) s, coupling iterations $(solution.iterations)",
+                solution.converged ? "" : " (not converged)",
+                ", elapsed $(round(elapsed; digits=1)) s, remaining ~$(round(remaining; digits=1)) s")
+            flush(stdout)
+        end
     end
     return (;
         structural,
@@ -337,7 +401,8 @@ function create_WingPropellerProblem(
         uvlm,
         time_steps;
         interaction,
-        finite_core
+        finite_core,
+        surface_velocity=solver_option(case.solver_options,:surface_velocity,:finite_difference)
     )
     return WingPropellerProblem(case,time,time_steps,structural,uvlm,aerodynamic,
         (; kwargs...),nothing)
@@ -348,7 +413,8 @@ end
 
 Build the problem of a case from the settings it was created with
 (`xu_case_defaults()`, `bohnisch_case_defaults()` or `chang_case_defaults()`):
-the time grid, aerodynamic finite core, wake length and interaction.
+the time grid, aerodynamic finite core, wake length, interaction and the
+pylon pitch-moment impulse of the excitation section.
 """
 function create_WingPropellerProblem(case,parameters::NamedTuple)
     simulation = parameters.simulation
@@ -377,18 +443,76 @@ function create_WingPropellerProblem(case,parameters::NamedTuple)
     # at the freestream speed, and propeller_revolutions of the fastest rotor
     geometry = case.wing.geometry
     meanChord = (geometry.root_chord + geometry.tip_chord) / 2
+    wingChords = setting_for_propellers(parameters.wake.wing_chords,length(case.propellers))
     maximum_wake_rows_wing = max(1,ceil(Int,
-        parameters.wake.wing_chords * meanChord / (case.operating_condition.freestream_speed * Δt)))
+        wingChords * meanChord / (case.operating_condition.freestream_speed * Δt)))
     maximum_wake_rows_propeller = max(1,ceil(Int,
         parameters.wake.propeller_revolutions * 360 / simulation.azimuth_step_deg))
 
-    return create_WingPropellerProblem(case;
+    problem = create_WingPropellerProblem(case;
         time,
         time_steps=diff(time),
         interaction=simulation.interaction_on,
         finite_core,
         maximum_wake_rows_wing,
         maximum_wake_rows_propeller)
+
+    # Pylon pitch-moment impulse of the excitation settings
+    external_load = hasproperty(parameters,:excitation) ?
+        pitch_impulse_load(parameters.excitation,problem.structural) : nothing
+    isnothing(external_load) || (problem.options = merge(problem.options,(; external_load)))
+
+    # Structural load: :total (full aerodynamic load from t = 0) or :perturbation
+    # (chang_linear_aeroelastic: structure held until impulse_start_s, then the
+    # load minus its mean over the trim_average_revolutions before it)
+    structuralLoad = get(simulation,:structural_load,:total)
+    structuralLoad in (:total,:perturbation) ||
+        throw(ArgumentError("structural_load must be :total or :perturbation"))
+    if structuralLoad == :perturbation
+        start_time = Float64(parameters.excitation.impulse_start_s)
+        revolutionPeriod = 2π / maximumAngularSpeed
+        trim_average_start_time = max(0.0,
+            start_time - parameters.excitation.trim_average_revolutions * revolutionPeriod)
+        problem.options = merge(problem.options,
+            (; perturbation=(; trim_average_start_time,start_time)))
+    end
+    return problem
+end
+
+"""
+    setting_for_propellers(value,propellerCount)
+
+A case-file setting for the number of propellers attached: `value.twin` for two
+propellers and `value.single` otherwise when `value` is a `(single=...,twin=...)`
+pair, as in the Chang case file; any other value is returned unchanged.
+"""
+setting_for_propellers(value,propellerCount::Integer) =
+    value isa NamedTuple && haskey(value,:single) && haskey(value,:twin) ?
+    (propellerCount == 2 ? value.twin : value.single) : value
+
+"""
+    pitch_impulse_load(excitation,structural)
+
+External load `(time,displacement) -> load` of a sin^2 pitch-moment pulse on the
+mount pitch DOF of each propeller in `excitation.impulse_propeller_indices` (`nothing`:
+the last propeller), as in chang_linear_aeroelastic. `nothing` when the magnitude is zero.
+"""
+function pitch_impulse_load(excitation,structural)
+    magnitude = Float64(excitation.impulse_magnitude_nm)
+    iszero(magnitude) && return nothing
+    propellerCount = structural.ndof_propeller_free ÷ 2
+    # nothing selects the last propeller
+    indices = Int.(vcat(something(excitation.impulse_propeller_indices,propellerCount)))
+    !isempty(indices) && all(index -> 1 <= index <= propellerCount,indices) ||
+        throw(ArgumentError("impulse_propeller_indices must name propellers 1 to $propellerCount"))
+    # Each propeller has two mount DOFs (pitch, yaw) after the free wing DOFs
+    pitchDOFs = [structural.ndof_wing_free + 2 * (index - 1) + 1 for index in indices]
+    start_time = Float64(excitation.impulse_start_s)
+    duration = Float64(setting_for_propellers(excitation.impulse_duration_s,propellerCount))
+    start_time >= 0 && duration > 0 || throw(ArgumentError(
+        "impulse_start_s must be nonnegative and impulse_duration_s positive"))
+    return (time,_) -> smooth_hann_pulse_load(time,structural.ndof_free,pitchDOFs;
+        magnitude,start_time,duration)
 end
 
 """Reference settings of case `name` (`:xu`, `:bohnisch` or `:chang`), from its case file."""
@@ -435,15 +559,17 @@ function create_case(name::Symbol,parameters; keywords...)
     return create_Chang(parameters; keywords...)
 end
 
-"""March the coupled response of `problem`; returns the problem."""
-function solve!(problem::WingPropellerProblem)
+"""March the coupled response of `problem`; returns the problem. `verbose=true` prints the progress."""
+function solve!(problem::WingPropellerProblem; verbose::Bool=false)
     results = run_time_domain_analysis(
         problem.case;
         aerodynamic_load=problem.aerodynamic.load,
         begin_step=problem.aerodynamic.begin_step,
         commit_step=problem.aerodynamic.commit_step,
+        set_state_velocity=problem.aerodynamic.set_state_velocity,
         time=problem.time,
         time_steps=problem.time_steps,
+        verbose,
         problem.options...
     )
     problem.results = merge(results,(; uvlm=problem.uvlm,aerodynamic=problem.aerodynamic))

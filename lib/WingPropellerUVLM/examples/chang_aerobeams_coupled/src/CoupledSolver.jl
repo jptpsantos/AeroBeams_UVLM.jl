@@ -63,6 +63,8 @@ function create_ChangAeroBeamsProblem(config=chang_aerobeams_defaults())
         throw(ArgumentError("Tolerances, pulse duration and reduced angle limit must be positive"))
     config.solver.speed_policy in (:fixed_rpm,:fixed_advance_ratio) ||
         throw(ArgumentError("speed_policy must be :fixed_rpm or :fixed_advance_ratio"))
+    config.solver.surface_velocity in (:finite_difference,:analytic) ||
+        throw(ArgumentError("surface_velocity must be :finite_difference or :analytic"))
     if config.solver.speed_policy == :fixed_rpm
         defaults = merge(
             defaults,
@@ -338,13 +340,48 @@ function _interface_velocity(coupled,z,history,eta_n,velocity_n,acceleration_n,d
     return values
 end
 
-function _evaluate_aero(coupled,z,time)
+"""Vertex velocities for `solver.surface_velocity = :analytic`, else `nothing`.
+
+`rates` holds the accepted history `(; history,eta_n,velocity_n,acceleration_n,dt)`
+of the open step; the trial rates follow the same trapezoidal rule as the
+attachment node and `eta`. `rates = nothing` is a fixed shape: only the rotor spins.
+"""
+function _aero_surface_velocities(coupled,eta,grids,geometry,rates)
+    coupled.config.solver.surface_velocity == :analytic || return nothing
+    problem = coupled.wing.problem
+    count = coupled.wing.node_count
+    nodal = (velocities=zeros(3,count),omegas=zeros(3,count))
+    eta_velocity = zeros(length(eta))
+    if !isnothing(rates)
+        q = wing_node_parameters(problem)
+        h = rates.history
+        nodal.velocities .= _newmark_rates(q.u,h.u,h.udot,h.uddot,rates.dt).velocity
+        pr = _newmark_rates(q.p,h.p,h.pdot,h.pddot,rates.dt)
+        for node = 1:count
+            nodal.omegas[:,node] .= wm_spatial_angular_kinematics(q.p[:,node],
+                pr.velocity[:,node],pr.acceleration[:,node]).omega
+        end
+        isempty(eta) || (eta_velocity = _newmark_rates(eta,rates.eta_n,rates.velocity_n,
+            rates.acceleration_n,rates.dt).velocity)
+    end
+    poses = _aero_wing_poses(coupled)
+    if _beam_pylon(coupled)
+        tips = coupled.wing.pylon_tip_nodes
+        hub_rates = (velocities=nodal.velocities[:,tips],omegas=nodal.omegas[:,tips])
+        return pylon_surface_velocities(coupled.reference,poses,pylon_hub_poses(problem,tips),
+            nodal,hub_rates,grids,geometry)
+    end
+    return coupled_surface_velocities(coupled.reference,poses,nodal,eta,eta_velocity,grids,geometry)
+end
+
+function _evaluate_aero(coupled,z,time; rates=nothing)
     problem = coupled.wing.problem
     nx = length(problem.systemArrays.x)
     problem.systemArrays.x .= z[1:nx]
     eta = z[nx+1:end]
     grids,geometry = _aero_geometry(coupled,eta,time)
-    loads = UVLM.evaluate_trial!(coupled.aerodynamic; surfaces=grids)
+    surface_velocities = _aero_surface_velocities(coupled,eta,grids,geometry,rates)
+    loads = UVLM.evaluate_trial!(coupled.aerodynamic; surfaces=grids,surface_velocities)
     mapped = _aero_load_map(coupled,eta,time,loads,geometry)
     return mapped,grids
 end
@@ -387,7 +424,8 @@ function _settle_fixed_shape(coupled,poses,eta)
     for k = 2:length(times)
         UVLM.begin_time_step!(aero)
         grids,geometry = _aero_geometry(coupled,eta,times[k])
-        loads = UVLM.evaluate_trial!(aero; surfaces=grids)
+        surface_velocities = _aero_surface_velocities(coupled,eta,grids,geometry,nothing)
+        loads = UVLM.evaluate_trial!(aero; surfaces=grids,surface_velocities)
         mapped = _aero_load_map(coupled,eta,times[k],loads,geometry)
         cycleWing .+= mapped.wing_loads ./ nperiod
         cycleEta .+= mapped.rotor_loads ./ nperiod
@@ -563,6 +601,8 @@ function march_chang_aerobeams!(coupled)
         eta_n,velocity_n,acceleration_n =
             copy(coupled.eta),copy(coupled.eta_velocity),copy(coupled.eta_acceleration)
         history = coupled.node_history
+        # Accepted history for the analytic surface velocity of every trial.
+        rates = (; history,eta_n,velocity_n,acceleration_n,dt)
         AB.update_time_state!(problem,index)
         AB.update_equivalent_states_rates!(problem)
         z = vcat(problem.systemArrays.x,eta_n .+ dt .* velocity_n .+ 0.5dt^2 .* acceleration_n)
@@ -583,7 +623,7 @@ function march_chang_aerobeams!(coupled)
         try
             for iteration = 1:coupled.config.solver.maximum_coupling_iterations
                 iterations = iteration
-                mapped,grids = _evaluate_aero(coupled,z,time)
+                mapped,grids = _evaluate_aero(coupled,z,time; rates)
                 rotor_loads = copy(mapped.rotor_loads)
                 wing_loads = copy(mapped.wing_loads)
                 settings = coupled.config.solver
@@ -615,7 +655,7 @@ function march_chang_aerobeams!(coupled)
                 mechanicalError = solved.residual
                 if geometryError <= settings.geometry_tolerance && velocity_error <= settings.velocity_tolerance &&
                    load_error <= settings.load_tolerance
-                    finalLoads,_ = _evaluate_aero(coupled,solved.z,time)
+                    finalLoads,_ = _evaluate_aero(coupled,solved.z,time; rates)
                     finalError = _loads_error(finalLoads,mapped,coupled.reference.parameters.cref)
                     finalWing = wing_loads .+ (finalLoads.wing_loads .- mapped.wing_loads)
                     finalRotor = rotor_loads .+ (finalLoads.rotor_loads .- mapped.rotor_loads)

@@ -72,6 +72,9 @@ newton_always_update_jacobian = true
 # Coupling scheme: :strong iterates geometry and loads to convergence;
 # :loose performs one explicit UVLM -> AeroBeams pass per physical timestep.
 coupling_scheme = :strong           # choose :strong or :loose
+# UVLM surface velocity: :finite_difference differences the grids;
+# :analytic uses the beam nodal rates, x_dot = u_dot + omega x offset.
+surface_velocity = :finite_difference
 coupling_maximum_iterations = 300        # used only by :strong
 coupling_relaxation = 0.5              # :strong geometry relaxation
 coupling_geometry_tolerance = 1e-4     # max interface-coordinate change / chord
@@ -135,7 +138,7 @@ result = solve!(create_PazyUVLMProblem(;mesh,sweepAngle,useAePW3Matrices,withWin
     save_animation_history=generate_animations,
     save_structural_history=generate_animations,
     save_aerodynamic_load_history=generate_animations,
-    coupling_scheme,
+    coupling_scheme,surface_velocity,
     coupling_maximum_iterations,coupling_relaxation,
     coupling_geometry_tolerance,coupling_load_tolerance,
     coupling_display_iterations)).results

@@ -1,7 +1,7 @@
 # Chang wing–propeller case: reference settings. The main parameters can be
 # changed in run_chang_linear_aeroelastic.jl without editing this file.
 # Lengths are in metres, time in seconds, and angles in degrees.
-# Scripts change these values with override_settings before load_chang_configuration.
+# CHANG_* environment variables override these defaults when set (e.g. by sweeps).
 # nothing selects an automatic value where explained below.
 
 # Return a fresh set of editable defaults for one Chang case.
@@ -135,7 +135,7 @@ function chang_case_defaults(; placement=:BD,operating_condition=:windmilling)
         maximum_iterations=10,
         state_tolerance=1.0e-5,# Scaled change in displacement.
         load_tolerance=1.0e-2,# Scaled change in aerodynamic load.
-        equilibrium_tolerance=1.0e-10,# Structural linear-solve residual.
+        equilibrium_tolerance=1.0e-6,# Structural linear-solve residual.
         coupled_equilibrium_tolerance=1.0e-4,# Equilibrium with the updated aero load.
         relaxation=1.0,# 1 = full update; smaller values under-relax.
         verbose=false                       # Print every implicit subiteration.

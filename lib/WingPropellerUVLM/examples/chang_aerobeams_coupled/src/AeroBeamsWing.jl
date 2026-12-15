@@ -273,26 +273,6 @@ function set_wing_loads!(problem,loads,time=problem.time.state.timeNow)
     return problem
 end
 
-_wing_vee_skew(A) = [A[3,2] - A[2,3],A[1,3] - A[3,1],
-    A[2,1] - A[1,2]] ./ 2
-
-"""Spatial angular velocity/acceleration of an exact WM rotation.
-
-`pdot` and `pddot` are parameter rates, not angular vectors. Differentiating
-R(p) gives omega=vee(Rdot*R') and alpha=vee(Rddot*R'+Rdot*Rdot').
-"""
-function wm_spatial_angular_kinematics(p,pdot,pddot)
-    R = AB.rotation_tensor_WM(p)
-    rotationPath = t -> vec(AB.rotation_tensor_WM(
-        p .+ t .* pdot .+ (t^2 / 2) .* pddot))
-    Rdot = reshape(AB.ForwardDiff.derivative(rotationPath,0.0),3,3)
-    Rddot = reshape(AB.ForwardDiff.derivative(
-            t -> AB.ForwardDiff.derivative(rotationPath,t),0.0),3,3)
-    omega = _wing_vee_skew(Rdot * R')
-    alpha = _wing_vee_skew(Rddot * R' + Rdot * Rdot')
-    return (; omega,alpha)
-end
-
 """Node motion from accepted nodal parameter history and Newmark (.5,.25).
 
 `history` contains six 3-by-N arrays u,p,udot,pdot,uddot,pddot at t_n.

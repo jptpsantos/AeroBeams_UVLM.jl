@@ -108,6 +108,11 @@ the supplied equilibrium is preserved. No unloaded startup solve is performed.
 dynamic step, after wake commit and response extraction. The callback must not
 modify either problem; it can save scalar histories and phase checkpoints.
 
+`surface_velocity` sets the surface velocity seen by the UVLM: `:finite_difference`
+differences the accepted and trial grids; `:analytic` uses the beam nodal rates at
+the end of the step (`wing_velocity!`), as in SHARPy, and needs the `:newmark` or
+`:gen_alpha` integrator.
+
 Near zero response, a full-load structural residual and Newton correction below
 machine epsilon also establish convergence; the absolute tolerance still applies.
 This avoids a relative correction test dominated by roundoff in swept geometry.
@@ -149,9 +154,11 @@ function create_PazyUVLMProblem(; airspeed,density,angle_of_attack,sideslip,
     coupling_scheme=:strong,
     coupling_maximum_iterations=20,coupling_relaxation=0.3,
     coupling_geometry_tolerance=1e-5,coupling_load_tolerance=1e-3,
-    coupling_display_iterations=false)
+    coupling_display_iterations=false,
+    surface_velocity=:finite_difference)
 
     @assert airspeed > 0 && density > 0 && duration > 0
+    @assert surface_velocity in (:finite_difference,:analytic) "Choose :finite_difference or :analytic surface velocity"
     @assert chordwise_panels > 0 && spanwise_panels > 0 && maximum_wake_rows > 0
     @assert isfinite(time_step_chords) && time_step_chords > 0
     @assert 0 <= settling_time < duration && perturbation_duration > 0
@@ -246,6 +253,7 @@ function create_PazyUVLMProblem(; airspeed,density,angle_of_attack,sideslip,
     hasStructuralStage = integration isa AeroBeams.GeneralizedAlpha
     stageFraction = AeroBeams.evaluation_step_fraction(integration)
     stageState = hasStructuralStage ? similar(structure.systemArrays.x) : Float64[]
+    @assert surface_velocity == :finite_difference || hasproperty(integration,:γ) "Analytic surface velocity needs the :newmark or :gen_alpha integrator"
     save_structural_history && AeroBeams.save_time_step_data!(structure)
 
     # 3. Place uniform UVLM span stations between the original beam nodes.
@@ -258,7 +266,7 @@ function create_PazyUVLMProblem(; airspeed,density,angle_of_attack,sideslip,
         weights[j,left] = 1 - fraction
         weights[j,left+1] = fraction
     end
-    spanMap = PazySpanMap(weights)
+    spanMap = create_SectionMap(weights)
     geometryWorkspace = (positions=zeros(3,n_elements + 1),
         beam_grid=zeros(3,chordwise_panels + 1,n_elements + 1))
     grid = zeros(3,chordwise_panels + 1,spanwise_panels + 1)
@@ -268,6 +276,12 @@ function create_PazyUVLMProblem(; airspeed,density,angle_of_attack,sideslip,
     previous_grid,previous_offsets = copy(grid),copy(vortex_offsets)
     candidate_grid,candidateOffsets = similar(grid),similar(vortex_offsets)
     gridGuess,offsetsGuess = similar(grid),similar(vortex_offsets)
+    # Analytic surface velocity: accepted nodal states with zero initial rates
+    # (the start is at rest or in static equilibrium) and the vertex velocities.
+    nodeHistory = (; pazy_node_parameters(structure.model)...,
+        udot=zeros(3,n_elements + 1),pdot=zeros(3,n_elements + 1))
+    velocity = zeros(size(grid))
+    previous_velocity,candidateVelocity,velocityGuess = zeros(size(grid)),zeros(size(grid)),zeros(size(grid))
     aerodynamic_loads = similar(nodal_loads)
     finalAerodynamicLoads = similar(nodal_loads)
     previousAerodynamicLoads = similar(nodal_loads)
@@ -389,7 +403,8 @@ function create_PazyUVLMProblem(; airspeed,density,angle_of_attack,sideslip,
         settling_time,sideslip,spanMap,sparFraction,stageFraction,stageState,structure,
         surface_history,sweepAngle,time,time_step_chords,tip_out_of_plane,
         tip_twist_degrees,vortex_offsets,wake_history,accepted_step_callback,
-        coupling_display_iterations,weights)
+        coupling_display_iterations,weights,surface_velocity,nodeHistory,velocity,
+        previous_velocity,candidateVelocity,velocityGuess)
     return PazyUVLMProblem(setup,nothing)
 end
 
@@ -410,7 +425,19 @@ function solve!(problem::PazyUVLMProblem)
         settling_time,sideslip,spanMap,sparFraction,stageFraction,stageState,structure,
         surface_history,sweepAngle,time,time_step_chords,tip_out_of_plane,
         tip_twist_degrees,vortex_offsets,wake_history,accepted_step_callback,
-        coupling_display_iterations,weights) = problem.setup
+        coupling_display_iterations,weights,surface_velocity,nodeHistory,velocity,
+        previous_velocity,candidateVelocity,velocityGuess) = problem.setup
+    analytic = surface_velocity == :analytic
+    # Vertex velocities passed to the UVLM: nothing keeps the grid difference.
+    trial_velocities(v) = analytic ? [v] : nothing
+    # Candidate vertex velocities of the current structural trial state.
+    function candidate_velocity!()
+        analytic || return nothing
+        rates = pazy_node_rates(structure.model,nodeHistory,integration.γ,dt)
+        wing_velocity!(candidateVelocity,rates,structure.model,chord,sparFraction,
+            chordwise_panels,spanMap; sweepAngle)
+        return rates
+    end
 
     # 4. Partitioned coupling loop. Strong coupling iterates UVLM and
     # AeroBeams to a common interface state. Loose coupling evaluates UVLM once
@@ -434,6 +461,7 @@ function solve!(problem::PazyUVLMProblem)
         # first UVLM trial.
         gridGuess .= 2 .* grid .- previous_grid
         offsetsGuess .= 2 .* vortex_offsets .- previous_offsets
+        analytic && (velocityGuess .= 2 .* velocity .- previous_velocity)
 
         # The external pulse is constant throughout all coupling iterations at
         # this physical time. It is not part of the aerodynamic load residual.
@@ -487,13 +515,15 @@ function solve!(problem::PazyUVLMProblem)
                 # Explicit staggered pass: evaluate UVLM on the predicted n+1
                 # geometry, then apply those loads in one AeroBeams solve. The
                 # resulting interface mismatch is accepted without iteration.
-                loads = UVLM.evaluate_trial!(aerodynamic; surfaces=[gridGuess])
+                loads = UVLM.evaluate_trial!(aerodynamic; surfaces=[gridGuess],
+                    surface_velocities=trial_velocities(velocityGuess))
                 accepted_aerodynamic_loads = beam_loads!(
                     aerodynamic_loads,loads,offsetsGuess,spanMap)
                 solve_trial_structure!(1)
 
                 wing_geometry!(candidate_grid,candidateOffsets,structure.model,chord,
                     sparFraction,chordwise_panels,spanMap,geometryWorkspace; sweepAngle)
+                candidate_velocity!()
                 geometry_residual = maximum_absolute_difference(candidate_grid,gridGuess) / chord
                 # A load convergence residual requires at least two FSI passes.
                 load_residual = NaN
@@ -506,12 +536,14 @@ function solve!(problem::PazyUVLMProblem)
                     coupling_iterations = couplingIteration
 
                     # The accepted UVLM state and operating point stay fixed during
-                    # this step. Reuse an open trial only on its exact grid.
+                    # this step. Reuse an open trial only on its exact grid
+                    # (never with analytic velocities, which the grid does not fix).
                     trial = aerodynamic.workspace
-                    loads = if trial.trialReady && trial.system.grids[1] == gridGuess
+                    loads = if !analytic && trial.trialReady && trial.system.grids[1] == gridGuess
                         UVLM.dimensional_loads(trial.system)
                     else
-                        UVLM.evaluate_trial!(aerodynamic; surfaces=[gridGuess])
+                        UVLM.evaluate_trial!(aerodynamic; surfaces=[gridGuess],
+                            surface_velocities=trial_velocities(velocityGuess))
                     end
                     beam_loads!(aerodynamic_loads,loads,offsetsGuess,spanMap)
 
@@ -523,6 +555,7 @@ function solve!(problem::PazyUVLMProblem)
                     # read the active model, not the original construction reference.
                     wing_geometry!(candidate_grid,candidateOffsets,structure.model,chord,
                         sparFraction,chordwise_panels,spanMap,geometryWorkspace; sweepAngle)
+                    candidate_velocity!()
                     geometry_residual = maximum_absolute_difference(candidate_grid,gridGuess) / chord
                     load_residual =
                         !havePreviousLoads ? Inf :
@@ -537,8 +570,11 @@ function solve!(problem::PazyUVLMProblem)
                        load_residual <= coupling_load_tolerance
                         # Make the uncommitted UVLM trial exactly match the accepted
                         # structural geometry. This still does not advance the wake.
-                        finalLoads = candidate_grid == gridGuess ? loads :
-                            UVLM.evaluate_trial!(aerodynamic; surfaces=[candidate_grid])
+                        sameTrial = candidate_grid == gridGuess &&
+                                    (!analytic || candidateVelocity == velocityGuess)
+                        finalLoads = sameTrial ? loads :
+                            UVLM.evaluate_trial!(aerodynamic; surfaces=[candidate_grid],
+                                surface_velocities=trial_velocities(candidateVelocity))
                         beam_loads!(finalAerodynamicLoads,finalLoads,candidateOffsets,spanMap)
                         finalLoadResidual = interface_load_residual(
                             finalAerodynamicLoads,aerodynamic_loads,chord)
@@ -558,6 +594,8 @@ function solve!(problem::PazyUVLMProblem)
                     # Keep the moment arms consistent with the relaxed trial grid.
                     offsetsGuess .= (1 - coupling_relaxation) .* offsetsGuess .+
                                     coupling_relaxation .* candidateOffsets
+                    analytic && (velocityGuess .= (1 - coupling_relaxation) .* velocityGuess .+
+                                                  coupling_relaxation .* candidateVelocity)
                 end
 
                 coupling_converged || error(
@@ -581,6 +619,16 @@ function solve!(problem::PazyUVLMProblem)
             # Accept the structural geometry and advance the wake exactly once.
             previous_grid,grid,candidate_grid = grid,candidate_grid,previous_grid
             previous_offsets,vortex_offsets,candidateOffsets = vortex_offsets,candidateOffsets,previous_offsets
+            if analytic
+                # Copy, not swap: candidate_velocity! holds candidateVelocity.
+                previous_velocity .= velocity
+                velocity .= candidateVelocity
+                accepted = pazy_node_rates(structure.model,nodeHistory,integration.γ,dt)
+                nodeHistory.u .= accepted.u
+                nodeHistory.p .= accepted.p
+                nodeHistory.udot .= accepted.udot
+                nodeHistory.pdot .= accepted.pdot
+            end
             UVLM.commit_time_step!(aerodynamic)
         catch
             UVLM.rollback_time_step!(aerodynamic)
@@ -730,18 +778,6 @@ end
 
 maximum_absolute_difference(a,b) = maximum(abs(a[i] - b[i]) for i in eachindex(a,b))
 
-"""Precomputed nonzero span support; linear stations have at most two nodes."""
-struct PazySpanMap
-    nodes::Vector{Vector{Int}}
-    weights::Vector{Vector{Float64}}
-    node_count::Int
-end
-function PazySpanMap(weights::AbstractMatrix)
-    nodes = [findall(!iszero,view(weights,j,:)) for j in axes(weights,1)]
-    values = [Float64[weights[j,node] for node in nodes[j]] for j in axes(weights,1)]
-    return PazySpanMap(nodes,values,size(weights,2))
-end
-
 # Same wingtip-twist definition used by the AeroBeams Pazy examples: rotate
 # the local chord direction and measure its angle out of the wing plane.
 function wingtip_twist_degrees(model)
@@ -760,13 +796,39 @@ function wing_geometry(model,chord,sparFraction,chordwise_panels,weights; sweepA
     workspace = (positions=zeros(3,nNodes),beam_grid=zeros(3,chordwise_panels + 1,nNodes))
     offsets = zeros(3,chordwise_panels + 1,nNodes)
     grid = zeros(3,chordwise_panels + 1,size(weights,1))
-    wing_geometry!(grid,offsets,model,chord,sparFraction,chordwise_panels,PazySpanMap(weights),workspace; sweepAngle)
+    wing_geometry!(grid,offsets,model,chord,sparFraction,chordwise_panels,create_SectionMap(weights),workspace; sweepAngle)
     return grid,workspace.positions,offsets
 end
 
+_pazy_wing_elements(model) = hasproperty(model,:beams) ? model.beams[1].elements : model.assemblyData.elements
+
+# Nodal displacement u, WM rotation p and reference chord direction in basis A.
+# Node 1 is the clamped root, whose prescribed values are enforced exactly:
+# recovered beam outputs can have small residuals, which move the root off y=0
+# and make its mirrored UVLM vortex nearly coincident.
+function _pazy_node_state(elements,node,sweepAngle)
+    if node == 1
+        element = elements[1]
+        u = UVLM.SVector(0.0,0.0,0.0)
+        p = UVLM.SVector(0.0,0.0,0.0)
+        reference_rotation = element.geometry.R0_n1
+    else
+        element = elements[node-1]
+        u = element.state.nodal.u2
+        p = element.state.nodal.p2
+        reference_rotation = element.geometry.R0_n2
+    end
+    # The physical chord is rotated by +sweepAngle about local z relative
+    # to the spar-normal local y (AeroBeams' R0*Rw⁺ convention). In the
+    # undeformed wing it points forward, parallel to the freestream.
+    referenceChord = UVLM.SMatrix{3,3}(reference_rotation) *
+                     UVLM.SVector(-sin(sweepAngle),cos(sweepAngle),0.0)
+    return u,p,referenceChord
+end
+
 function wing_geometry!(grid,vortex_offsets,model,chord,sparFraction,chordwise_panels,
-    map::PazySpanMap,workspace; sweepAngle=0.0)
-    elements = hasproperty(model,:beams) ? model.beams[1].elements : model.assemblyData.elements
+    map::SectionMap,workspace; sweepAngle=0.0)
+    elements = _pazy_wing_elements(model)
     nNodes = length(elements) + 1
     positions,beam_grid = workspace.positions,workspace.beam_grid
     size(grid) == (3,chordwise_panels + 1,length(map.nodes)) &&
@@ -774,28 +836,15 @@ function wing_geometry!(grid,vortex_offsets,model,chord,sparFraction,chordwise_p
         size(positions) == (3,nNodes) && map.node_count == nNodes ||
         throw(DimensionMismatch("Pazy geometry workspace does not match mesh"))
     for node = 1:nNodes
+        u,rotation,referenceChord = _pazy_node_state(elements,node,sweepAngle)
         if node == 1
-            element = elements[1]
-            # This root is fully clamped. Enforce its prescribed values exactly:
-            # recovered beam outputs can have small residuals, which move the
-            # root off y=0 and make its mirrored UVLM vortex nearly coincident.
-            positions[:,node] = element.assemblyData.r_n1
-            rotation = UVLM.SVector(0.0,0.0,0.0)
-            reference_rotation = element.geometry.R0_n1
+            positions[:,node] = elements[1].assemblyData.r_n1
         else
-            element = elements[node-1]
             for d = 1:3
-                positions[d,node] = element.assemblyData.r_n2[d] + element.state.nodal.u2[d]
+                positions[d,node] = elements[node-1].assemblyData.r_n2[d] + u[d]
             end
-            rotation = element.state.nodal.p2
-            reference_rotation = element.geometry.R0_n2
         end
         R = AeroBeams.rotation_tensor_WM(rotation)
-        # The physical chord is rotated by +sweepAngle about local z relative
-        # to the spar-normal local y (AeroBeams' R0*Rw⁺ convention). In the
-        # undeformed wing it points forward, parallel to the freestream.
-        referenceChord = UVLM.SMatrix{3,3}(reference_rotation) *
-                         UVLM.SVector(-sin(sweepAngle),cos(sweepAngle),0.0)
         chordDirection =
             UVLM.SMatrix{3,3}(R) * referenceChord
         for k = 1:chordwise_panels+1
@@ -815,14 +864,64 @@ function wing_geometry!(grid,vortex_offsets,model,chord,sparFraction,chordwise_p
             end
         end
     end
-    fill!(grid,0)
-    for j in eachindex(map.nodes),entry in eachindex(map.nodes[j])
-        node,weight = map.nodes[j][entry],map.weights[j][entry]
-        for k in axes(grid,2),d = 1:3
-            grid[d,k,j] += weight * beam_grid[d,k,node]
-        end
-    end
+    section_points!(grid,map,(k,j,node) -> view(beam_grid,:,k,node))
     return grid,positions,vortex_offsets
+end
+
+"""Nodal displacements `u` and WM rotation parameters `p` of the wing beam (3 by node)."""
+function pazy_node_parameters(model)
+    elements = _pazy_wing_elements(model)
+    nNodes = length(elements) + 1
+    u,p = zeros(3,nNodes),zeros(3,nNodes)
+    for node = 1:nNodes
+        nodeU,nodeP,_ = _pazy_node_state(elements,node,0.0)
+        u[:,node] .= nodeU
+        p[:,node] .= nodeP
+    end
+    return (; u,p)
+end
+
+"""
+    pazy_node_rates(model, history, γ, dt)
+
+Nodal states and their end-of-step rates by the structural integrator's rule,
+`ẋₙ₊₁ = (xₙ₊₁ - xₙ)/(γΔt) - (1-γ)/γ ẋₙ`, shared by AeroBeams' Newmark and
+generalized-α methods. `history` holds the accepted `u`, `p`, `udot`, `pdot`.
+"""
+function pazy_node_rates(model,history,γ,dt)
+    q = pazy_node_parameters(model)
+    udot = (q.u .- history.u) ./ (γ * dt) .- (1 - γ) / γ .* history.udot
+    pdot = (q.p .- history.p) ./ (γ * dt) .- (1 - γ) / γ .* history.pdot
+    return (; q.u,q.p,udot,pdot)
+end
+
+"""
+    wing_velocity!(velocity, rates, model, chord, sparFraction, chordwise_panels, map; sweepAngle)
+
+Vertex velocities in UVLM axes, the time derivative of `wing_geometry!`:
+`ẋ = Σ w A(u̇ + ω × o)`, with the nodal rates of `pazy_node_rates` and the
+spatial angular velocity `ω = vee(Ṙ Rᵀ)` of each node in basis A.
+"""
+function wing_velocity!(velocity,rates,model,chord,sparFraction,chordwise_panels,
+    map::SectionMap; sweepAngle=0.0)
+    elements = _pazy_wing_elements(model)
+    nNodes = length(elements) + 1
+    map.node_count == nNodes && size(rates.udot) == size(rates.pdot) == (3,nNodes) ||
+        throw(DimensionMismatch("Pazy nodal rates do not match the mesh"))
+    nodeVelocities = Vector{UVLM.SVector{3,Float64}}(undef,nNodes)
+    omegas = similar(nodeVelocities)
+    chordDirections = similar(nodeVelocities)
+    for node = 1:nNodes
+        _,_,referenceChord = _pazy_node_state(elements,node,sweepAngle)
+        p = rates.p[:,node]
+        chordDirections[node] = UVLM.SMatrix{3,3}(AeroBeams.rotation_tensor_WM(p)) * referenceChord
+        omegas[node] = wm_spatial_angular_kinematics(p,rates.pdot[:,node],zeros(3)).omega
+        nodeVelocities[node] = rates.udot[:,node]
+    end
+    A = UVLM.SMatrix{3,3}(A_TO_UVLM)
+    return section_points!(velocity,map,
+        (k,j,node) -> A * (nodeVelocities[node] + cross(omegas[node],
+            chordDirections[node] * ((sparFraction - (k - 1) / chordwise_panels) * chord))))
 end
 
 # Reverse of wing_geometry: x_a = sum(weight * (node_position + node_offset)).
@@ -831,29 +930,17 @@ end
 # spurious spanwise lever arms and would not preserve virtual work.
 function beam_loads(loads,vortex_offsets,weights)
     nodal_loads = zeros(6,size(weights,2))
-    return beam_loads!(nodal_loads,loads,vortex_offsets,PazySpanMap(weights))
+    return beam_loads!(nodal_loads,loads,vortex_offsets,create_SectionMap(weights))
 end
 
-function beam_loads!(nodal_loads,loads,vortex_offsets,map::PazySpanMap)
+function beam_loads!(nodal_loads,loads,vortex_offsets,map::SectionMap)
     forces = loads.forces[1]
     @assert size(vortex_offsets) == (3,size(forces,1),map.node_count)
     @assert size(forces,2) == length(map.nodes)
-    @assert size(nodal_loads) == (6,map.node_count)
-    fill!(nodal_loads,0)
-    for j in axes(forces,2),k in axes(forces,1)
-        f = forces[k,j]
-        force = UVLM.SVector(-f[3],-f[1],f[2])
-        for entry in eachindex(map.nodes[j])
-            node,weight = map.nodes[j][entry],map.weights[j][entry]
-            offset = UVLM.SVector(vortex_offsets[1,k,node],vortex_offsets[2,k,node],vortex_offsets[3,k,node])
-            moment = cross(offset,force)
-            for d = 1:3
-                nodal_loads[d,node] += weight * force[d]
-                nodal_loads[d+3,node] += weight * moment[d]
-            end
-        end
-    end
-    return nodal_loads
+    # UVLM forces in AeroBeams basis A, applied at the vortex offsets.
+    force(k,j) = (f = forces[k,j]; UVLM.SVector(-f[3],-f[1],f[2]))
+    arm(k,j,node) = UVLM.SVector(vortex_offsets[1,k,node],vortex_offsets[2,k,node],vortex_offsets[3,k,node])
+    return section_loads!(nodal_loads,map,force,arm,size(forces,1))
 end
 
 # Copy the current geometry, because the solver changes it at the next step.

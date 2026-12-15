@@ -527,7 +527,8 @@ function propagate_system!(system,fs,dt;
     near_field_force_function=near_field_forces!,
     interaction_id=system.surface_id,
     interaction::Bool=true,
-    advance_wake::Bool=true) # <--- [NEW] Arguments
+    advance_wake::Bool=true,
+    surface_velocity_panels=nothing) # <--- [NEW] Arguments
 
     if near_field_analysis && derivatives
         throw(ArgumentError("Imperial near-field force derivatives are not implemented; use derivatives=false"))
@@ -576,6 +577,15 @@ function propagate_system!(system,fs,dt;
             system.Vh[isurf] .= Ref(SVector(0.0,0.0,0.0))
             system.Vv[isurf] .= Ref(SVector(0.0,0.0,0.0))
             system.Vte[isurf] .= Ref(SVector(0.0,0.0,0.0))
+        end
+    end
+
+    # Prescribed surface velocities replace the backward differences at the
+    # control points and bound vortex centers. The trailing-edge velocity, which
+    # places the shed wake, keeps the backward difference of the surfaces.
+    if !isnothing(surface_velocity_panels)
+        for isurf = 1:nsurf
+            set_surface_velocities!(Vcp[isurf],Vh[isurf],Vv[isurf],surface_velocity_panels[isurf])
         end
     end
 

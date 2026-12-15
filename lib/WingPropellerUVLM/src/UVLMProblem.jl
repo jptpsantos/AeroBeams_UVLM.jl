@@ -108,8 +108,14 @@ end
 
 """Evaluate a trial from the accepted state. This never commits wake history.
 Returns dimensional vertex forces and their matching application points.
+
+By default the surface velocity is the backward difference of the accepted and
+trial surfaces. `surface_velocities`, one 3-by-(nc+1)-by-(ns+1) array of vertex
+velocities per surface with the layout of the grids, prescribes it instead at
+the control points and bound vortex centers. The shed wake is still placed with
+the backward difference at the trailing edge.
 """
-function evaluate_trial!(problem::UVLMDynamicProblem; surfaces=nothing)
+function evaluate_trial!(problem::UVLMDynamicProblem; surfaces=nothing,surface_velocities=nothing)
     workspace = problem.workspace
     workspace.stepOpen || throw(ArgumentError("Call begin_time_step! first"))
     workspace.trialReady = false
@@ -120,17 +126,34 @@ function evaluate_trial!(problem::UVLMDynamicProblem; surfaces=nothing)
     copy_surfaces_to_previous!(system,length(system.surfaces))
     grids = isnothing(surfaces) ? problem.surfaceMotion(problem.model,workspace.timeEndTimeStep) : surfaces
     apply_trial_geometry!(system,grids,problem.aeroSolver)
+    velocityPanels = isnothing(surface_velocities) ? nothing : surface_velocity_panels(system,surface_velocities)
     # Solve circulation and loads, but leave wake convection for commit_time_step!.
     propagate_system!(system,freestream(problem.operatingPoint),workspace.timeEndTimeStep - problem.state.timeNow;
         additional_velocity=nothing,repeated_points=nothing,
         nwake=system.nwake,eta=problem.aeroSolver.wakeSheddingFraction,
         calculate_influence_matrix=true,near_field_analysis=true,derivatives=false,
-        interaction_id=problem.model.interactionGroups,interaction=problem.aeroSolver.interaction,advance_wake=false)
+        interaction_id=problem.model.interactionGroups,interaction=problem.aeroSolver.interaction,advance_wake=false,
+        surface_velocity_panels=velocityPanels)
     all(isfinite,system.Γ) && all(isfinite,system.dΓdt) || error("Nonfinite aerodynamic trial")
     loads = dimensional_loads(system)
     all(f -> all(v -> all(isfinite,v),f),loads.forces) || error("Nonfinite aerodynamic forces")
     workspace.trialReady = true
     return loads
+end
+
+# Panels built from the vertex-velocity grids with the surfaces' own panel
+# layout. Their points are the velocities of the matching surface points; the
+# normals and core sizes they carry are meaningless and never read.
+function surface_velocity_panels(system,surface_velocities)
+    length(surface_velocities) == length(system.grids) ||
+        throw(DimensionMismatch("One vertex velocity grid per surface is required"))
+    return map(eachindex(surface_velocities)) do i
+        velocity = surface_velocities[i]
+        size(velocity) == size(system.grids[i]) ||
+            throw(DimensionMismatch("Surface velocities must have the grid topology"))
+        all(isfinite,velocity) || throw(ArgumentError("Nonfinite surface velocities"))
+        update_surface_panels!(similar(system.surfaces[i]),velocity; ratios=system.ratios[i])
+    end
 end
 
 """Dimensional vertex loads in backend coordinates; positions use the same force geometry."""

@@ -68,7 +68,6 @@ function _ca_wing_geometry(reference,poses,structural_span_nodes)
     weights = zeros(count,nspan)
     chord_fractions = zeros(nchord,nspan)
     chord_nodes = [_ca_interp(p.span_nodes,p.chord,y) for y in structural_span_nodes]
-    wingGrid = zeros(3,nchord,nspan)
     for j = 1:nspan
         station = wingReference[2,1,j]
         left,right,wl,wr = _ca_span_weights(structural_span_nodes,station)
@@ -76,26 +75,29 @@ function _ca_wing_geometry(reference,poses,structural_span_nodes)
         chordHere = _ca_interp(p.span_nodes,p.chord,station)
         xleHere = _ca_interp(p.span_nodes,p.xle_distribution,station)
         for k = 1:nchord
-            fraction = (wingReference[1,k,j] - xleHere) / chordHere
-            chord_fractions[k,j] = fraction
-            for (node,weight) in ((left,wl),(right,wr))
-                offset =
-                    (fraction - reference.aerodynamic_options.elastic_axis_fraction) *
-                    chord_nodes[node] * poses.rotations[node][:,2]
-                wingGrid[:,k,j] .+= weight .* (poses.positions[:,node] + offset)
-            end
+            chord_fractions[k,j] = (wingReference[1,k,j] - xleHere) / chordHere
         end
     end
+    sectionMap = create_SectionMap(permutedims(weights))
+    wingGrid = zeros(3,nchord,nspan)
+    section_points!(wingGrid,sectionMap,
+        (k,j,node) -> poses.positions[:,node] + _ca_offset(reference,poses,chord_fractions[k,j],chord_nodes,node))
     # grid_to_surface_panels moves each bound row to the quarter-panel point,
     # but the final row remains the physical trailing edge.
     vortex_fractions = copy(chord_fractions)
     for k = 1:nchord-1
         vortex_fractions[k,:] .= 0.75 .* chord_fractions[k,:] .+ 0.25 .* chord_fractions[k+1,:]
     end
-    geometry = (; weights,chord_nodes,chord_fractions,vortex_fractions,
+    geometry = (; weights,map=sectionMap,chord_nodes,chord_fractions,vortex_fractions,
         structural_span_nodes=collect(structural_span_nodes))
     return wingGrid,bladeReference,geometry
 end
+
+# Offset in U of the chord point at `fraction` from the elastic axis of `node`,
+# rotated with the node's chordwise director.
+_ca_offset(reference,poses,fraction,chord_nodes,node) =
+    (fraction - reference.aerodynamic_options.elastic_axis_fraction) *
+    chord_nodes[node] * poses.rotations[node][:,2]
 
 """
     coupled_grids(reference, poses, eta, time; structural_span_nodes=reference.parameters.span_nodes)
@@ -159,6 +161,57 @@ function coupled_grids(reference,poses,eta::AbstractVector,time::Real;
 end
 
 """
+    coupled_surface_velocities(reference, poses, rates, eta, eta_velocity, grids, geometry)
+
+Vertex velocities in U of the `grids` returned by `coupled_grids` (FORMULATION.md,
+Section 9.3). `rates.velocities` and `rates.omegas` (3 by structural node) hold
+the nodal velocities and spatial angular velocities in U, and `eta_velocity`
+the relative pitch/yaw rates. Each wing point moves as `ṙ + ω × o`, blended
+like its position. A blade point `x` moves with the attachment node, the
+relative whirl about the modal center and the spin about the hub:
+
+    ẋ = ṙ_A + ω_A × (x - r_A) + (θ̇ a_θ + ψ̇ a_ψ) × (x - r_C) + ω_s × (x - r_h),
+
+with `ω_s = -Ω D R_whirl e_x`.
+"""
+function coupled_surface_velocities(reference,poses,rates,eta,eta_velocity,grids,geometry)
+    p = reference.parameters
+    length(eta) == length(eta_velocity) == 2p.Npropellers ||
+        throw(DimensionMismatch("Two coordinates and rates per rotor are required"))
+    velocities = [zeros(size(grid)) for grid in grids]
+    _ca_wing_velocity!(velocities[1],reference,poses,rates,geometry)
+    for rotor = 1:p.Npropellers
+        node = geometry.attachment_nodes[rotor]
+        deformation = poses.rotations[node] * CHANG_DIRECTORS_TO_U'
+        whirl = UVLM.RotationMatrix(eta[2rotor-1],2) * UVLM.RotationMatrix(-eta[2rotor],3)
+        omegaWhirl = eta_velocity[2rotor-1] * geometry.pitch_axes[rotor] +
+                     eta_velocity[2rotor] * geometry.yaw_axes[rotor]
+        omegaSpin = -p.Ω * (deformation * whirl * [1.0,0.0,0.0])
+        pivot,center,hub = geometry.pivots[rotor],geometry.centers[rotor],geometry.hubs[rotor]
+        for surface in geometry.propeller_surfaces[rotor]
+            grid,velocity = grids[surface],velocities[surface]
+            for k in axes(grid,2),j in axes(grid,3)
+                x = grid[:,k,j]
+                velocity[:,k,j] .= rates.velocities[:,node] + cross(rates.omegas[:,node],x - pivot) +
+                                   cross(omegaWhirl,x - center) + cross(omegaSpin,x - hub)
+            end
+        end
+    end
+    return velocities
+end
+
+# Wing vertex velocities: the time derivative of the blended rigid sections.
+function _ca_wing_velocity!(velocity,reference,poses,rates,geometry)
+    size(rates.velocities,1) == size(rates.omegas,1) == 3 &&
+        size(rates.velocities,2) >= geometry.map.node_count &&
+        size(rates.omegas,2) >= geometry.map.node_count ||
+        throw(DimensionMismatch("One velocity and angular velocity per structural node is required"))
+    return section_points!(velocity,geometry.map,
+        (k,j,node) -> rates.velocities[:,node] + cross(rates.omegas[:,node],
+            _ca_offset(reference,poses,geometry.chord_fractions[k,j],geometry.chord_nodes,node)))
+end
+
+"""
     aerodynamic_loads(reference, poses, eta, time, vertex_forces, vertex_positions; ...)
 
 Reduce paired dimensional UVLM vortex-vertex forces/application points to
@@ -171,20 +224,10 @@ function _ca_wing_loads(reference,poses,forces,positions,geometry)
     wing_loads = zeros(6,size(poses.positions,2))
     size(forces) == size(positions) == size(geometry.vortex_fractions) ||
         throw(DimensionMismatch("Wing loads must have the vortex-grid topology"))
-    for index in CartesianIndices(forces)
-        k,j = Tuple(index)
-        force = forces[index]
-        for node in axes(geometry.weights,1)
-            weight = geometry.weights[node,j]
-            iszero(weight) && continue
-            offset =
-                (geometry.vortex_fractions[k,j] -
-                 reference.aerodynamic_options.elastic_axis_fraction) *
-                geometry.chord_nodes[node] * poses.rotations[node][:,2]
-            wing_loads[1:3,node] .+= weight .* force
-            wing_loads[4:6,node] .+= weight .* cross(offset,force)
-        end
-    end
+    # The arms use the vortex (quarter-panel) fractions of the paired forces.
+    section_loads!(wing_loads,geometry.map,(k,j) -> forces[k,j],
+        (k,j,node) -> _ca_offset(reference,poses,geometry.vortex_fractions[k,j],geometry.chord_nodes,node),
+        size(forces,1))
     return wing_loads
 end
 
@@ -333,6 +376,33 @@ function pylon_coupled_grids(reference,wing_poses,hub_poses,time::Real;
         push!(propeller_surfaces,indices)
     end
     return grids,(; wing_geometry...,hubs,propeller_surfaces,support=:beam_pylon)
+end
+
+"""
+    pylon_surface_velocities(reference, wing_poses, hub_poses, wing_rates, hub_rates, grids, geometry)
+
+Vertex velocities in U of the `grids` returned by `pylon_coupled_grids`. The
+wing is as in `coupled_surface_velocities`. `hub_rates.velocities` and
+`hub_rates.omegas` (3 by rotor) are the velocity and spatial angular velocity of
+each pylon tip; a blade point moves as `ẋ = ṙ_h + (ω_h - Ω D_h e_x) × (x - r_h)`.
+"""
+function pylon_surface_velocities(reference,wing_poses,hub_poses,wing_rates,hub_rates,grids,geometry)
+    p = reference.parameters
+    size(hub_rates.velocities) == size(hub_rates.omegas) == (3,p.Npropellers) ||
+        throw(DimensionMismatch("One hub velocity and angular velocity per propeller are required"))
+    velocities = [zeros(size(grid)) for grid in grids]
+    _ca_wing_velocity!(velocities[1],reference,wing_poses,wing_rates,geometry)
+    for rotor = 1:p.Npropellers
+        hub = geometry.hubs[rotor]
+        omega = hub_rates.omegas[:,rotor] - p.Ω * (hub_poses.rotations[rotor] * [1.0,0.0,0.0])
+        for surface in geometry.propeller_surfaces[rotor]
+            grid,velocity = grids[surface],velocities[surface]
+            for k in axes(grid,2),j in axes(grid,3)
+                velocity[:,k,j] .= hub_rates.velocities[:,rotor] + cross(omega,grid[:,k,j] - hub)
+            end
+        end
+    end
+    return velocities
 end
 
 """

@@ -1046,6 +1046,18 @@ beginning of a physical step:
 
 Never update `previous_surfaces` for every outer coupling iteration.
 
+`evaluate_trial!(problem; surfaces, surface_velocities)` can instead prescribe
+the vertex velocities, one array per surface with the layout of its grid. The
+UVLM then uses them at the control points and bound-vortex centers, with the
+same linear weights that place those points; the trailing-edge velocity that
+places the shed wake keeps the backward difference. The nonlinear Chang and
+Pazy cases use this for their `:analytic` surface velocity. The
+`wing_propeller_aeroelastic` cases (`run_case.jl`, `coupling.surface_velocity`)
+pass the same velocities to `propagate_system!` as `surface_velocity_panels`.
+There the structural velocity of each trial displacement comes from the
+integrator's own kinematic rule (Newmark-β or generalized-α), and the lagged
+state of `:loose_explicit` keeps its own velocity.
+
 ## 12. Conservative aerodynamic load transfer
 
 ### 12.1 Wing resultants

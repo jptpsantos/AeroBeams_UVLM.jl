@@ -162,7 +162,16 @@ rejected explicitly rather than silently replaced.
 Paired dimensional vortex-vertex forces and force-application positions are
 used. The wing load map is the transpose of its spanwise motion interpolation,
 including the quarter-panel vortex offsets. Each rotor's forces reduce to a
-force and moment about its actual hub.
+force and moment about its actual hub. The wing motion and load maps are the
+shared `SectionMap` of `examples/AeroBeamsCoupling.jl`, also used by Pazy. With
+the default mesh (one structural element per spanwise panel) each lattice
+station is a beam node, which is SHARPy's one-strip-per-node map.
+
+`solver.surface_velocity` sets the surface velocity seen by the UVLM.
+`:finite_difference` (default) differences the accepted and trial grids.
+`:analytic` uses the rigid-section and rotor kinematics at the end of the step,
+`ṙ + ω × o` per node plus the whirl and spin rates of the rotor, as in SHARPy
+(FORMULATION.md, Section 9.3).
 
 The reduced variation preserves Chang's distinct full physical hub offset and
 half-length modal arm. Both its grid motion and generalized load projection

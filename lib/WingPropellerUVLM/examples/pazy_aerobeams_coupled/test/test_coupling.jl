@@ -55,6 +55,42 @@ include(joinpath(PAZY_EXAMPLE_DIR,"PazyWingUVLMCoupling.jl"))
     end
 end
 
+@testset "Pazy analytic vertex velocities are the time derivative of the grid" begin
+    # Two-element wing with prescribed nodal motion u(t) = u0 + t u̇, p(t) = p0 + t ṗ.
+    R0 = [0.0 0.0 -1.0; 0.0 1.0 0.0; 1.0 0.0 0.0]
+    u0 = [0.0 0.004 -0.01; 0.0 -0.002 0.003; 0.0 0.02 0.05]
+    p0 = [0.0 0.03 0.08; 0.0 -0.05 0.12; 0.0 0.01 -0.04]
+    udot = [0.0 0.2 -0.3; 0.0 0.1 0.4; 0.0 -0.5 0.7]
+    pdot = [0.0 1.1 -0.6; 0.0 0.4 2.0; 0.0 -0.8 0.5]
+    function moving_model(t)
+        u,p = u0 .+ t .* udot,p0 .+ t .* pdot
+        element(node) = (assemblyData=(r_n1=[0.0,0.0,0.275 * (node - 2)],r_n2=[0.0,0.0,0.275 * (node - 1)]),
+            geometry=(R0_n1=R0,R0_n2=R0),
+            state=(nodal=(u2=u[:,node],p2=p[:,node]),))
+        return (assemblyData=(elements=[element(2),element(3)],),)
+    end
+    weights = hcat(1 .- collect(0:6) ./ 6,collect(0:6) ./ 6,zeros(7))
+    weights = vcat(weights,hcat(zeros(6),1 .- collect(1:6) ./ 6,collect(1:6) ./ 6))
+    chord,spar,nc,h = 0.0989,0.44096,4,1e-6
+    for sweepAngle in (0.0,deg2rad(10))
+        model = moving_model(0.0)
+        rates = (; pazy_node_parameters(model)...,udot,pdot)
+        @test rates.u == u0 && rates.p == p0
+        velocity = zeros(3,nc + 1,size(weights,1))
+        wing_velocity!(velocity,rates,model,chord,spar,nc,create_SectionMap(weights); sweepAngle)
+        plus,_,_ = wing_geometry(moving_model(h),chord,spar,nc,weights; sweepAngle)
+        minus,_,_ = wing_geometry(moving_model(-h),chord,spar,nc,weights; sweepAngle)
+        @test maximum(abs,velocity .- (plus .- minus) ./ (2h)) < 1e-6
+        @test maximum(abs,velocity) > 0.1
+    end
+
+    # Integrator rate rule: a state that moved by Δx in one step at constant rate.
+    model = moving_model(0.0)
+    history = (; u=u0 .- 1e-3 .* udot,p=p0 .- 1e-3 .* pdot,udot,pdot)
+    rates = pazy_node_rates(model,history,0.5,1e-3)
+    @test rates.udot ≈ udot && rates.pdot ≈ pdot
+end
+
 # Optional, slower integration check: ramp, tip pulse, and subsequent response.
 # This compressed startup is a numerical test, not a flutter benchmark.
 if "--dynamic" in ARGS

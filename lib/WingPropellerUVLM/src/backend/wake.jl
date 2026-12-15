@@ -155,6 +155,20 @@ function get_wake_velocities!(wake_velocities,surfaces,wakes,ref,fs,Γ,
         nc,ns = size(surfaces[isurf])
         nw = nwake[isurf]
 
+        # Symmetry-plane condition: on a surface with an image across y = 0, the
+        # wake lines shed from trailing-edge vertices on the plane keep zero
+        # y-velocity. The image cancels its own y-velocity there, but sending
+        # surfaces without an image (e.g. propeller blades) do not, and a line
+        # pushed off the plane forms a near vortex pair with its own image.
+        onPlane = falses(ns+1)
+        if symmetric[isurf]
+            planeTolerance = sqrt(eps()) * max(ref.b,one(ref.b))
+            for is = 1:ns+1
+                rte = is <= ns ? bottom_left(surfaces[isurf][end,is]) : bottom_right(surfaces[isurf][end,ns])
+                onPlane[is] = on_symmetry_plane(rte; tol=planeTolerance)
+            end
+        end
+
         # velocity at the wake shedding locations
         for is = 1:ns+1
 
@@ -178,7 +192,7 @@ function get_wake_velocities!(wake_velocities,surfaces,wakes,ref,fs,Γ,
             end
 
             # velocity at the trailing edge
-            wake_velocities[isurf][1,is] = V
+            wake_velocities[isurf][1,is] = onPlane[is] ? SVector(V[1],zero(V[2]),V[3]) : V
         end
 
         # velocity at all other wake vertices
@@ -281,6 +295,12 @@ function get_wake_velocities!(wake_velocities,surfaces,wakes,ref,fs,Γ,
                         xhat=xhat)
                 end
 
+            end
+
+            # wake line on the symmetry plane stays on it
+            if onPlane[I[2]]
+                V = wake_velocities[isurf][I]
+                wake_velocities[isurf][I] = SVector(V[1],zero(V[2]),V[3])
             end
             return nothing
         end

@@ -14,7 +14,8 @@ function bohnisch_case_defaults()
         structural_elements=20,
         spanwise_panels=20,
         chordwise_panels=5,
-        inactive_stiffness_multiplier=1.0e3
+        inactive_stiffness_multiplier=1.0e3,
+        symmetric=false # Wing + wing-wake images across y=0 (X-Z plane); propellers are not mirrored.
     )
 
     # 2. Propeller geometry, mesh, installation and speed
@@ -44,7 +45,12 @@ function bohnisch_case_defaults()
         sideslip_deg=0.0,
         azimuth_step_deg=5.0,# Rotor angle advanced per time step.
         end_time_s=0.001,# Short smoke run; increase for response studies.
-        interaction_on=true # Wing–propeller aerodynamic interaction.
+        interaction_on=true,# Wing–propeller aerodynamic interaction.
+        # :total: full aerodynamic load on the undeformed wing from t = 0.
+        # :perturbation: as chang_linear_aeroelastic, the structure is held until
+        # impulse_start_s, then carries the aerodynamic load minus its mean over the
+        # trim_average_revolutions before impulse_start_s (plus the impulse).
+        structural_load=:total
     )
 
     # 4. Aerodynamic finite core
@@ -77,7 +83,10 @@ function bohnisch_case_defaults()
         load_tolerance=1.0e-2,
         equilibrium_tolerance=1.0e-10,
         coupled_equilibrium_tolerance=1.0e-5,
-        relaxation=0.5
+        relaxation=0.5,
+        # UVLM surface velocity: :finite_difference (accepted-to-trial surface difference)
+        # or :analytic (exact vertex velocities from the integrator state velocity).
+        surface_velocity=:finite_difference
     )
 
     # 8. Wing and rotor structural properties (SI units)
@@ -99,7 +108,16 @@ function bohnisch_case_defaults()
         motor_cg_from_pivot_m=-0.3
     )
 
-    return (; wing,propeller,simulation,aerodynamic,wake,integration,coupling,structural)
+    # 9. Pylon pitch-moment impulse (sin^2 pulse)
+    excitation = (;
+        impulse_propeller_indices=[1],
+        impulse_magnitude_nm=0.0,# Peak pitch moment per selected propeller; 0 gives the unperturbed response.
+        impulse_start_s=0.1,# structural_load = :perturbation: also the end of the trim phase.
+        trim_average_revolutions=1.0,# Rotor revolutions averaged into the trim load (:perturbation).
+        impulse_duration_s=0.15
+    )
+
+    return (; wing,propeller,simulation,aerodynamic,wake,integration,coupling,structural,excitation)
 end
 
 const BOHNISCH_TRIM_CSV = joinpath(@__DIR__,"data","bohnisch_tractor_trim.csv")
@@ -296,7 +314,7 @@ function create_Bohnisch(parameters=bohnisch_case_defaults();
         spanwise_panels=wing_spanwise_panels,
         chordwise_panels=wing_chordwise_panels,
         mirror=false,
-        symmetric=false
+        symmetric=parameters.wing.symmetric
     )
     solver_options = solver_options_from(parameters)
     if tractor

@@ -89,7 +89,7 @@ function force_vector_to_nodal(force_vector,grid,vortex_offsets,weights)
     forces = Matrix{UVLM.SVector{3,Float64}}(undef,
         chordwise_vertices,spanwise_vertices)
     aerodynamic_loads = (;forces=[forces])
-    span_map = PazySpanMap(weights)
+    span_map = create_SectionMap(weights)
     nodal_loads = zeros(6,node_count)
 
     for point in eachindex(forces)
