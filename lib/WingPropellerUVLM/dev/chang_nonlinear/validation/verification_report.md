@@ -3,7 +3,7 @@
 Date: 6 November 2026. Julia 1.11.5 on Windows.
 
 All implementation changes are confined to the new
-`examples/chang_aerobeams_coupled` directory. Existing analysis sources, package
+`examples/nonlinear_wing_propeller` directory. Existing analysis sources, package
 projects and manifests were left unchanged. Generated results are stored only
 in this example's `output/`.
 
@@ -12,7 +12,7 @@ in this example's `output/`.
 The assembled focused suite completed with **119 passed / 119 total**:
 
 ```powershell
-julia --compiled-modules=existing --project=. lib/WingPropellerUVLM/examples/chang_aerobeams_coupled/validation/runtests.jl
+julia --compiled-modules=existing --project=. lib/WingPropellerUVLM/examples/nonlinear_wing_propeller/validation/runtests.jl
 ```
 
 See [verification.log](verification.log). It includes third-party ImplicitAD
@@ -154,7 +154,7 @@ Artifacts:
 
 ## Propeller loads on the wing and gyroscopic whirl (2026-12-09)
 
-**Load transfer** ([check_propeller_wing_loads.jl](../../../examples/chang_aerobeams_coupled/validation/check_propeller_wing_loads.jl), log
+**Load transfer** ([check_propeller_wing_loads.jl](../../../examples/nonlinear_wing_propeller/validation/check_propeller_wing_loads.jl), log
 [propeller_wing_loads.log](propeller_wing_loads.log), part of `runtests.jl`). Blade vertex
 forces with a prescribed hub wrench, F=[-300, 40, 150] N and M=[25, -120, 80] N m in U, are
 reduced by the production load operators and solved statically with each support.

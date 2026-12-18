@@ -2,9 +2,9 @@
 # pitch impulse on the rotor, starting from the unloaded wing.
 # Needs AeroBeams: run in the examples environment.
 
-@isdefined(ChangAeroBeams) ||
-    include(joinpath(@__DIR__,"..","..","..","examples","chang_aerobeams_coupled","src","ChangAeroBeams.jl"))
-using .ChangAeroBeams
+@isdefined(NonlinearWingPropeller) ||
+    include(joinpath(@__DIR__,"..","..","..","examples","nonlinear_wing_propeller","src","NonlinearWingPropeller.jl"))
+using .NonlinearWingPropeller
 
 # Wing and propeller discretization
 wingSpanwisePanels = 4
@@ -29,7 +29,7 @@ maximumCouplingIterations = 40
 couplingRelaxation = 0.7
 
 # Settings: the case file values, replaced by the parameters set above
-defaults = chang_aerobeams_defaults()
+defaults = reference_parameters(:chang)
 config = merge(defaults,(;
     wing=merge(defaults.wing,(; spanwise_panels=wingSpanwisePanels,chordwise_panels=wingChordwisePanels)),
     propeller=merge(defaults.propeller,(; attachment_eta=attachmentEta,radial_panels=propellerRadialPanels,chordwise_panels=propellerChordwisePanels)),
@@ -42,7 +42,7 @@ config = merge(defaults,(;
     output=merge(defaults.output,(; write_results=false,plot_results=false))))
 
 # Create and solve problem
-problem = create_ChangAeroBeamsProblem(config)
+problem = create_NonlinearWingPropellerProblem(config)
 solve!(problem)
 problem.completed || error("Chang nonlinear test run did not complete")
 

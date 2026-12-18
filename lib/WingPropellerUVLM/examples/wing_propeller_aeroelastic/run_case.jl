@@ -32,14 +32,14 @@ operatingCondition = :windmilling # :windmilling or :thrusting. Bohnisch: trimme
 beta75 = nothing # Blade angle at 0.75R, Xu and Bohnisch. Bohnisch: runs at this fixed pitch.
 
 # Flow condition
-freestreamSpeed = 85 # m/s
+freestreamSpeed = 84 # m/s
 airDensity = nothing # kg/m^3
 angleOfAttack = nothing
 sideslip = nothing
 
 # UVLM
 interaction = nothing # true: wing–propeller aerodynamic interaction.
-coreRadius = 0.01*0.197 # Fixed finite-core radius in m.
+coreRadius = 0.0025 # Fixed finite-core radius in m.
 segmentCoreFactor = nothing # Setting a factor selects the law
 chordCoreFactor = nothing # radius = max(segment factor * segment length, chord factor * chord).
 wakeWingChords = 2 # Retained wing wake length, in mean wing chords.
@@ -49,25 +49,31 @@ wakePropellerRevolutions = 1 # Retained propeller wake length, in rotor revoluti
 impulsePropellers = [2] # In attachmentEta order, e.g. [1] inboard, [2] outboard, [1,2] both.
                             # Chang default: the last propeller. Xu and Bohnisch: [1].
 impulseMagnitude = 1000 # Peak pitch moment per selected propeller, N m. 0 (default): no impulse.
-impulseStart = nothing
+impulseStart = 0.1
 impulseDuration = nothing
 
 # Time
 azimuthStep = 5 # Rotor angle advanced per time step (fastest rotor).
-endTime = 5
+endTime = 20
 verbose = true # Print the time-march progress (about every 1% of the steps).
 
 # Structural load. :total: full aerodynamic load on the undeformed wing from t = 0.
 # :perturbation (Chang default): as chang_linear_aeroelastic, the structure is held
 # until impulseStart, then carries the load minus its mean over trimAverageRevolutions.
-structuralLoad = :total
-trimAverageRevolutions = 10 # Rotor revolutions before impulseStart averaged into the trim load.
+# :trimmed_total: the structure is moved to its static deflection K q = mean full load,
+# updated staticDeflectionUpdates times, then released at impulseStart under the full
+# load. Needs impulseStart >= updates * (average + ramp revolutions) * rotor period.
+# 0 updates: held undeformed, then released under the full load.
+structuralLoad = :perturbation
+trimAverageRevolutions = nothing # Rotor revolutions averaged into each trim load.
+staticDeflectionUpdates = nothing # :trimmed_total. Default 3.
+deflectionRampRevolutions = nothing # :trimmed_total: revolutions of each deflection ramp. Default 1.
 
 # Structural integration and aeroelastic coupling
-timeIntegrator = :generalized_alpha # :newmark_beta or :generalized_alpha
+timeIntegrator = :newmark_beta # :newmark_beta or :generalized_alpha
 newmarkAlpha = nothing
 rhoInfinity = nothing # Generalized-alpha spectral radius.
-couplingScheme = :implicit_predictor_corrector # :loose_explicit or :implicit_predictor_corrector
+couplingScheme = :loose_explicit # :loose_explicit or :implicit_predictor_corrector
 couplingIterations = nothing
 couplingRelaxation = nothing
 surfaceVelocity = :analytic # :finite_difference (surface difference over the step) or
@@ -89,7 +95,8 @@ parameters = override_settings(reference_parameters(caseName);
         relaxation=couplingRelaxation,surface_velocity=surfaceVelocity),
     excitation=(; impulse_propeller_indices=impulsePropellers,impulse_magnitude_nm=impulseMagnitude,
         impulse_start_s=impulseStart,impulse_duration_s=impulseDuration,
-        trim_average_revolutions=trimAverageRevolutions))
+        trim_average_revolutions=trimAverageRevolutions,static_deflection_updates=staticDeflectionUpdates,
+        deflection_ramp_revolutions=deflectionRampRevolutions))
 
 # Case
 case = create_case(caseName,parameters;

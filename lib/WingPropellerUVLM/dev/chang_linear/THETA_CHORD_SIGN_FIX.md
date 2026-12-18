@@ -68,7 +68,7 @@ The Hermite shape functions confirm the old element convention. The curvature ro
 checked that the load projection and the geometry are work-conjugate. They are, because
 both use the physical rotation. That review never compared the stiffness with the
 geometry. The inconsistency was found by
-`chang_aerobeams_coupled/validation/check_propeller_wing_loads.jl`, which compares the static
+`nonlinear_wing_propeller/validation/check_propeller_wing_loads.jl`, which compares the static
 response of this linear model with AeroBeams (geometrically exact, spatial moments) for
 each component of a hub wrench.
 
@@ -133,7 +133,7 @@ files are not included by any module.
 
 **Static hub wrench against AeroBeams.** The wrench is `F = [-300, 40, 150] N` and
 `M = [25, -120, 80] N m` in U. Results are from
-`chang_aerobeams_coupled/validation/check_propeller_wing_loads.jl` and its log.
+`nonlinear_wing_propeller/validation/check_propeller_wing_loads.jl` and its log.
 
 | Quantity (reduced support) | Linear, old element | Linear, fixed | AeroBeams | Fixed vs AeroBeams |
 |---|---|---|---|---|

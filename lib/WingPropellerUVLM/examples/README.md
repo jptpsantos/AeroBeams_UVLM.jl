@@ -7,9 +7,9 @@ case's own checks. Studies and investigations built on these cases are in
 
 | Folder or file | Contents |
 |:--|:--|
-| [`wing_propeller_aeroelastic`](wing_propeller_aeroelastic) | Xu, Bohnisch and Chang wing–propeller cases run by one `run_case.jl` (`surfaceVelocity`: `:finite_difference` or `:analytic` UVLM surface velocity); trim scripts in `run_trim.jl` and `run_bohnisch_tractor_trim.jl` |
+| [`wing_propeller_aeroelastic`](wing_propeller_aeroelastic) | Xu, Bohnisch and Chang wing–propeller cases run by one `run_case.jl` (`surfaceVelocity`: `:finite_difference` or `:analytic` UVLM surface velocity; `structuralLoad`: `:total`, `:perturbation` or `:trimmed_total`, the full load released from the static deflection); trim scripts in `run_trim.jl` and `run_bohnisch_tractor_trim.jl` |
 | [`chang_linear_aeroelastic`](chang_linear_aeroelastic/README.md) | Chang wing with two propellers, linear structure, Imperial near-field loads, windmilling or thrusting trim |
-| [`chang_aerobeams_coupled`](chang_aerobeams_coupled/README.md) | Chang case with the nonlinear AeroBeams structure |
+| [`nonlinear_wing_propeller`](nonlinear_wing_propeller/README.md) | Nonlinear AeroBeams wing with propellers: Chang case; Pazy wing with one windmilling propeller (Bohnisch-type benchmark blade, practical 6 in fixed-pitch blade or Xu's rotor scaled, at a constant rpm or a constant pitch; rigid, beam or locked pylon; mount stiffness from the whirl speed); Xu and Bohnisch cases of `wing_propeller_aeroelastic`, compared with the linear model |
 | [`pazy_aerobeams_coupled`](pazy_aerobeams_coupled/README.md) | Pazy wing, AeroBeams structure coupled with the UVLM |
 | `rectangular_wing_free_wake.jl` | Rigid wing with a free wake; described below |
 | `prescribed_wing.jl` | Smallest prescribed-motion use of the model, operating-point and solver constructors |
@@ -17,7 +17,7 @@ case's own checks. Studies and investigations built on these cases are in
 | `MovingBlockDamping.jl` | Moving-block damping estimator shared by the cases and the studies |
 | `bifurcation` | Time-domain bifurcation helpers |
 
-The AeroBeams-coupled cases (Chang nonlinear and Pazy) need AeroBeams 1.0 and
+The AeroBeams-coupled cases (`nonlinear_wing_propeller` and Pazy) need AeroBeams 1.0 and
 Julia 1.13 or newer. Instantiate their shared environment once from the
 repository root:
 

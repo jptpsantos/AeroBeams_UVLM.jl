@@ -138,6 +138,25 @@ function build_uvlm_system(
 end
 
 """
+    smooth_ramp_state(q_a,q_b,t_a,t_b,t)
+
+Displacement, velocity and acceleration at time `t` of the ramp
+`q_a + (1 - cos(pi tau)) / 2 (q_b - q_a)`, `tau = (t - t_a) / (t_b - t_a)` in
+[0,1]: zero velocity at both ends. `q_b` at rest for `t_b <= t_a`.
+"""
+function smooth_ramp_state(q_a,q_b,t_a,t_b,t)
+    Δq = q_b .- q_a
+    T = t_b - t_a
+    τ = T > 0 ? clamp((t - t_a) / T,0.0,1.0) : 1.0
+    inside = 0 < τ < 1
+    return (;
+        displacement=q_a .+ ((1 - cos(π * τ)) / 2) .* Δq,
+        velocity=inside ? (π / (2T) * sin(π * τ)) .* Δq : zero(Δq),
+        acceleration=inside ? (π^2 / (2T^2) * cos(π * τ)) .* Δq : zero(Δq)
+    )
+end
+
+"""
     run_time_domain_analysis(case; aerodynamic_load, time, time_steps, ...)
 
 Run the common structural time integration/coupling machinery for a case. The
@@ -149,6 +168,14 @@ At the start of each step `set_state_velocity(step,state_velocity)` receives
 the function `state_velocity(state)`, the velocity the integrator assigns to an
 end-of-step displacement `state`: its own kinematic rule from the step-`n`
 state, or that state's velocity for the lagged state of `:loose_explicit`.
+
+`perturbation = (; trim_average_start_time,start_time)` holds the structure
+until `start_time`, then loads it with the aerodynamic load minus its mean over
+the trim window. `static_trim = (; windows,release_time)` prescribes the
+structure until `release_time`: in each window `(; average_start,average_end,
+ramp_end)` the full load at the current static deflection is averaged, the
+static deflection is updated to `K \\ mean load` and reached by a smooth ramp.
+From `release_time` the structure is free and carries the full load.
 """
 function run_time_domain_analysis(
     case;
@@ -159,6 +186,7 @@ function run_time_domain_analysis(
     initial_velocity=nothing,
     external_load=nothing,
     perturbation=nothing,
+    static_trim=nothing,
     begin_step=(step,state,time) -> nothing,
     commit_step=(step,state,time,time_step) -> nothing,
     set_state_velocity=(step,state_velocity) -> nothing,
@@ -235,6 +263,16 @@ function run_time_domain_analysis(
     trimLoadAccumulator = zeros(structural.ndof_free)
     trimSampleCount = 0
     haveTrimLoad = false
+    isnothing(perturbation) || isnothing(static_trim) ||
+        throw(ArgumentError("give either perturbation or static_trim"))
+
+    # Static trim (static_trim): static deflection q_s of each window, held or
+    # ramped to until release_time; afterwards the structure is free
+    staticDisplacement = zeros(structural.ndof_free)
+    previousStaticDisplacement = zeros(structural.ndof_free)
+    rampStart,rampEnd = 0.0,0.0
+    trimWindow = 1
+    released = isnothing(static_trim)
 
     effective_system = nothing
     previousTimeStep = nothing
@@ -255,7 +293,11 @@ function run_time_domain_analysis(
                 WingPropellerUVLM.structural_kinematics(solver_options.time_integrator,
                     state,q_n,v_n,a_n,dt,parameters).velocity
         end
-        set_state_velocity(step,state_velocity)
+        # Static trim: the structure follows the prescribed static deflection
+        trimming = !released
+        prescribed = trimming ? smooth_ramp_state(previousStaticDisplacement,staticDisplacement,
+            rampStart,rampEnd,time[step+1]) : nothing
+        set_state_velocity(step,trimming ? (state -> prescribed.velocity) : state_velocity)
         begin_step(step,displacement,time[step])
         load_n = isnothing(external_load) ? zeros(structural.ndof_free) :
                  external_load(time[step],displacement)
@@ -268,7 +310,10 @@ function run_time_domain_analysis(
                 return haveTrimLoad ? fullAerodynamicLoad .- trim_load :
                        zeros(structural.ndof_free)
             end
-        solution = if coupling_scheme == :loose_explicit
+        solution = if trimming
+            fullAerodynamicLoad .= aerodynamic_load(prescribed.displacement,step,time[step+1])
+            (; prescribed...,trial_load=copy(fullAerodynamicLoad),iterations=1,converged=true)
+        elseif coupling_scheme == :loose_explicit
             currentLoad = load_at_state(displacement)
             loose_explicit_aeroelastic_step(
                 solver_options.time_integrator,
@@ -328,6 +373,41 @@ function run_time_domain_analysis(
                     "$(round(acceptedTime; sigdigits=4)) s; the structure is loaded from here")
             end
         end
+        if trimming
+            acceptedTime = time[step+1]
+            if trimWindow <= length(static_trim.windows)
+                window = static_trim.windows[trimWindow]
+                if acceptedTime >= window.average_start - eps(acceptedTime) &&
+                   acceptedTime <= window.average_end + eps(acceptedTime)
+                    trimLoadAccumulator .+= fullAerodynamicLoad
+                    trimSampleCount += 1
+                end
+                if acceptedTime >= window.average_end - eps(acceptedTime)
+                    trimSampleCount > 0 || error("No aerodynamic samples were available for trim averaging")
+                    # Static deflection under the mean full load, reached by a ramp
+                    previousStaticDisplacement .= prescribed.displacement
+                    staticDisplacement .= structural.K \ (trimLoadAccumulator ./ trimSampleCount)
+                    rampStart,rampEnd = acceptedTime,window.ramp_end
+                    change = norm(staticDisplacement .- previousStaticDisplacement) /
+                             max(norm(staticDisplacement),floatmin())
+                    verbose && println("static trim $trimWindow: mean load of $trimSampleCount steps up to t = ",
+                        "$(round(acceptedTime; sigdigits=4)) s, relative change of the static deflection ",
+                        "$(round(change; sigdigits=3)), ramp until t = $(round(rampEnd; sigdigits=4)) s")
+                    trimLoadAccumulator .= 0
+                    trimSampleCount = 0
+                    trimWindow += 1
+                end
+            end
+            if acceptedTime >= static_trim.release_time - eps(acceptedTime)
+                # Release: free structure under the full load, with the
+                # acceleration in equilibrium with it
+                released = true
+                acceleration = structural.M \ (fullAerodynamicLoad .+ load_np1 .-
+                    structural.C * velocity .- structural.K * displacement)
+                verbose && println("static trim: structure released at t = ",
+                    "$(round(acceptedTime; sigdigits=4)) s under the full aerodynamic load")
+            end
+        end
         commit_step(step,displacement,time[step+1],time_steps[step])
         push!(displacement_history,copy(displacement))
         push!(velocity_history,copy(velocity))
@@ -347,6 +427,7 @@ function run_time_domain_analysis(
         displacement_history,
         velocity_history,
         acceleration_history,
+        static_displacement=staticDisplacement,
         integration_parameters=parameters,
         coupling_options=coupling
     )
@@ -462,21 +543,53 @@ function create_WingPropellerProblem(case,parameters::NamedTuple)
         pitch_impulse_load(parameters.excitation,problem.structural) : nothing
     isnothing(external_load) || (problem.options = merge(problem.options,(; external_load)))
 
-    # Structural load: :total (full aerodynamic load from t = 0) or :perturbation
+    # Structural load: :total (full aerodynamic load from t = 0), :perturbation
     # (chang_linear_aeroelastic: structure held until impulse_start_s, then the
-    # load minus its mean over the trim_average_revolutions before it)
+    # load minus its mean over the trim_average_revolutions before it) or
+    # :trimmed_total (structure moved to its static deflection under the mean
+    # full load, released at impulse_start_s under the full load)
     structuralLoad = get(simulation,:structural_load,:total)
-    structuralLoad in (:total,:perturbation) ||
-        throw(ArgumentError("structural_load must be :total or :perturbation"))
+    structuralLoad in (:total,:perturbation,:trimmed_total) ||
+        throw(ArgumentError("structural_load must be :total, :perturbation or :trimmed_total"))
+    revolutionPeriod = 2π / maximumAngularSpeed
     if structuralLoad == :perturbation
         start_time = Float64(parameters.excitation.impulse_start_s)
-        revolutionPeriod = 2π / maximumAngularSpeed
         trim_average_start_time = max(0.0,
             start_time - parameters.excitation.trim_average_revolutions * revolutionPeriod)
         problem.options = merge(problem.options,
             (; perturbation=(; trim_average_start_time,start_time)))
+    elseif structuralLoad == :trimmed_total
+        problem.options = merge(problem.options,
+            (; static_trim=static_trim_schedule(parameters.excitation,revolutionPeriod)))
     end
     return problem
+end
+
+"""
+    static_trim_schedule(excitation,revolutionPeriod)
+
+Windows of the `:trimmed_total` structural load, ending at the release time
+`excitation.impulse_start_s`. Each of the `static_deflection_updates` windows
+averages the full load over `trim_average_revolutions`, then ramps the static
+deflection over `deflection_ramp_revolutions`. With zero updates the wing is
+held undeformed and released under the full load.
+"""
+function static_trim_schedule(excitation,revolutionPeriod)
+    release_time = Float64(excitation.impulse_start_s)
+    updateCount = Int(get(excitation,:static_deflection_updates,3))
+    averageTime = excitation.trim_average_revolutions * revolutionPeriod
+    rampTime = get(excitation,:deflection_ramp_revolutions,1.0) * revolutionPeriod
+    updateCount >= 0 && averageTime > 0 && rampTime > 0 || throw(ArgumentError(
+        "static_deflection_updates must be nonnegative, trim_average_revolutions and deflection_ramp_revolutions positive"))
+    firstAverageStart = release_time - updateCount * (averageTime + rampTime)
+    firstAverageStart >= 0 || throw(ArgumentError(
+        "structural_load = :trimmed_total needs impulse_start_s >= $(round(release_time - firstAverageStart; sigdigits=3)) s " *
+        "for $updateCount static deflection update(s) of $(excitation.trim_average_revolutions) averaged and " *
+        "$(get(excitation,:deflection_ramp_revolutions,1.0)) ramp revolution(s); a later start also lets the wake develop"))
+    windows = [(; average_start=firstAverageStart + (k - 1) * (averageTime + rampTime),
+        average_end=firstAverageStart + (k - 1) * (averageTime + rampTime) + averageTime,
+        ramp_end=firstAverageStart + k * (averageTime + rampTime)) for k in 1:updateCount]
+    return (; windows,release_time)
 end
 
 """

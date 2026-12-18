@@ -87,7 +87,7 @@ julia --project=lib/WingPropellerUVLM lib/WingPropellerUVLM/test/runtests.jl
 julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/test/runtests.jl
 julia --project=lib/WingPropellerUVLM/dev/studies lib/WingPropellerUVLM/dev/studies/test/runtests.jl
 julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/examples/pazy_aerobeams_coupled/test/runtests.jl --full
-julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/examples/chang_aerobeams_coupled/validation/runtests.jl
+julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/examples/nonlinear_wing_propeller/validation/runtests.jl
 ```
 
 Start a fresh Julia process after changing source; a running session keeps

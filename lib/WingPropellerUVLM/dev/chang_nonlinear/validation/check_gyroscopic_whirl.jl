@@ -15,7 +15,7 @@ using Test,LinearAlgebra
 # true: reuse the dry responses saved by the previous run (output/dry_responses.jls)
 reuseDryResponses = false
 
-include(joinpath(@__DIR__,"..","..","..","examples","chang_aerobeams_coupled","validation","support_tools.jl"))
+include(joinpath(@__DIR__,"..","..","..","examples","nonlinear_wing_propeller","validation","support_tools.jl"))
 
 const DRY_DT = 1e-3
 const DRY_DURATION = 1.5
@@ -32,7 +32,7 @@ skew3(a) = [0.0 -a[3] a[2]; a[3] 0.0 -a[1]; -a[2] a[1] 0.0]
     rigid = (; base.rigid_pylon...,pivot_from_ea_m=e,hub_from_pivot_m=-0.4,
         mass_kg=sum(masses),first_moment_kgm=sum(masses .* positions),
         transverse_inertia_kgm2=sum(masses .* positions .^ 2))
-    cp = create_ChangAeroBeamsProblem(merge(base,(rigid_pylon=rigid,)))
+    cp = create_NonlinearWingPropellerProblem(merge(base,(rigid_pylon=rigid,)))
     rotor = cp.rotors[1]
     # Kinetic energy of the points: v = v_A + ω_A x r_EA + θ e1 x r_P + ψ e3 x r_P (S axes).
     Mpoints = zeros(8,8)
@@ -67,7 +67,7 @@ skew3(a) = [0.0 -a[3] a[2]; a[3] 0.0 -a[1]; -a[2] a[1] 0.0]
     # Default rigid pylon (pivot on the elastic axis, Chang masses): the wing
     # carrier block equals the reduced support's (the same rigid body), and the
     # springs keep Chang's uncoupled mount frequencies.
-    cpDefault = create_ChangAeroBeamsProblem(base)
+    cpDefault = create_NonlinearWingPropellerProblem(base)
     reduced = ReducedRotor(cpDefault.reference,1)
     @test cpDefault.rotors[1].M0[1:6,1:6] ≈ reduced.M0[1:6,1:6] rtol = 1e-12
     qd = rigid_pylon_properties(cpDefault.reference,base.rigid_pylon)
@@ -85,7 +85,7 @@ cached = reuseDryResponses && isfile(DRY_CACHE)
 cached && (responses = deserialize(DRY_CACHE))
 for support in (:reduced,:rigid_pylon,:beam_pylon),spin in SPIN_SCALES
     support == :rigid_pylon && spin < 0 && continue
-    cp = create_ChangAeroBeamsProblem(support_config(support; end_time_s=DRY_DURATION,time_step_s=DRY_DT))
+    cp = create_NonlinearWingPropellerProblem(support_config(support; end_time_s=DRY_DURATION,time_step_s=DRY_DT))
     set_spin_scale!(cp,spin)
     support == :beam_pylon || (models[(support,spin)] = linear_support_model(cp))
     cached && continue
