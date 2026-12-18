@@ -95,8 +95,8 @@ frameString = source == "NASA" ?
 
 # Load reference data
 # Columns: frame (code without underscores or leading zeros), quantity (cl, cm or cd for NASA; cn, cm or ct for GU), angle of attack [deg], value
-refFile = source == "NASA" ?
-          "NASAframes/cl_cm_cd_vs_alpha.csv" :
+refFile = source == "NASA" ? 
+          "NASAframes/cl_cm_cd_vs_alpha.csv" : 
           "GUframes/cn_cm_ct_vs_alpha.csv"
 frames_vs_alpha, _ = readdlm(pkgdir(AeroBeams)*"/test/referenceData/"*refFile, ','; header=true)
 # Reference data (one row per column in `columns`, one column per point) of the rows of `data` satisfying the conditions (column => value)

@@ -5,7 +5,10 @@ test = 1
 
 # Time variables [s]
 Δt = 1e-4
-trackingFrequency = clamp(round(Int,1e-3/Δt), 1, 5)
+probesFrequency = 1
+
+# Frequency of time steps in which the full solution is tracked, for the animation
+trackingFrequency = probesFrequency*round(Int,1e-2/Δt)
 
 # Test data: start time, root AoA before and after the change, time when the AoA change starts, and digitized airspeed profile points to be interpolated by cubic splines
 if test == 1
@@ -98,20 +101,20 @@ Ubase(t) = t+tStart <= tAoAChange ? Ubefore(t+tStart) : Uafter(t+tStart)
 U = t -> Ubase(t) + noise[clamp(round(Int, t/Δt) + 1, 1, length(noise))]
 
 # Time integration method for the dynamic solver
-integrationMethod = GeneralizedAlpha(ρ∞=0.9)
+integrationMethod = GeneralizedAlpha(ρ∞=0.8)
 
 # Mesh (defines number of elements): :nominal or :refined
 mesh = :refined
 
 # Flag to model the wingtip rod as a beam (true) or with its inertia only (false)
-beamWingtipRod = true
+beamWingtipRod = false
 
 # Number of elements of the wingtip rod beam (used only if beamWingtipRod is true)
 nElementsWingtipRod = 16
 
 # Structural damping coefficients for the wing and wingtip rod
-μWing = 5e-6
-μRod = 5e-5
+μWing = 0e-6
+μRod = 0e-5
 
 # Aerodynamic solver
 aeroSolver = Indicial()
@@ -135,9 +138,9 @@ systemSolver = aeroSolver isa DynamicStallSolver ?
                create_NLsolver(method=:newton,linesearch=false,displayStatus=false,parallel=true)
 
 # Strain gauge coordinates (the spar cs is 60 x 2.25 mm)
-SGelem = 3          # element number where the strain gauge is located (see Fig. 12 of https://doi.org/10.2514/1.J060621: FBG^1_3 is @ 127 mm spanwise, but wing root is at 32 mm -> actual spanwise position is 127 - 32 = 95 mm which is at the midpoint of element 3)
 x2SG = 50e-3/2      # chordwise position: close to LE
 x3SG = 2.25e-3/2    # height: on top
+SGelem,SGpos = mesh == :refined ? (3,"Near root") : (4,"1/4-span")
 
 # Name of the wingtip rod model, for the outputs
 rodModel = beamWingtipRod ? "BeamRod" : "InertiaRod"
@@ -176,7 +179,7 @@ for (k,θ) in enumerate(θs)
     # Sweep airspeed
     for (j,Uj) in enumerate(URange)
         # Model
-        flutterModel = first(create_Pazy(aeroSolver=aeroSolver,mesh=mesh,beamWingtipRod=beamWingtipRod,nElementsWingtipRod=nElementsWingtipRod,pitchAngle=θ,airspeed=Uj,μWing=μWing,μRod=μRod))
+        flutterModel = first(create_Pazy(aeroSolver=aeroSolver,mesh=mesh,beamWingtipRod=beamWingtipRod,nElementsWingtipRod=nElementsWingtipRod,tipRodInertiaCorrection=!beamWingtipRod,pitchAngle=θ,airspeed=Uj,μWing=μWing,μRod=μRod))
         # Set initial guess solution as previously available one
         x0 = j == 1 ? zeros(0) : flutterProblem[k,j-1].systemArrays.x
         # Create and solve problem
@@ -226,7 +229,7 @@ fs = 14
 lw = 2
 gr()
 plt_Vf = plot(ylabel="Frequency [Hz]", xlims=extrema(URange), ylims=[0,50], xticks=vcat(0:10:100), tickfont=font(ts), guidefont=font(fs))
-plt_Vg = plot(xlabel="Airspeed [m/s]", ylabel="Damping Ratio", xlims=extrema(URange), ylims=[-0.2,0.1], xticks=vcat(0:10:100), tickfont=font(ts), guidefont=font(fs))
+plt_Vg = plot(xlabel="Airspeed [m/s]", ylabel="Damping Ratio", xlims=extrema(URange), ylims=[-0.1,0.05], xticks=vcat(0:10:100), tickfont=font(ts), guidefont=font(fs))
 plot!(plt_Vg, URange, zeros(length(URange)), c=:black, lw=lw, ls=:dash, label=false)
 for (k,θ) in enumerate(θs)
     for mode in 1:nModes
@@ -253,6 +256,15 @@ initialTime = [0.0, tChange]
 finalTime = [tChange, tf]
 
 # Solve the dynamic problem of each AoA, the second continuing from the last point of the first
+# Quantities saved at each probed time step: tip angle of attack, OOP displacement and twist, and the strains and curvatures at the strain gauge element
+probes = (
+    tipAoA = elements -> elements[nElem].aero.stateCache.attachedVars.unsteadyKin.αₑ,
+    tipOOP = elements -> -elements[nElem].state.nodal.u2[1],
+    tipTwist = elements -> twist_angle(elements[nElem].state.nodal.p2_b),
+    ϵ11SG = elements -> elements[SGelem].state.midpoint.γ[1],
+    κ2SG = elements -> elements[SGelem].state.midpoint.κ[2],
+    κ3SG = elements -> elements[SGelem].state.midpoint.κ[3],
+)
 dynamicProblem = Array{DynamicProblem}(undef,2)
 for (k,θ) in enumerate(θs)
     println("Solving dynamic problem for AoA = $(AoAs[k]) deg")
@@ -262,20 +274,21 @@ for (k,θ) in enumerate(θs)
     x0 = k == 1 ? steadyProblem.systemArrays.x : dynamicProblem[k-1].systemArrays.x
     refDynamicProblem = k == 1 ? nothing : dynamicProblem[k-1]
     # Create and solve dynamic problem
-    dynamicProblem[k] = create_DynamicProblem(model=dynModel,integrationMethod=integrationMethod,initialTime=initialTime[k],finalTime=finalTime[k],Δt=Δt,systemSolver=systemSolver,x0=x0,refDynamicProblem=refDynamicProblem,trackingFrequency=trackingFrequency)
+    dynamicProblem[k] = create_DynamicProblem(model=dynModel,integrationMethod=integrationMethod,initialTime=initialTime[k],finalTime=finalTime[k],Δt=Δt,systemSolver=systemSolver,x0=x0,refDynamicProblem=refDynamicProblem,trackingFrequency=trackingFrequency,trackedData=[:midpoint,:nodal,:aero],probes=probes,probesFrequency=probesFrequency)
     solve!(dynamicProblem[k])
 end
 
 # Unpack numerical solution (skipping the initial sample of the continuation problem to avoid duplicated time points)
 sols = [problem.solutionHistory for problem in dynamicProblem]
-idx = [eachindex(sols[1].t), 2:length(sols[2].t)]
-t = vcat([sols[k].t[idx[k]] for k in 1:2]...)
-get_all(f) = vcat([[f(sols[k],i) for i in idx[k]] for k in 1:2]...)
-tipAoA = get_all((sol,i) -> sol.aeroVariables[i][nElem].unsteadyKin.αₑ)
-tipOOP = get_all((sol,i) -> -sol.states[i][nElem].nodal.u2[1])
-ϵ11SG = get_all((sol,i) -> sol.states[i][SGelem].midpoint.γ[1])
-κ2SG = get_all((sol,i) -> sol.states[i][SGelem].midpoint.κ[2])
-κ3SG = get_all((sol,i) -> sol.states[i][SGelem].midpoint.κ[3])
+idx = [eachindex(sols[1].tProbes), 2:length(sols[2].tProbes)]
+t = vcat([sols[k].tProbes[idx[k]] for k in 1:2]...)
+get_probe(name) = vcat([sols[k].probes[name][idx[k]] for k in 1:2]...)
+tipAoA = get_probe(:tipAoA)
+tipOOP = get_probe(:tipOOP)
+tipTwist = get_probe(:tipTwist)
+ϵ11SG = get_probe(:ϵ11SG)
+κ2SG = get_probe(:κ2SG)
+κ3SG = get_probe(:κ3SG)
 eps_SG = ϵ11SG .- κ2SG*x3SG .- κ3SG*x2SG
 
 # Root AoA over time [rad]
@@ -296,10 +309,10 @@ flutterIdx = sort(union(flutterOnIdx, flutterOffIdx))
 
 ## Plots
 # Animation
-for k in 1:2
-    anim = plot_dynamic_deformation(dynamicProblem[k],follow=:basisA,plotFrequency=round(Int,1e-2/Δt),fps=24,plotLimits=([-L/2,L/2],[-L/2,L/2],[0,1.05*L]),save=true,savePath=string(relPath,"/S0$(rodModel)AirspeedAoASweepTest_",idString,"_deformation_AoA",AoAs[k],".gif"),displayProgress=true)
-    display(anim)
-end
+# for k in 1:2
+#     anim = plot_dynamic_deformation(dynamicProblem[k],follow=:basisA,plotFrequency=1,fps=24,plotLimits=([-L/2,L/2],[-L/2,L/2],[0,1.05*L]),save=true,savePath=string(relPath,"/S0$(rodModel)AirspeedAoASweepTest_",idString,"_deformation_AoA",AoAs[k],".gif"),displayProgress=true)
+#     display(anim)
+# end
 
 # Plot configurations
 showAirspeedInPlots = true
@@ -312,7 +325,9 @@ lfs = 8
 lw = 2
 ms = 6
 msw = 1
-fftWindow = 2^13
+fftWindow = test == 1 ? 2^14 : 
+            test == 2 ? 2^13 :
+            2^14
 fftOverlap = 0.5
 xlimsTest = [tStart,tEndTest]
 if interactivePlots
@@ -348,6 +363,17 @@ end
 display(plt_tipOOP)
 savefig(string(absPath,"/S0$(rodModel)AirspeedAoASweepTest_",idString,"_tipOOP.pdf"))
 
+# Tip twist angle
+plt_tipTwist = plot(xlabel="Time [s]", ylabel="Tip twist [deg]", xlims=xlimsTest, tickfont=font(ts), guidefont=font(fs))
+plot!(tTest, tipTwist, lw=lw, c=colors[1], label=false)
+if showAirspeedInPlots && !interactivePlots
+    plt_tipTwist_twin = twinx(plt_tipTwist)
+    plot!(plt_tipTwist_twin, ylabel="Airspeed [m/s]", tickfont=font(ts), guidefont=font(fs), xlims=xlimsTest)
+    plot!(plt_tipTwist_twin, tTest, U.(t), lw=lw, c=:black, label=false)
+end
+display(plt_tipTwist)
+savefig(string(absPath,"/S0$(rodModel)AirspeedAoASweepTest_",idString,"_tipTwist.pdf"))
+
 # Tip AoA
 plt_tipAOA = plot(xlabel="Time [s]", ylabel="Tip angle of attack [deg]", xlims=xlimsTest, tickfont=font(ts), guidefont=font(fs))
 plot!(tTest, rad2deg.(tipAoA), lw=lw, c=colors[1], label=false)
@@ -361,8 +387,8 @@ end
 display(plt_tipAOA)
 savefig(string(absPath,"/S0$(rodModel)AirspeedAoASweepTest_",idString,"_tipAoA.pdf"))
 
-# Strains near 1/6-span
-plt_eps = plot(xlabel="Time [s]", ylabel="1/6-span strains (\$\\mu\\epsilon\$)", xlims=xlimsTest, tickfont=font(ts), guidefont=font(fs), legend=:best, legendfontsize=lfs)
+# Strains at selected spanwise location
+plt_eps = plot(xlabel="Time [s]", ylabel="$(SGpos) LE strains (\$\\mu\\epsilon\$)", xlims=xlimsTest, tickfont=font(ts), guidefont=font(fs), legend=:best, legendfontsize=lfs)
 plot!(tTest, eps_SG*1e6, lw=lw, c=colors[1], label=false)
 scatter!(tTest[flutterOnIdx], flutterOnsetEpss_AoA*1e6, marker=:circle, ms=ms, msw=msw, mc=:white, msc=:red, label=false)
 scatter!(tTest[flutterOffIdx], flutterOffsetEpss_AoA*1e6, marker=:circle, ms=ms, msw=msw, mc=:white, msc=:red, label=false)
@@ -374,9 +400,10 @@ end
 display(plt_eps)
 savefig(string(absPath,"/S0$(rodModel)AirspeedAoASweepTest_",idString,"_eps.pdf"))
 
-# 1/6-span strains spectrogram over the whole test, with the flutter frequency and its harmonics at the first AoA (before the change) and at the second AoA (after it)
+# Strains spectrogram over the whole test, with the flutter frequency and its harmonics at the first AoA (before the change) and at the second AoA (after it)
 f_eps, t_eps, S_eps = spectrogram(t, eps_SG*1e6; window=fftWindow, overlap=fftOverlap)
-plt_eps_spectrum = heatmap(t_eps .+ tStart, f_eps, S_eps; ylims=[0,100], xlims=xlimsTest, title="1/6-span strains spectrogram", xlabel="Time [s]", ylabel="Frequency [Hz]", c=:rainbow, colorbar_title="Power [dB]", aspect_ratio=:auto, tickfont=font(ts), guidefont=font(fs))
+idxF = findall(f_eps .<= 100)
+plt_eps_spectrum = heatmap(t_eps .+ tStart, f_eps[idxF], S_eps[idxF,:]; ylims=[0,100], xlims=xlimsTest, title="$(SGpos) LE strains spectrogram", xlabel="Time [s]", ylabel="Frequency [Hz]", c=:rainbow, colorbar_title="Power [dB]", aspect_ratio=:auto, tickfont=font(ts), guidefont=font(fs))
 plot!([tAoAChange, tAoAChange], [0,100], ls=:dot, c=:white, lw=lw, label=false)
 display(plt_eps_spectrum)
 savefig(string(absPath,"/S0$(rodModel)AirspeedAoASweepTest_",idString,"_epsSpectrogram.pdf"))

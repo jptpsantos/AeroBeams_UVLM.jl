@@ -76,7 +76,7 @@ divergenceSpeeds,_ = find_divergence(URange,freqsNonOsc,dampsNonOsc)
 UD = minimum(divergenceSpeeds)
 
 # Approximate divergence speed - Eq. 4.113 of Hodges and Pierce
-Λ∞ = atan(76*EI2*e/(3*π^2*GJ*L))
+Λ∞ = atan(76*EI2*e/(3*π^2*GJ*L)) 
 qDRef = 19/3*EI2/(2π*c*L^3)*(1+tan(Λ)^2)/(tan(Λ∞)-tan(Λ))
 UDRef = sqrt(2*qDRef/ρ)
 

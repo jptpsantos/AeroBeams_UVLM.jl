@@ -1,17 +1,17 @@
 using AeroBeams, LinearInterpolations, JLD2
 
 # Test (available: ID1008_v1, ID1008_v2, ID1009; reference data in test/referenceData/PazyS0)
-testName = "ID1008_v2"
+testName = "ID1009"
 
 # Part of the test to be run: :full (speed-up, AoA change and speed-down), :up (speed-up only) or :down (speed-down only)
 runPart = :full
 
 # Mesh: :nominal or :refined
-mesh = :nominal
+mesh = :refined
 
-# Time variables [s]
+# Time variables [s] and frequency of time steps in which the probed quantities are saved
 Δt = 1e-4
-trackingFrequency = clamp(round(Int,2e-4/Δt), 1, 5)
+probesFrequency = 1
 
 # Time integration method
 ρGenα = 0.8
@@ -119,8 +119,14 @@ flutterOnIdx = findall(isfinite, data["flutter_t_on"])
 flutterOnset_t_exp = data["flutter_t_on"][flutterOnIdx]
 flutterOnset_U_exp = data["flutter_V"][flutterOnIdx]
 flutterOffIdx = findall(isfinite, data["flutter_t_offset"])
-flutterOffset_t_exp = data["flutter_t_offset"][flutterOffIdx]
-flutterOffset_U_exp = data["flutter_V_offset"][flutterOffIdx]
+if length(flutterOffIdx) == 1
+    push!(flutterOffIdx, length(t_exp))
+    flutterOffset_t_exp = [data["flutter_t_offset"][flutterOffIdx[1]], t_exp[end]]
+    flutterOffset_U_exp = [data["flutter_V_offset"][flutterOffIdx[1]], Uprofile(t_exp[end])]
+else
+    flutterOffset_t_exp = data["flutter_t_offset"][flutterOffIdx]
+    flutterOffset_U_exp = data["flutter_V_offset"][flutterOffIdx]
+end
 
 # Display configuration
 println("Test $testName, $runPart: AoAs = $(round.(segmentAoAs,digits=2)) deg, runtime from $(round(runWindow[1],digits=1)) to $(round(runWindow[2],digits=1)) s, airspeed ranging from $(round(minimum(U_exp),digits=1)) to $(round(maximum(U_exp),digits=1)) m/s")
@@ -176,6 +182,16 @@ end
 ## Dynamic analysis
 println("Solving dynamic problems")
 
+# Quantities saved at each probed time step
+probes = (
+    tipAoA = elements -> elements[nElem].aero.stateCache.attachedVars.unsteadyKin.αₑ,
+    tipOOP = elements -> -elements[nElem].state.nodal.u2[1],
+    tipTwist = elements -> twist_angle(elements[nElem].state.nodal.p2_b),
+    ϵ11SG = elements -> elements[SGelem].state.midpoint.γ[1],
+    κ2SG = elements -> elements[SGelem].state.midpoint.κ[2],
+    κ3SG = elements -> elements[SGelem].state.midpoint.κ[3],
+)
+
 # Steady problem for the initial airspeed and root AoA
 steadyProblem = create_SteadyProblem(model=create_dynamic_model(θs[1],Uprofile(initialTimes[1])))
 solve!(steadyProblem)
@@ -187,21 +203,21 @@ for (k,θ) in enumerate(θs)
     dynModel = create_dynamic_model(θ,Uprofile)
     x0 = k == 1 ? steadyProblem.systemArrays.x : dynamicProblem[k-1].systemArrays.x
     refDynamicProblem = k == 1 ? nothing : dynamicProblem[k-1]
-    dynamicProblem[k] = create_DynamicProblem(model=dynModel,integrationMethod=integrationMethod,initialTime=initialTimes[k],finalTime=finalTimes[k],Δt=Δt,systemSolver=systemSolver,x0=x0,refDynamicProblem=refDynamicProblem,trackingFrequency=trackingFrequency)
+    dynamicProblem[k] = create_DynamicProblem(model=dynModel,integrationMethod=integrationMethod,initialTime=initialTimes[k],finalTime=finalTimes[k],Δt=Δt,systemSolver=systemSolver,x0=x0,refDynamicProblem=refDynamicProblem,trackingTimeSteps=false,probes=probes,probesFrequency=probesFrequency)
     solve!(dynamicProblem[k])
 end
 
 # Unpack numerical solution (skipping the initial sample of each continuation problem to avoid duplicated time points)
 sols = [problem.solutionHistory for problem in dynamicProblem]
-idx = [k == 1 ? (1:sols[k].index-1) : (2:sols[k].index-1) for k in eachindex(sols)]
-t = vcat([sols[k].t[idx[k]] for k in eachindex(sols)]...)
-get_all(f) = vcat([[f(sols[k],j) for j in idx[k]] for k in eachindex(sols)]...)
-tipAoA = get_all((sol,j) -> sol.aeroVariables[j][nElem].unsteadyKin.αₑ)
-tipOOP = get_all((sol,j) -> -sol.states[j][nElem].nodal.u2[1])
-tipTwist = get_all((sol,j) -> twist_angle(sol.states[j][nElem].nodal.p2_b))
-ϵ11SG = get_all((sol,j) -> sol.states[j][SGelem].midpoint.γ[1])
-κ2SG = get_all((sol,j) -> sol.states[j][SGelem].midpoint.κ[2])
-κ3SG = get_all((sol,j) -> sol.states[j][SGelem].midpoint.κ[3])
+idx = [k == 1 ? (1:sols[k].probesIndex-1) : (2:sols[k].probesIndex-1) for k in eachindex(sols)]
+t = vcat([sols[k].tProbes[idx[k]] for k in eachindex(sols)]...)
+get_probe(name) = vcat([sols[k].probes[name][idx[k]] for k in eachindex(sols)]...)
+tipAoA = get_probe(:tipAoA)
+tipOOP = get_probe(:tipOOP)
+tipTwist = get_probe(:tipTwist)
+ϵ11SG = get_probe(:ϵ11SG)
+κ2SG = get_probe(:κ2SG)
+κ3SG = get_probe(:κ3SG)
 SGEpsLE = (ϵ11SG .- κ2SG*x3SG .- κ3SG*x2SG_LE)
 SGEpsTE = (ϵ11SG .- κ2SG*x3SG .- κ3SG*x2SG_TE)
 
@@ -209,12 +225,24 @@ SGEpsTE = (ϵ11SG .- κ2SG*x3SG .- κ3SG*x2SG_TE)
 rootAoA = [segmentAoAs[findlast(initialTimes .<= ti)] for ti in t]
 
 # Flutter onset and offset times
-flutterOnsetTimes = [
-    t[findfirst(Uprofile.(t) .>= flutterOnsetSpeeds[1])], 
-    t[findfirst((t .> finalTimes[1]) .& (Uprofile.(t) .<= flutterOffsetSpeeds[2]))]] 
-flutterOffsetTimes = [
-    t[findfirst(Uprofile.(t) .>= flutterOffsetSpeeds[1])], 
-    t[findfirst((t .> finalTimes[1]) .& (Uprofile.(t) .<= flutterOnsetSpeeds[2]))]] 
+flutterOnsetTimes = length(segmentAoAs) == 1 ? 
+    [
+        t[findfirst(Uprofile.(t) .>= flutterOnsetSpeeds[1])], 
+        t[findfirst((t .> tUpEnd) .& (Uprofile.(t) .<= flutterOffsetSpeeds[1]))]
+    ] : 
+    [
+        t[findfirst(Uprofile.(t) .>= flutterOnsetSpeeds[1])], 
+        t[findfirst((t .> finalTimes[1]) .& (Uprofile.(t) .<= flutterOffsetSpeeds[1]))]
+    ]
+flutterOffsetTimes = length(segmentAoAs) == 1 ? 
+    [
+        t[findfirst(Uprofile.(t) .>= flutterOffsetSpeeds[1])], 
+        t[findfirst((t .> tUpEnd) .& (Uprofile.(t) .<= flutterOnsetSpeeds[1]))]
+    ] : 
+    [
+        t[findfirst(Uprofile.(t) .>= flutterOffsetSpeeds[1])], 
+        t[findfirst((t .> finalTimes[1]) .& (Uprofile.(t) .<= flutterOnsetSpeeds[2]))]
+    ]
 
 ## Plots
 # Set paths
@@ -239,7 +267,7 @@ ms = 4
 msw = 1
 αLin = 0.5
 αShade = 0.15
-windowFFT = 2^11
+windowFFT = 2^14
 lsExp = :solid
 lsAoA = [:solid, :dash, :dot]
 if interactivePlots
@@ -326,7 +354,7 @@ savePlots && savefig(string(absPath,"/S0$(rodModel)MatchingAirspeedSweep_",idStr
 
 # Selected strain gauge LE strains
 plt_SGEpsLE = plot(xlabel="Time [s]", ylabel="$SGpos LE strains (\$\\mu\\varepsilon\$)", title=title, xlims=runWindow, tickfont=font(ts), guidefont=font(fs), legend=:best, legendfontsize=lfs)
-plot!(t, SGEpsLE*1e6, lw=lw, c=colors[1], alpha=α, label="AeroBeams")
+plot!(t, SGEpsLE*1e6, lw=lw, c=colors[1], alpha=αLin, label="AeroBeams")
 plot!(t_exp, gauge_eps_LE_exp, lw=lw, ls=lsExp, c=colors[2], alpha=αLin, label="Exp.")
 vspan!([flutterOnset_t_exp[1], flutterOffset_t_exp[1]], color=colors[2], alpha=αShade, label=false)
 vspan!([flutterOnset_t_exp[2], flutterOffset_t_exp[2]], color=colors[2], alpha=αShade, label=false)
@@ -351,13 +379,14 @@ savePlots && savefig(string(absPath,"/S0$(rodModel)MatchingAirspeedSweep_",idStr
 # Selected gauge TE strains spectrograms, simulation and experiment
 f_gEps, t_gEps, S_gEps = spectrogram(t, SGEpsTE*1e6, window=windowFFT)
 tt = title * ", " * gaugeName
-plt_gEps_spectrum = heatmap(t_gEps .+ t[1], f_gEps, S_gEps; ylims=[0,100], xlims=runWindow, title=tt, xlabel="Time [s]", ylabel="Frequency [Hz]", c=:rainbow, colorbar_title="Power [dB]", aspect_ratio=:auto, tickfont=font(ts), guidefont=font(fs))
+idxF = findall(f_gEps .<= 100)
+plt_gEps_spectrum = heatmap(t_gEps .+ t[1], f_gEps[idxF], 10*log10.(S_gEps[idxF, :]); xlims=runWindow, title=tt, xlabel="Time [s]", ylabel="Frequency [Hz]", c=:rainbow, colorbar_title="Power [dB]", aspect_ratio=:auto, tickfont=font(ts), guidefont=font(fs))
 display(plt_gEps_spectrum)
 savePlots && savefig(string(absPath,"/S0$(rodModel)MatchingAirspeedSweep_",idString,"_",gaugeName,"EpsTESpectrogram.pdf"))
 
-f_gEps_exp, t_gEps_exp, S_gEps_exp = spectrogram(t_exp, gauge_eps_TE_exp, window=windowFFT)
+f_gEps_exp, t_gEps_exp, S_gEps_exp = spectrogram(t_exp, gauge_eps_TE_exp, window=2^11)
 tt = title * ", " * gaugeName * " Exp."
-plt_gEps_spectrum_exp = heatmap(t_gEps_exp .+ t_exp[1], f_gEps_exp, S_gEps_exp; ylims=[0,100], xlims=runWindow, title=tt, xlabel="Time [s]", ylabel="Frequency [Hz]", c=:rainbow, colorbar_title="Power [dB]", aspect_ratio=:auto, tickfont=font(ts), guidefont=font(fs))
+plt_gEps_spectrum_exp = heatmap(t_gEps_exp .+ t_exp[1], f_gEps_exp, 10*log10.(S_gEps_exp); ylims=[0,100], xlims=runWindow, clims=(-25,135), title=tt, xlabel="Time [s]", ylabel="Frequency [Hz]", c=:rainbow, colorbar_title="Power [dB]", aspect_ratio=:auto, tickfont=font(ts), guidefont=font(fs))
 display(plt_gEps_spectrum_exp)
 savePlots && savefig(string(absPath,"/S0$(rodModel)MatchingAirspeedSweep_",idString,"_",gaugeName,"EpsTESpectrogram_exp.pdf"))
 
@@ -367,8 +396,8 @@ f_sim, _, psd_sim = get_FFT_and_PSD(t, SGEpsTE*1e6; removeBias=true)
 f_exp, _, psd_exp = get_FFT_and_PSD(t_exp[expRunIdx], gauge_eps_TE_exp[expRunIdx]; removeBias=true)
 tt = title * ", " * gaugeName * " [" * string(round(runWindow[1],digits=1)) * " - " * string(round(runWindow[2],digits=1)) * " s]"
 plt_gEps_psd = plot(title=tt, xlabel="Frequency [Hz]", ylabel="Strain PSD [dB]\n(ref. 1 \$\\mu\\varepsilon^2\$/Hz)", xlims=[0,100], ylims=[-40,80], tickfont=font(ts), guidefont=font(fs), legendfontsize=lfs, legend=:topright)
-plot!(f_exp, 10*log10.(psd_exp); lw=lw, c=colors[2], label="Exp.")
-plot!(f_sim, 10*log10.(psd_sim); lw=lw, c=colors[1], label="AeroBeams")
+plot!(f_exp, 10*log10.(psd_exp); lw=lw, c=colors[2], alpha=αLin, label="Exp.")
+plot!(f_sim, 10*log10.(psd_sim); lw=lw, c=colors[1], alpha=αLin, label="AeroBeams")
 display(plt_gEps_psd)
 savePlots && savefig(string(absPath,"/S0$(rodModel)MatchingAirspeedSweep_",idString,"_",gaugeName,"EpsTEPSD.pdf"))
 
