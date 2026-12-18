@@ -1,13 +1,13 @@
 using Test,LinearAlgebra,DelimitedFiles
-include(joinpath(@__DIR__,"..","..","..","examples","chang_aerobeams_coupled","src","ChangAeroBeams.jl"))
-using .ChangAeroBeams
+include(joinpath(@__DIR__,"..","..","..","examples","nonlinear_wing_propeller","src","NonlinearWingPropeller.jl"))
+using .NonlinearWingPropeller
 BLAS.set_num_threads(1)
 ENV["GKSwstype"] = "100"
 summaries = Any[]
 
 @testset "Perturbed Chang responses in both support formulations" begin
     for support in (:reduced,:beam_pylon)
-        c = chang_aerobeams_defaults()
+        c = reference_parameters(:chang)
         c = merge(
             c,
             (wing=merge(c.wing,(spanwise_panels=8,chordwise_panels=3)),
@@ -23,7 +23,7 @@ summaries = Any[]
                 initialization=merge(c.initialization,(mode=:unloaded,)),
                 output=merge(c.output,(label="verification_" * String(support),)))
         )
-        cp = solve!(create_ChangAeroBeamsProblem(c))
+        cp = solve!(create_NonlinearWingPropellerProblem(c))
         r = cp.results
         @test cp.completed
         @test maximum(r[:geometry_residual]) <= c.solver.geometry_tolerance

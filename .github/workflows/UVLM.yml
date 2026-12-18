@@ -43,4 +43,4 @@ jobs:
         run: julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/examples/pazy_aerobeams_coupled/test/runtests.jl --full
       - name: Chang structural coupling
         if: matrix.suite == 'chang'
-        run: julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/examples/chang_aerobeams_coupled/validation/runtests.jl
+        run: julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/examples/nonlinear_wing_propeller/validation/runtests.jl

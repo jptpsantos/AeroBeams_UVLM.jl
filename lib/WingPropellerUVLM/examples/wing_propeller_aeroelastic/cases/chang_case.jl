@@ -69,6 +69,9 @@ function chang_case_defaults()
         # :perturbation: as chang_linear_aeroelastic, the structure is held until
         # impulse_start_s, then carries the aerodynamic load minus its mean over the
         # trim_average_revolutions before impulse_start_s (plus the impulse).
+        # :trimmed_total: the structure is moved to its static deflection under the mean
+        # full load (static_deflection_updates updates), then released at
+        # impulse_start_s under the full aerodynamic load (plus the impulse).
         structural_load=:perturbation
     )
 
@@ -130,8 +133,10 @@ function chang_case_defaults()
         # In attachment_eta order: [1] inboard, [2] outboard, [1,2] both for [0.42,0.83].
         impulse_propeller_indices=nothing,# nothing: the last propeller of attachment_eta.
         impulse_magnitude_nm=0.0,# Peak pitch moment per selected propeller; 0 gives the unperturbed response.
-        impulse_start_s=0.1,# structural_load = :perturbation: also the end of the trim phase.
-        trim_average_revolutions=1.0,# Rotor revolutions averaged into the trim load (:perturbation).
+        impulse_start_s=0.1,# :perturbation and :trimmed_total: also the end of the trim phase.
+        trim_average_revolutions=1.0,# Rotor revolutions averaged into each trim load.
+        static_deflection_updates=3,# :trimmed_total: static deflection updates, K q = mean load.
+        deflection_ramp_revolutions=1.0,# :trimmed_total: rotor revolutions of each deflection ramp.
         impulse_duration_s=(single=0.15,twin=0.2)
     )
 

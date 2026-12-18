@@ -104,11 +104,17 @@ are therefore disabled when Imperial near-field loads are requested; use
   tests need AeroBeams, so `runtests.jl` runs them in the `examples`
   environment. To regenerate the reference data after an intended change of
   results, run `julia lib/WingPropellerUVLM/test/newTestDataGenerators/generateNewTestData.jl`;
-- `examples`: the cases (wing-propeller, Chang linear and nonlinear, Pazy),
+- `examples`: the cases (wing-propeller, Chang linear, the nonlinear wing with
+  propellers for the Chang, Pazy, Xu and Bohnisch cases, Pazy),
   each with its case file, run scripts and own checks, and
   `MovingBlockDamping.jl`, the shared damping estimator;
 - `dev`: studies and investigations built on the cases: `dev/pazy`,
-  `dev/chang_linear`, `dev/chang_nonlinear`, and `dev/studies`, the
+  `dev/chang_linear`, `dev/chang_nonlinear`, `dev/wing_propeller_aeroelastic`
+  (finite-core study of the `run_case.jl` cases), `dev/chang_eigenvalue`
+  ([V-g-f model](dev/chang_eigenvalue/README.md) using the same Chang wing
+  structural matrices as the linear time-domain case), `dev/pazy_propeller`
+  ([design study](dev/pazy_propeller/README.md) of a realistic propeller and
+  nacelle for the Pazy wing), and `dev/studies`, the
   `WingPropellerUVLMStudies` package of the convergence workflow with its own
   environment (`--project=lib/WingPropellerUVLM/dev/studies`).
 

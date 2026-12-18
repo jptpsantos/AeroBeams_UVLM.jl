@@ -135,3 +135,29 @@ end
     @test only(case_at_airspeed(case,100).propellers).beta75_deg ≈ 33.377127168892365
     @test_throws ArgumentError case_at_airspeed(case,151)
 end
+
+@testset "Trimmed total structural load schedule" begin
+    T = 0.04 # Rotor revolution period
+    excitation = (; impulse_start_s=0.3,trim_average_revolutions=1.0,
+        static_deflection_updates=2,deflection_ramp_revolutions=1.0)
+    schedule = WingPropellerAeroelastic.static_trim_schedule(excitation,T)
+    @test schedule.release_time == 0.3
+    @test length(schedule.windows) == 2
+    @test first(schedule.windows).average_start ≈ 0.3 - 4T
+    @test first(schedule.windows).average_end ≈ 0.3 - 3T
+    @test first(schedule.windows).ramp_end ≈ last(schedule.windows).average_start
+    @test last(schedule.windows).ramp_end ≈ 0.3
+    @test isempty(WingPropellerAeroelastic.static_trim_schedule(
+        merge(excitation,(; static_deflection_updates=0)),T).windows)
+    @test_throws ArgumentError WingPropellerAeroelastic.static_trim_schedule(
+        merge(excitation,(; impulse_start_s=0.1)),T)
+
+    # Ramp: ends at rest, velocity and acceleration are its time derivatives
+    q_a,q_b = [0.0,1.0],[2.0,-1.0]
+    ramp(t) = WingPropellerAeroelastic.smooth_ramp_state(q_a,q_b,0.1,0.3,t)
+    @test ramp(0.05).displacement == q_a && iszero(ramp(0.05).velocity)
+    @test ramp(0.35).displacement ≈ q_b && iszero(ramp(0.35).velocity)
+    h = 1e-6
+    @test ramp(0.17).velocity ≈ (ramp(0.17 + h).displacement .- ramp(0.17 - h).displacement) ./ 2h rtol=1e-6
+    @test ramp(0.17).acceleration ≈ (ramp(0.17 + h).velocity .- ramp(0.17 - h).velocity) ./ 2h rtol=1e-5
+end

@@ -27,9 +27,17 @@ The present status is important:
 - the linear Chang structural model is coupled and runnable in the time domain;
 - the force calculation uses the Imperial near-field formulation;
 - the transactional APIs needed for nonlinear coupling exist; and
-- the Pazy wing and the nonlinear Chang case couple the UVLM with AeroBeams'
-  geometrically exact structure, in `examples/pazy_aerobeams_coupled` and
-  `examples/chang_aerobeams_coupled`. The original design of that coupling is
+- the Pazy wing and the nonlinear wing–propeller cases couple the UVLM with
+  AeroBeams' geometrically exact structure, in `examples/pazy_aerobeams_coupled`
+  and `examples/nonlinear_wing_propeller`. The latter, laid out like
+  `wing_propeller_aeroelastic` (case files in `cases/`, one `run_case.jl`), runs the Chang case, the
+  Pazy wing with one windmilling propeller (Bohnisch-type benchmark blade, a
+  practical 6 in fixed-pitch blade, or Xu's rotor scaled, each at a constant rpm
+  or a constant pitch; rigid, beam or locked pylon; mount stiffness set by the
+  whirl speed of an isolated screening, 90 m/s by default, table from
+  `run_mount_sweep.jl`), and the
+  Xu and Bohnisch cases of `wing_propeller_aeroelastic`, which are compared
+  with the linear model. The original design of that coupling is
   in [Coupling AeroBeams with a wing--propeller UVLM](wing-propeller-uvlm-coupling.md).
 
 ## 2. Run the package locally
@@ -108,6 +116,12 @@ The Chang structural nodal order is
 ```text
 [u_span, v_chord, w_down, theta_span, theta_chord, theta_vertical]
 ```
+
+The Chang V-g-f study in `dev/chang_eigenvalue` uses this same structural
+basis and the shared bare-wing assembly. The physical chord rotation is
+`theta_chord = -dw_down/ds` for span station `s`. The mass blocks include
+the shift from CG to beam axis before integration over nodal control volumes.
+The eigenvalue model adds its own spinning mounts and aerodynamic terms.
 
 Therefore `chang_uvlm_coupling.jl` applies
 

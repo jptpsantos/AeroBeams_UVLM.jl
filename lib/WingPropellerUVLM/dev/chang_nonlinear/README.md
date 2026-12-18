@@ -2,8 +2,8 @@
 
 Studies and longer verification runs built on the nonlinear AeroBeams Chang
 case in
-[`examples/chang_aerobeams_coupled`](../../examples/chang_aerobeams_coupled/README.md).
-The case itself (`chang_aerobeams_case.jl`, the run scripts, `src/` and the
+[`examples/nonlinear_wing_propeller`](../../examples/nonlinear_wing_propeller/README.md).
+The case itself (`cases/chang_case.jl`, the run scripts, `src/` and the
 focused tests run by its `validation/runtests.jl`) stays there; the scripts
 here include its `src/` without changing it.
 
@@ -14,7 +14,7 @@ julia --project=lib/WingPropellerUVLM/examples lib/WingPropellerUVLM/dev/chang_n
 ```
 
 Each script sets its parameters at the top and starts from the values of
-`chang_aerobeams_case.jl`. No script reads environment variables. Results go to
+`cases/chang_case.jl`. No script reads environment variables. Results go to
 `dev/chang_nonlinear/output/`, which git ignores.
 
 | Script | Purpose |

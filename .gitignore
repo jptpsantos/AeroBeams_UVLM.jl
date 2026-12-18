@@ -18,3 +18,6 @@ gks*.png
 /dev/**/*.gif
 /dev/**/*.jld2
 .DS_Store
+/papers/**/*.toc
+/papers/**/*.nav
+/papers/**/*.snm

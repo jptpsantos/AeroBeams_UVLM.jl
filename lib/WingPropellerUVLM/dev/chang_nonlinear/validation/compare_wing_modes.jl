@@ -1,12 +1,12 @@
 using LinearAlgebra,Test,DelimitedFiles
-include(joinpath(@__DIR__,"..","..","..","examples","chang_aerobeams_coupled","src","ChangAeroBeams.jl"))
-using .ChangAeroBeams
-const CA = ChangAeroBeams
+include(joinpath(@__DIR__,"..","..","..","examples","nonlinear_wing_propeller","src","NonlinearWingPropeller.jl"))
+using .NonlinearWingPropeller
+const CA = NonlinearWingPropeller
 BLAS.set_num_threads(1)
 rows = Any[]
 @testset "Chang structural data and modal comparison" begin
     for elements in (8,16,32)
-        c = chang_aerobeams_defaults()
+        c = reference_parameters(:chang)
         c = merge(c,(wing=merge(c.wing,(spanwise_panels=elements,chordwise_panels=2)),
             simulation=merge(c.simulation,(end_time_s=0.002,))))
         ref = CA.Chang.build_chang_reference(CA.Chang.resolve_chang_reference(c))
